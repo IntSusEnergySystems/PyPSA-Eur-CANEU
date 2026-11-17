@@ -1,0 +1,6 @@
+country,rooftop_share,year,basis,source
+DE,0.675,2024,mounting type (ground >= 500 kWp only),"Fraunhofer ISE, Aktuelle Fakten zur Photovoltaik in Deutschland (version 11.11.2026), Abb. 17 (MaStR, end-2024): ground-mounted > 500 kWp 32,529 of 100,145 MWp; BSW-Solar / MaStR Q1 2026: ground incl. other structures and water 42 of 122 GWp (34 %)"
+FR,0.546,2024,"IEA distributed (BAPV, BIPV) vs centralised, MW DC","IEA PVPS Task 1, National Survey Report of PV Power Applications in France 2024 (Becquerel Institute, July 2025), Table 4: distributed 16,638 of 30,478 MW"
+GB,0.548,2024,size: >= 5 MW = ground (UK),"DESNZ, Solar photovoltaics deployment ET 6.3 (October 2026 edition), Table_1_by_Capacity, UK Dec 2024: >= 5 MW 8,780 of 19,432 MW (45 %); Table_2_by_Accreditation: RO/CfD ground-mounted + FiT standalone 7,732 MW (40 %, lower bound: unaccredited 6,929 MW not typed)"
+IE,0.432,2024,"mounting type (SEAI rooftop vs solar farm), MW AC","SEAI, Ireland's Energy Supply & Security of Supply 2025, Fig 4.12 (p. 21): end-2024 1.32 GW, rooftop about 0.57 GW (read on the chart)"
+NL,0.789,2024,mounting type (CBS 'op veld' = ground),"CBS StatLine 85005NED, Zonnestroom; vermogen en vermogensklasse, bedrijven en woningen, 2024: groot op veld (fields and water) 5,875.6 of 27,837.7 MWp; roofs incl. carports and all installations <= 15 kWp"

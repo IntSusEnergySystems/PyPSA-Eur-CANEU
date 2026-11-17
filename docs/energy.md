@@ -934,6 +934,47 @@ above the national rooftop scenarios (e.g. RTE M1: 35 GW on houses in 2050). The
 JRC yields assume south-facing modules; only the GW cap is used, the profiles stay
 PyPSA-Eur's. Facades are not counted.
 
+## Existing PV: rooftop and ground (audit #6, 2026-11-17)
+
+PyPSA-Eur takes the existing solar fleet of each country from IRENA (end-2024 here),
+spreads it over the nodes by utility PV potential and gives half of it to `solar`
+(ground) and half to `solar rooftop` (`existing_capacities.solar_rooftop_ratio: 0.5`, no
+source). The ground half counts against the ground PV cap (`ground_pv_file`), the
+rooftop half against the rooftop cap. Where most PV is on roofs, 50/50 eats ground-cap
+headroom that is not used in reality: NL 12.0 GW counted as ground against 5.9 GW of
+field plants (cap 17.4 GW).
+
+`renewable_limits.existing_rooftop_share_file` (`data/existing_rooftop_share.csv`,
+written by `scripts/update_existing_rooftop_share.py`) gives the rooftop share per
+country (end-2024 stock), applied to every vintage of the country's existing solar;
+countries not in the file keep `solar_rooftop_ratio`. Applies even when `enable` is false
+(first horizon of a myopic run only, like all existing capacity).
+
+| country | rooftop share | basis | source |
+|---|---|---|---|
+| DE | 0.675 | mounting type; ground counted ≥ 500 kWp only | Fraunhofer ISE, *Aktuelle Fakten zur Photovoltaik in Deutschland* (11.11.2026), Abb. 17, MaStR end-2024: ground-mounted > 500 kWp 32,529 of 100,145 MWp |
+| FR | 0.546 | IEA distributed (BAPV, BIPV) vs centralised (ground, floating, agricultural), MW DC | IEA PVPS Task 1, *National Survey Report of PV Power Applications in France 2024* (July 2025), Table 4: 16,638 of 30,478 MW |
+| GB | 0.548 | size: ≥ 5 MW taken as ground (UK) | DESNZ, *Solar photovoltaics deployment* ET 6.3 (October 2026), Table 1, Dec 2024: ≥ 5 MW 8,780 of 19,432 MW |
+| IE | 0.432 | mounting type (rooftop vs solar farm), MW AC | SEAI, *Ireland's Energy Supply & Security of Supply 2025*, Fig 4.12: rooftop about 0.57 of 1.32 GW (read on the chart) |
+| NL | 0.789 | mounting type ("groot op veld" = fields and water) | CBS StatLine 85005NED (2024): 5,875.6 of 27,837.7 MWp on fields; roofs include carports and all systems ≤ 15 kWp |
+| BE, DK, LU, NO | 0.5 (default) | no official split found | IEA PVPS NSR Belgium 2024, Energistyrelsen *Solcelleopgørelse* Q4 2024, ILR *Chiffres clés 2024* give totals only |
+
+Why:
+
+- national statistics where they type the mounting (DE MaStR, NL CBS, IE SEAI); a size
+  or connection proxy where they do not (FR, GB). Cross-checks: DE, BSW-Solar on MaStR,
+  Q1 2026: ground incl. other structures and water 42 of 122 GWp (34 %); GB, the
+  accredited capacity with a type (RO and CfD ground-mounted, FiT standalone) is 7,732
+  MW (40 %), a lower bound because 6,929 MW of unaccredited capacity (post-2019
+  small-scale MCS and subsidy-free farms) has no type; the ≥ 5 MW band misses farms
+  below 5 MW and counts few roofs, so 45 % ground is kept;
+- the share is on the stock, not per vintage: early German and French PV was mostly on
+  roofs, so the oldest (first retired) vintages carry slightly too much ground PV;
+- DC/AC: the shares are ratios within one source, applied to IRENA's totals;
+- BE, DK, LU, NO: no split in the national statistics reached (BE regional regulators
+  VREG / CWaPE / Brugel give size classes at best); default kept until a source is
+  found (`TODO.md`).
+
 ## Countries outside PatEx (2026-11-12)
 
 Modelled countries without PatEx data (`patex.fallback_countries`: GB, NO, CH…) used to

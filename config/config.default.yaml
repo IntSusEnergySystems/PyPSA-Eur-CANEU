@@ -1812,4 +1812,5 @@ renewable_limits:
   ground_pv_file:
   rooftop_pv_file:
   rooftop_pv_share: 1.0
+  existing_rooftop_share_file:
   planned_until: 2030

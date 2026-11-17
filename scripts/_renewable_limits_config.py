@@ -59,6 +59,14 @@ class RenewableLimitsConfig(BaseModel):
         description="Share of the technical potential of `rooftop_pv_file` used as the "
         "cap (1: all roofs; lower: deployable share, e.g. weak roofs, heritage, grid).",
     )
+    existing_rooftop_share_file: str | None = Field(
+        None,
+        description="Rooftop (building-mounted) share of existing solar capacity per "
+        "country (columns `country`, `rooftop_share`; "
+        "`scripts/update_existing_rooftop_share.py`), replacing "
+        "`existing_capacities.solar_rooftop_ratio` for the listed countries; the rest "
+        "keep that ratio. Applies even when `enable` is false. Empty: PyPSA-Eur's ratio.",
+    )
     planned_until: int | None = Field(
         2030,
         description="Horizons up to this year are capped at the planned capacity "

@@ -1,0 +1,28 @@
+# EU28 (levers2-eu28-bz-bio: 25 PatEx + CH GB NO, bio self-sufficient, no DAC), 2040
+# only (existing capacities from today's fleet), 3-hourly, -80 % in 2040
+# (user, 2026-11-17). Add last (sets the run name):
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/eu28-3h-2040-co2-80.yaml
+
+run:
+  name: patex-levers2-eu28-bz-co2-80-2040only-3h-2023-shift-bio
+
+planning_horizons: [2040]
+
+co2_budget:
+  upper:
+    2040: 0.2
+
+clustering:
+  temporal:
+    averaging: 3h
+
+solving:
+  # estimate: NWE 3h 40 GB x EU28 / NWE at 24h (15.2 / 4.5 GB) ~ 140 GB; nic6 job
+  # 80 cores / 152000M (to adjust after seff)
+  mem_mb: 140000
+  solver_options:
+    gurobi-default:
+      threads: 32

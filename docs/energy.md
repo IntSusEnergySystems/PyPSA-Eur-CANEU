@@ -257,6 +257,11 @@ baseline: CRF 5 CO2 of the 9 NW Europe countries is 3.9 Mt in 1990 and 2.0 Mt in
 (UNFCCC v23), against 690 Mt for public electricity and heat (1.A.1.a) in 1990;
 incineration with energy recovery is in both (waste CHPs, CRF 1.A).
 
+Waste CHPs with carbon capture (`industry.waste_to_energy_cc: true`, user 2026-11-17):
+PyPSA-Eur's `waste CHP CC` (90 % of the CO2 to the CO2 bus, for storage or e-fuels) may
+burn the same must-burn waste fuel. The waste is PatEx's non-renewable part, so its CO2
+is fossil: stored, it is avoided; made into e-fuel, it is emitted once when burned.
+
 ## Refineries (T26)
 
 `oil refining` (PyPSA-Eur: fossil oil passes through a refining link that emits a fixed

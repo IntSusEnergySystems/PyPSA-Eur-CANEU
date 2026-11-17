@@ -60,6 +60,13 @@ def test_intensity():
     assert abs(oil_co2_intensity(network()) - F) < 1e-9
 
 
+def test_bound():
+    n = network()
+    add_product_carbon_correction(n, F)
+    # 2 × F × 10 MW of naphtha
+    assert abs(n.generators.at["EU bio carbon in products", "p_nom"] - 2 * F * 10) < 1e-9
+
+
 def test_bio_plastics_allowed_and_count_zero():
     # cheap bio liquid supplies everything (2 h × 15 MW), plastics included: allowed
     n = solve(network(bio_cost=1.0))

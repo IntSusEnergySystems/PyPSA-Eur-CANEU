@@ -54,7 +54,7 @@ def add_product_carbon_correction(n: pypsa.Network, co2_intensity: float) -> Non
         "EU " + CARRIER,
         bus=ATMOSPHERE,
         carrier=CARRIER,
-        p_nom=1e9,  # t CO2/h, not binding
+        p_nom=correction_bound(n, co2_intensity),  # t CO2/h
         marginal_cost=1e-3,  # keeps the correction at its minimum
     )
     n.add(
@@ -69,6 +69,22 @@ def add_product_carbon_correction(n: pypsa.Network, co2_intensity: float) -> Non
         f"Product carbon: CO2 correction {co2_intensity:.4f} t/MWh × max(0, naphtha − "
         "fossil oil supply)"
     )
+
+
+def correction_bound(n: pypsa.Network, co2_intensity: float) -> float:
+    """Hourly bound of the correction [t CO2/h]: 2 × f × mean naphtha demand. The
+    annual correction is at most f × annual naphtha, so it never binds; a realistic
+    bound keeps the LP well scaled (a bound of 1e9 left the barrier solution loose,
+    run 103752)."""
+    naphtha = n.links.index[n.links.carrier.isin(FEEDSTOCK)]
+    buses = n.links.loc[naphtha, "bus1"].unique()
+    loads = n.loads.index[n.loads.bus.isin(buses)]
+    if len(loads):
+        p_set = n.get_switchable_as_dense("Load", "p_set")[loads]
+        mean = float(p_set.sum(axis=1).mean())
+    else:  # no naphtha load: the links' capacity
+        mean = float(n.links.loc[naphtha, "p_nom"].sum())
+    return max(2.0 * co2_intensity * mean, 1.0)
 
 
 def add_product_carbon_constraints(n: pypsa.Network, sns: pd.Index) -> None:

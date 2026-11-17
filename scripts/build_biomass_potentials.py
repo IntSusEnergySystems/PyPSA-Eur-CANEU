@@ -76,9 +76,15 @@ def build_nuts_population_data(year=2013):
         sep=r"\,| \t|\t",
         engine="python",
         na_values=[":"],
-        index_col=1,
-    )[str(year)]
-    pop = pop.str.split().str[0].astype(float)
+    )
+    # region code column "geo\time" or "geo\TIME_PERIOD": its position changed when
+    # Eurostat added a leading "freq" column (archive 13-03-2025); with a fixed
+    # index_col=1 the index became the unit, no NUTS2 row was found and the
+    # NUTS0-only commodities (municipal waste, sludge) were dropped (fork fix)
+    geo = next(c for c in pop.columns if str(c).startswith("geo"))
+    pop = pop.set_index(geo)[str(year)]
+    # values may carry flags ("4100 p"): keep the number
+    pop = pd.to_numeric(pop.astype(str).str.split().str[0], errors="coerce")
 
     if snakemake.input.swiss_cantons:
         cantons = pd.read_csv(snakemake.input.swiss_cantons)

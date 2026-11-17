@@ -7196,6 +7196,114 @@ def split_pooled_supply(n: pypsa.Network, outside: list[str]) -> None:
                 logger.info(f"pooled {fuel} supply {name!r}: copies for {present}")
 
 
+#: biogenic CO2 of renewable municipal waste [t/MWh]: IPCC 2006 Guidelines, Vol. 2,
+#: ch. 2, Table 2.2, "Municipal Wastes (biomass fraction)", 100 000 kg CO2/TJ
+RENEWABLE_WASTE_CO2 = 0.36
+
+
+def add_patex_renewable_waste(
+    n: pypsa.Network,
+    costs: pd.DataFrame,
+    pop_layout: pd.DataFrame,
+    parameters: pd.DataFrame,
+    potentials_fn: str,
+    nhours: float,
+    spatial: SimpleNamespace,
+    capture: bool,
+    cc_fraction: float,
+) -> None:
+    """
+    PatEx soft-link (``patex.renewable_waste``, audit #7): the renewable (biogenic)
+    waste PatEx burns in power and heat plants, next to the non-renewable part of
+    ``patex.waste_to_energy`` (audit #2).
+
+    Per country: min(PatEx renewable waste-to-energy, ENSPRESO municipal waste potential
+    of PyPSA-Eur's biomass potentials), spread over the nodes by population, burned
+    within the year (must-burn store, as the non-renewable waste) in ``renewable waste
+    CHP`` (no CO2: biogenic) or, with ``capture``, ``renewable waste CHP CC``: 90 % of
+    the biogenic CO2 (``RENEWABLE_WASTE_CO2``) to the CO2 bus, booked as taken from the
+    atmosphere (stored: BECCS, a removal; used in e-fuels: neutral). Costs and
+    efficiencies of PyPSA-Eur's waste CHP.
+    """
+    col = "waste to energy renewable fuel"
+    if col not in parameters:
+        raise ValueError(
+            f"patex.renewable_waste needs the bundle column `{col}` (re-export the bundle)"
+        )
+    ct = pop_layout.ct
+    missing = sorted(set(ct) - set(parameters.index))
+    if missing:
+        raise ValueError(f"PatEx renewable waste: no value for {missing}")
+    patex_ct = parameters[col].reindex(ct.unique()).fillna(0.0)  # TWh/a
+    pot = pd.read_csv(potentials_fn, index_col=0)
+    msw = pot.get("municipal solid waste", pd.Series(0.0, index=pot.index)) / 1e6
+    msw_ct = msw.groupby(msw.index.to_series().map(n.buses.country).fillna(
+        pd.Series(msw.index.str[:2], index=msw.index))).sum().reindex(patex_ct.index).fillna(0.0)
+    fuel_ct = np.minimum(patex_ct, msw_ct)
+    logger.info(
+        "PatEx renewable waste [TWh/a]: "
+        + ", ".join(
+            f"{c} {fuel_ct[c]:.2f} (PatEx {patex_ct[c]:.2f}, ENSPRESO {msw_ct[c]:.2f})"
+            for c in fuel_ct.index
+        )
+    )
+    pop_share = pop_layout.total / pop_layout.total.groupby(ct).transform("sum")
+    potential = pop_share * ct.map(fuel_ct) * 1e6 * nhours / 8760  # MWh over the period
+    nodes = pop_layout.index
+    buses = nodes + " renewable waste"
+    n.add("Carrier", "renewable waste")
+    n.add("Bus", buses, location=nodes, carrier="renewable waste", unit="MWh_LHV")
+    e_max_pu = pd.DataFrame(1.0, index=n.snapshots, columns=buses)
+    e_max_pu.iloc[-1, :] = 0.0  # must-burn within the year
+    n.add(
+        "Store",
+        buses,
+        bus=buses,
+        carrier="renewable waste",
+        e_nom=potential.values,
+        e_initial=potential.values,
+        e_max_pu=e_max_pu,
+    )
+    heat = nodes + " urban central heat"
+    heat = heat.where(heat.isin(n.buses.index), "")
+    n.add(
+        "Link",
+        nodes + " renewable waste CHP",
+        bus0=buses,
+        bus1=nodes,
+        bus2=heat,
+        carrier="renewable waste CHP",
+        p_nom_extendable=True,
+        capital_cost=costs.at["waste CHP", "capital_cost"] * costs.at["waste CHP", "efficiency"],
+        marginal_cost=costs.at["waste CHP", "VOM"],
+        efficiency=costs.at["waste CHP", "efficiency"],
+        efficiency2=costs.at["waste CHP", "efficiency-heat"],
+        lifetime=costs.at["waste CHP", "lifetime"],
+    )
+    if capture:
+        captured = RENEWABLE_WASTE_CO2 * cc_fraction
+        n.add(
+            "Link",
+            nodes + " renewable waste CHP CC",
+            bus0=buses,
+            bus1=nodes,
+            bus2=heat,
+            bus3="co2 atmosphere",
+            bus4=pd.Index(spatial.co2.nodes) if len(spatial.co2.nodes) == len(nodes) else spatial.co2.nodes[0],
+            carrier="renewable waste CHP CC",
+            p_nom_extendable=True,
+            capital_cost=costs.at["waste CHP CC", "capital_cost"]
+            * costs.at["waste CHP CC", "efficiency"]
+            + costs.at["biomass CHP capture", "capital_cost"] * RENEWABLE_WASTE_CO2,
+            marginal_cost=costs.at["waste CHP CC", "VOM"],
+            efficiency=costs.at["waste CHP CC", "efficiency"],
+            efficiency2=costs.at["waste CHP CC", "efficiency-heat"],
+            efficiency3=-captured,
+            efficiency4=captured,
+            lifetime=costs.at["waste CHP CC", "lifetime"],
+        )
+
+
 #: bioenergy carrier → (PyPSA-Eur potential columns, PatEx bundle columns)
 BIO_SUPPLY = {
     "solid biomass": (
@@ -7693,6 +7801,19 @@ def main(
                 else None
             ),
         )
+        # renewable (biogenic) waste burned in power and heat plants (audit #7)
+        if patex["enable"] and patex["waste_to_energy"] and patex["renewable_waste"]:
+            add_patex_renewable_waste(
+                n,
+                costs,
+                pop_layout,
+                pd.read_csv(inputs.patex_parameters, index_col=0),
+                inputs.biomass_potentials,
+                nhours,
+                spatial,
+                capture=cf_industry["waste_to_energy_cc"],
+                cc_fraction=options["cc_fraction"],
+            )
 
     if options["shipping"]:
         add_shipping(

@@ -67,10 +67,13 @@ def eurostat_industry(e: pd.DataFrame, countries: list[str], year: int) -> pd.Da
     return pd.DataFrame(rows).T
 
 
-def eurostat_waste_to_energy(e: pd.DataFrame, countries: list[str], year: int) -> pd.Series:
-    """Non-renewable waste (industrial + non-renewable municipal) input to electricity
-    and heat generation [TWh] per country in ``year`` (Eurostat TI_EHG_E, W6100_6220)."""
-    sel = e[(e.nrg_bal == "TI_EHG_E") & (e.siec == "W6100_6220") & (e.year == year)
+def eurostat_waste_to_energy(
+    e: pd.DataFrame, countries: list[str], year: int, siec: str = "W6100_6220"
+) -> pd.Series:
+    """Waste input to electricity and heat generation [TWh] per country in ``year``
+    (Eurostat TI_EHG_E): non-renewable (industrial + non-renewable municipal,
+    W6100_6220) by default, renewable municipal waste with ``siec="W6210"``."""
+    sel = e[(e.nrg_bal == "TI_EHG_E") & (e.siec == siec) & (e.year == year)
             & e.country.isin(countries)]
     return sel.groupby("country")["value"].sum().reindex(countries).fillna(0.0)
 
@@ -197,6 +200,16 @@ def fallback_trend_rows(inputs, countries, horizon, base_year, tables):
             src_c, src_eu, eu_par[wte_cols[0]].sum(), eu_par[wte_cols[1]].sum()
         )
         par[wte_cols[0]], par[wte_cols[1]] = wte["fuel"], wte["co2"]
+    res_col = "waste to energy renewable fuel"
+    if res_col in tables["parameters"].columns:
+        # renewable municipal waste (audit #7): same rule, Eurostat W6210
+        wte_years = pd.Series({c: years.get(c, base_year) for c in countries})
+        src_c = pd.Series({c: eurostat_waste_to_energy(eurostat, [c], wte_years[c], "W6210").sum()
+                           for c in countries})
+        src_eu = pd.Series({c: eurostat_waste_to_energy(eurostat, eu_countries, wte_years[c],
+                                                        "W6210").sum() for c in countries})
+        eu_par = tables["parameters"].reindex(eu_countries)
+        par[res_col] = trend_waste_to_energy(src_c, src_eu, eu_par[res_col].sum(), 0.0)["fuel"]
     logger.info(
         "patex.fallback_demand: %s on the EU trend (Eurostat industry years %s)",
         countries, years.to_dict(),

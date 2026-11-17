@@ -34,6 +34,9 @@ patex:
   # carbon in plastics as in the inventory (audit #7, user 2026-11-17): bio / synthetic
   # carbon in plastics counts 0, not as a removal (CO2 correction, no supply constraint)
   inventory_product_carbon: true
+  # renewable (biogenic) waste burned in power and heat plants, capped at ENSPRESO's
+  # municipal waste (audit #7, user 2026-11-17): BECCS / e-fuel carbon with waste CHP CC
+  renewable_waste: true
 
 industry:
   waste_to_energy: true   # waste CHPs (needed by patex.waste_to_energy)
@@ -141,6 +144,9 @@ sector:
   # No direct air capture in the scenario (user, 2026-11-16): removals only by capturing
   # biogenic CO2 (BECCS). docs/energy.md, "CO2 budget".
   dac: false
+  # CO2 separated when upgrading biogas to biomethane can be captured (biogenic, nearly
+  # pure: 0.145 t/MWh of biogas) for e-fuels or storage (user, 2026-11-17; off upstream)
+  biogas_upgrading_cc: true
   methanol:
     regional_methanol_demand: true
   ammonia: regional
@@ -194,6 +200,10 @@ plotting:
     import biogas: "#9cc46a"
     import bioliquids: "#b5b86b"
     solid biomass import: "#7a9a4a"
+    renewable waste: "#8c7a4a"
+    renewable waste CHP: "#a08c5a"
+    renewable waste CHP CC: "#b49c6a"
+    bio carbon in products: "#c9c9c9"
   # no methanol map: PatEx has no methanol ships (Q14), so the methanol balance of
   # PatEx countries is empty and PyPSA's explore() fails on it
   balance_map_interactive:

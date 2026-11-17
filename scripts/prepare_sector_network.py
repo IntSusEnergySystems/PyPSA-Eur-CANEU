@@ -7196,6 +7196,74 @@ def split_pooled_supply(n: pypsa.Network, outside: list[str]) -> None:
                 logger.info(f"pooled {fuel} supply {name!r}: copies for {present}")
 
 
+#: bioenergy carrier → (PyPSA-Eur potential columns, PatEx bundle columns)
+BIO_SUPPLY = {
+    "solid biomass": (
+        ["solid biomass", "unsustainable solid biomass"],
+        ["solid biomass production", "solid biomass"],
+    ),
+    "biogas": (["biogas", "unsustainable biogas"], ["biogas production", "biogas"]),
+    "bioliquids": (["unsustainable bioliquids"], ["bioliquids production", "bioliquids"]),
+}
+
+
+def patex_bio_limits(
+    n: pypsa.Network, potentials_fn: str, supply_fn: str, fallback: list[str]
+) -> dict[str, float | None]:
+    """
+    PatEx soft-link, ``patex.bioenergy: self_sufficient`` (audit #7): cap on the
+    domestic supply of each bioenergy carrier, summed over all modelled countries
+    [TWh/a], or None where PyPSA-Eur's potential is the lower one.
+
+    Cap = min(PyPSA-Eur potential of the region, PatEx domestic production + imports
+    of the PatEx countries + PyPSA-Eur potential of the countries without PatEx data).
+    With no bio imports into the region, PatEx's imports have to be produced inside it.
+    """
+    pot = pd.read_csv(potentials_fn, index_col=0) / 1e6  # MWh/a per node → TWh/a
+    country = pot.index.to_series().map(n.buses.country)
+    country = country.fillna(pd.Series(pot.index.str[:2], index=pot.index))
+    supply = pd.read_csv(supply_fn, index_col=0)
+    countries = sorted(set(country))
+    patex = [c for c in countries if c not in set(fallback)]
+    caps = {}
+    for fuel, (pot_cols, patex_cols) in BIO_SUPPLY.items():
+        by_ct = pot.reindex(columns=pot_cols, fill_value=0.0).sum(axis=1).groupby(country).sum()
+        missing = [c for c in patex_cols if c not in supply]
+        if missing:
+            raise ValueError(
+                f"patex.bioenergy: self_sufficient needs the bundle columns {missing} "
+                "(re-export the bundle with the current extraction rules)"
+            )
+        patex_total = float(supply.loc[patex, patex_cols].sum().sum())
+        other = float(by_ct.reindex([c for c in countries if c in fallback]).sum())
+        pypsa_total = float(by_ct.sum())
+        cap = patex_total + other
+        logger.info(
+            f"Bioenergy {fuel} [TWh/a]: PyPSA-Eur potential {pypsa_total:.1f}, PatEx "
+            f"domestic + imports {patex_total:.1f} (+ {other:.1f} PyPSA-Eur for "
+            f"{', '.join(c for c in countries if c in fallback) or 'none'}): "
+            + (f"capped at {cap:.1f}" if cap < pypsa_total else "PyPSA-Eur's potential kept")
+        )
+        caps[fuel] = cap if cap < pypsa_total else None
+    return caps
+
+
+def relax_unsustainable_biomass(n: pypsa.Network) -> None:
+    """
+    PyPSA-Eur forces the use of its "unsustainable" biomass (today's production × the
+    retained share): ``e_sum_min = e_sum_max`` per generator and, with faux biomass
+    transport, a ``==`` global constraint on the total. Made upper bounds (audit #7).
+    """
+    unsus = n.generators.carrier.str.startswith("unsustainable ")
+    n.generators.loc[unsus, "e_sum_min"] = 0.0
+    glc = n.global_constraints.index.intersection(["unsustainable biomass limit"])
+    n.global_constraints.loc[glc, "sense"] = "<="
+    logger.info(
+        f"Unsustainable biomass: forced use turned into an upper bound "
+        f"({unsus.sum()} generators{', global constraint' if len(glc) else ''})"
+    )
+
+
 def add_supply_limits(
     n: pypsa.Network, limits: dict[str, dict[str, float | dict[str, float]]], nyears: float
 ) -> None:
@@ -7728,9 +7796,31 @@ def main(
                 inputs.get("population") or None,
             ).items():
                 limits[kind].update(values)
+        if patex["enable"] and patex["import_limits"] and (
+            patex["bioenergy"] == "self_sufficient"
+        ):
+            # audit #7: no bio imports into the modelled region; domestic supply
+            # <= min(PyPSA-Eur potential, PatEx domestic + imports); no forced use
+            for fuel, cap in patex_bio_limits(
+                n,
+                inputs.biomass_potentials,
+                inputs.patex_supply,
+                patex["fallback_countries"],
+            ).items():
+                limits["import"][fuel] = 0.0
+                if cap is not None:
+                    limits["domestic"][fuel] = cap
+            relax_unsustainable_biomass(n)
         total = lambda v: sum(v.values()) if isinstance(v, dict) else v  # noqa: E731
         add_domestic_supply(
-            n, costs, [f for f, v in limits["domestic"].items() if total(v) > 0], spatial
+            n,
+            costs,
+            [
+                f
+                for f, v in limits["domestic"].items()
+                if f in EUROSTAT_PRODUCTION and total(v) > 0
+            ],
+            spatial,
         )
         if patex["enable"] and patex["import_limits"]:
             # countries outside the PatEx region: own supply on the EU-wide pools
@@ -7740,6 +7830,16 @@ def main(
                 n, outside, params.import_limits["transit_penalty"]
             )
         add_supply_limits(n, limits, nyears)
+
+    # carbon in plastics counted as in the inventory (audit #7): CO2 correction when
+    # non-fossil liquids end in naphtha (no removal through products)
+    if patex["enable"] and patex["inventory_product_carbon"]:
+        from scripts._product_carbon import (
+            add_product_carbon_correction,
+            oil_co2_intensity,
+        )
+
+        add_product_carbon_correction(n, oil_co2_intensity(n))
 
     # geological CO2 storage (T32): per country from injection projects, total from PatEx
     if params.co2_storage["enable"] or (patex["enable"] and patex["co2_sequestration"]):

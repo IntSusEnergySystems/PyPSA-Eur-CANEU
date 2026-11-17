@@ -31,9 +31,13 @@ patex:
   # products; PatEx's non-renewable waste-to-energy is burned in waste CHPs (must burn).
   plastics_eol_co2: false
   waste_to_energy: true
+  # carbon in plastics as in the inventory (audit #7, user 2026-11-17): bio / synthetic
+  # carbon in plastics counts 0, not as a removal (CO2 correction, no supply constraint)
+  inventory_product_carbon: true
 
 industry:
   waste_to_energy: true   # waste CHPs (needed by patex.waste_to_energy)
+  waste_to_energy_cc: true   # waste CHPs with carbon capture (user, 2026-11-17)
 
 # EV flexibility (T16): Elia AdeqFlex 2025 "Current commitments" (defaults of the
 # section): only the market share of the EV fleet is flexible (7 % in 2030, 18 % from

@@ -1,0 +1,14 @@
+# Run name: as 24h-2023-shift (audit #1-#6, 2023 weather, climate shift), with the
+# bioenergy rules of audit #7 (user, 2026-11-17): no bio imports into the modelled
+# region, domestic supply per carrier <= min(PyPSA-Eur potential, PatEx domestic +
+# imports), PyPSA-Eur's "unsustainable" biomass an upper bound. Test run; moves to
+# config.patex.yaml once validated. Add after 24h-2023-shift.yaml:
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml
+
+run:
+  name: patex-levers2-nwe-bz-co2-90-2040-24h-2023-shift-bio
+
+patex:
+  bioenergy: self_sufficient

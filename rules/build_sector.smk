@@ -908,6 +908,11 @@ rule build_biomass_potentials:
         mem_mb=2000,
     params:
         biomass=config_provider("biomass"),
+        # PatEx renewable waste (audit #7): municipal waste outside the 2020-2040 ramp
+        municipal_waste_full=lambda w: bool(
+            config_provider("patex", "enable")(w)
+            and config_provider("patex", "renewable_waste")(w)
+        ),
     script:
         scripts("build_biomass_potentials.py")
 

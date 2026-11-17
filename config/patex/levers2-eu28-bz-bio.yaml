@@ -1,0 +1,13 @@
+# The 25 PatEx countries + CH, GB, NO at bidding-zone level, bio self-sufficiency (audit
+# #7 test, user 2026-11-17): does a larger region close the 2040 carbon loop without bio
+# imports and DAC? Add last:
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml
+# CH, GB, NO have no PatEx data (patex.fallback_countries): own data on PatEx's EU trend.
+
+run:
+  name: patex-levers2-eu28-bz-co2-90-2040-24h-2023-shift-bio
+
+countries: [AT, BE, BG, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, NL,
+            PL, PT, RO, SE, SI, SK, CH, GB, "NO"]  # "NO": YAML reads NO as false

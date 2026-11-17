@@ -373,7 +373,12 @@ def add_unsustainable_potentials(df, input_eurostat):
     )
 
     share_sus = params.get("share_sustainable_potential_available").get(investment_year)
-    df.loc[df_wo_ch.index] *= share_sus
+    # fork (patex.renewable_waste, audit #7): municipal waste is incinerated today, the
+    # ramp stands for mobilising residues; keep its full potential in every year
+    ramped = df.columns
+    if snakemake.params.get("municipal_waste_full", False):
+        ramped = df.columns.difference(["municipal solid waste"])
+    df.loc[df_wo_ch.index, ramped] *= share_sus
 
     df = (
         df.join(df_wo_ch.filter(like="unsustainable"))

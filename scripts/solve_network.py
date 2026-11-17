@@ -1455,6 +1455,15 @@ def extra_functionality(
             raise NotImplementedError("renewable_limits: not with perfect foresight")
         add_renewable_limit_constraints(n)
 
+    # carbon in products as in the inventory (patex.inventory_product_carbon, audit #7)
+    from scripts._product_carbon import LIMIT_TYPE as PRODUCT_CARBON
+    from scripts._product_carbon import add_product_carbon_constraints
+
+    if n.global_constraints.type.eq(PRODUCT_CARBON).any():
+        if n._multi_invest:
+            raise NotImplementedError("inventory_product_carbon: not with perfect foresight")
+        add_product_carbon_constraints(n, snapshots)
+
     # geological CO2 storage per country (co2_storage, T32)
     from scripts._co2_storage import LIMIT_TYPE, add_co2_storage_constraints
 

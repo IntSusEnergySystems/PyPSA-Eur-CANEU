@@ -207,9 +207,45 @@ link (`biogas to gas`, `unsustainable bioliquids`, `biomass to liquid`, `electro
 credit (pool input × pool CO2 intensity) moved to the pool's consumers in proportion to
 their annual use (mass balance), like the inventory, which counts no CO2 for burnt
 biomass; the rest of an entry link's flow (capture) stays on it. Synthetic fuels are not
-moved (their carbon is captured CO2, credited where captured). The net total equals the
-CO2 to the atmosphere (checked). The optimisation is unchanged. For national caps (T28),
-where to book the credit (production or consumption) is a separate decision.
+moved (their carbon is captured CO2, credited where captured). Feedstock that keeps its
+carbon in products (`naphtha for industry`, `gas feedstock for industry`) gets no credit
+(audit #7, below). The net total equals the CO2 to the atmosphere (checked). The
+optimisation is unchanged. For national caps (T28), where to book the credit (production
+or consumption) is a separate decision.
+
+## Carbon in products as in the inventory (`patex.inventory_product_carbon`, audit #7)
+
+Inventory rules (IPCC 2006 Guidelines; our 1990 baseline is UNFCCC CO2 of CRF 1, 2, 3
+and international bunkers, without LULUCF and waste, `build_co2_totals.py`):
+
+- burnt biomass: "CO2 emissions from biomass fuels are not included in the national
+  total but are reported as an information item. Net emissions or removals of CO2 are
+  estimated in the AFOLU sector" (Vol. 2, ch. 1);
+- fossil carbon in products: not counted when the product is made, counted when it is
+  incinerated (energy with recovery, waste without); biogenic CO2 of incinerated waste
+  "should not be included in national total emission estimates" (Vol. 5, ch. 5);
+- the only product pool with a removal is harvested wood products, wood and paper, in
+  AFOLU (Vol. 4, ch. 12): biogenic carbon in plastics is no removal;
+- biomass CO2 transferred to long-term geological storage "may give negative emissions.
+  This is correct since if the biomass carbon is permanently stored, it is being removed
+  from the atmosphere" (Vol. 2, ch. 2, p. 2.38): BECCS counts.
+
+In PyPSA-Eur bio carbon is credited where it enters the oil or gas pool. Feedstock drawn
+without CO2 (naphtha for plastics, gas feedstock) would turn non-fossil carbon into a
+removal if it exceeded the pool's fossil supply. The option adds, per pool and over the
+year, fossil supply ≥ feedstock (oil: `oil refining` output and fossil oil generators;
+gas: `gas` and `gas production` generators), `GlobalConstraint` type `product_carbon`,
+dual in `mu` (`scripts/_product_carbon.py`). The pool being fungible, all feedstock carbon
+can then be fossil and all bio and synthetic carbon is burned: the model's total is the
+inventory's. In the 2040 reference without the rule fossil oil already exceeded naphtha
+(the rule does not bind there); with less fossil oil (no-import or e-fuel scenarios) it
+matters. Also excludes synthetic carbon from captured fossil CO2 ending in plastics,
+which the inventory counts at the capture point.
+
+Waste incineration without energy recovery (CRF 5.C) is not modelled and not in the
+baseline: CRF 5 CO2 of the 9 NW Europe countries is 3.9 Mt in 1990 and 2.0 Mt in 2018
+(UNFCCC v23), against 690 Mt for public electricity and heat (1.A.1.a) in 1990;
+incineration with energy recovery is in both (waste CHPs, CRF 1.A).
 
 ## Refineries (T26)
 

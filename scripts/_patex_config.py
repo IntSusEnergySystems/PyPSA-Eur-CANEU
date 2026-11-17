@@ -126,6 +126,14 @@ class PatexConfig(BaseModel):
         "PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) "
         "becomes an upper bound instead of a forced use.",
     )
+    inventory_product_carbon: bool = Field(
+        False,
+        description="Carbon in products as in the UNFCCC inventory (audit #7): per pooled "
+        "fuel, fossil supply >= feedstock drawn without CO2 (naphtha for plastics from the "
+        "oil pool, gas feedstock from the gas buses), so that bio or synthetic carbon "
+        "entering a pool is burned and never counts as a removal through products "
+        "(`scripts/_product_carbon.py`).",
+    )
     co2_sequestration: bool = Field(
         True,
         description="Total CO2 sequestration cap of each horizon = PatEx's CO2 stored "

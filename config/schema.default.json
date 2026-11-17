@@ -3592,6 +3592,11 @@
           ],
           "type": "string"
         },
+        "inventory_product_carbon": {
+          "default": false,
+          "description": "Carbon in products as in the UNFCCC inventory (audit #7): per pooled fuel, fossil supply >= feedstock drawn without CO2 (naphtha for plastics from the oil pool, gas feedstock from the gas buses), so that bio or synthetic carbon entering a pool is burned and never counts as a removal through products (`scripts/_product_carbon.py`).",
+          "type": "boolean"
+        },
         "co2_sequestration": {
           "default": true,
           "description": "Total CO2 sequestration cap of each horizon = PatEx's CO2 stored summed over the modelled countries (replaces `sector.co2_sequestration_potential`; T32). Fallback countries have no PatEx figure and share it.",
@@ -17400,6 +17405,11 @@
             "self_sufficient"
           ],
           "type": "string"
+        },
+        "inventory_product_carbon": {
+          "default": false,
+          "description": "Carbon in products as in the UNFCCC inventory (audit #7): per pooled fuel, fossil supply >= feedstock drawn without CO2 (naphtha for plastics from the oil pool, gas feedstock from the gas buses), so that bio or synthetic carbon entering a pool is burned and never counts as a removal through products (`scripts/_product_carbon.py`).",
+          "type": "boolean"
         },
         "co2_sequestration": {
           "default": true,

@@ -1800,6 +1800,7 @@ patex:
   import_limits: true
   fallback_import_caps: eu_per_capita
   bioenergy: patex_imports
+  inventory_product_carbon: false
   co2_sequestration: true
   plastics_eol_co2: false
   waste_to_energy: false

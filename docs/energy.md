@@ -262,7 +262,10 @@ solid waste in power and heat plants as one mix; audit #2 passes the non-renewab
 this the renewable (biogenic) part (bundle `waste to energy renewable fuel` = waste input
 × renewable share of PatEx's production from waste). Per country: min(PatEx, ENSPRESO
 municipal waste potential, `municipal solid waste` of PyPSA-Eur's biomass potentials,
-scenario ENS_Med), spread by population, burned within the year in `renewable waste CHP`
+scenario ENS_Med, at its full value in every year: with `patex.renewable_waste` the
+2020–2040 ramp of `share_sustainable_potential_available` (33 % in 2030), meant for
+mobilising residues, does not apply to municipal waste, which is incinerated today;
+user 2026-11-17), spread by population, burned within the year in `renewable waste CHP`
 (no CO2) or `renewable waste CHP CC` (90 % of the biogenic CO2 to the CO2 bus, booked
 from the atmosphere: stored = BECCS, removal; in e-fuels = neutral). Biogenic carbon
 0.36 t/MWh: IPCC 2006, Vol. 2, ch. 2, Table 2.2, municipal wastes (biomass fraction),

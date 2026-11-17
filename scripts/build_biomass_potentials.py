@@ -194,8 +194,39 @@ def disaggregate_nuts0(bio):
     bio_nodal.index = pop_nuts2.index
     bio_nodal = bio_nodal.mul(pop_nuts2.fraction, axis=0).astype(float)
 
+    nuts0_only = [
+        c for c in bio.columns if bio.loc[bio.index.str.len() == 4, c].isna().all()
+    ]
+
     # update inplace
     bio.update(bio_nodal)
+
+    # fork fix: the population uses current NUTS codes, ENSPRESO's regions NUTS 2013;
+    # where codes changed (FR, IE, UK...) part of a country's value found no region.
+    # Keep each country's total: the remainder goes to its regions that got nothing,
+    # in proportion to their other ENSPRESO potentials (equally if they have none).
+    nuts2 = bio.index[bio.index.str.len() == 4]
+    activity = bio.loc[nuts2].drop(columns=nuts0_only).sum(axis=1)
+    for col in nuts0_only:
+        for ct in bio.index[bio.index.str.len() == 2]:
+            total = bio.at[ct, col]
+            if not total or pd.isna(total):
+                continue
+            rows = nuts2[nuts2.str[:2] == ct]
+            if rows.empty:
+                continue
+            got = bio.loc[rows, col].fillna(0.0)
+            rest = total - got.sum()
+            empty = rows[got.values == 0]
+            if rest <= 1e-9 or empty.empty:
+                continue
+            w = activity.reindex(empty).fillna(0.0)
+            w = w / w.sum() if w.sum() > 0 else pd.Series(1.0 / len(empty), index=empty)
+            bio.loc[empty, col] = rest * w.values
+            logger.info(
+                f"ENSPRESO {col} {ct}: {rest:.2f} of {total:.2f} spread over "
+                f"{len(empty)} NUTS 2013 regions without population match"
+            )
 
     return bio
 

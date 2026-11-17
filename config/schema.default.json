@@ -5267,6 +5267,18 @@
           "description": "Share of the technical potential of `rooftop_pv_file` used as the cap (1: all roofs; lower: deployable share, e.g. weak roofs, heritage, grid).",
           "type": "number"
         },
+        "existing_rooftop_share_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rooftop (building-mounted) share of existing solar capacity per country (columns `country`, `rooftop_share`; `scripts/update_existing_rooftop_share.py`), replacing `existing_capacities.solar_rooftop_ratio` for the listed countries; the rest keep that ratio. Applies even when `enable` is false. Empty: PyPSA-Eur's ratio."
+        },
         "planned_until": {
           "anyOf": [
             {
@@ -17446,6 +17458,18 @@
           "default": 1.0,
           "description": "Share of the technical potential of `rooftop_pv_file` used as the cap (1: all roofs; lower: deployable share, e.g. weak roofs, heritage, grid).",
           "type": "number"
+        },
+        "existing_rooftop_share_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rooftop (building-mounted) share of existing solar capacity per country (columns `country`, `rooftop_share`; `scripts/update_existing_rooftop_share.py`), replacing `existing_capacities.solar_rooftop_ratio` for the listed countries; the rest keep that ratio. Applies even when `enable` is false. Empty: PyPSA-Eur's ratio."
         },
         "planned_until": {
           "anyOf": [

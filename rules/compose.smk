@@ -81,6 +81,13 @@ def get_compose_inputs(w):
             and cfg["renewable_limits"]["ground_pv_file"]
             else []
         ),
+        existing_rooftop_share=(
+            cfg["renewable_limits"]["existing_rooftop_share_file"]
+            if cfg["renewable_limits"]["existing_rooftop_share_file"]
+            and foresight != "overnight"
+            and horizon == horizons[0]
+            else []
+        ),
         co2_storage_projects=(
             cfg["co2_storage"]["projects_file"] if cfg["co2_storage"]["enable"] else []
         ),

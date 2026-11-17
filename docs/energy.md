@@ -934,6 +934,82 @@ above the national rooftop scenarios (e.g. RTE M1: 35 GW on houses in 2050). The
 JRC yields assume south-facing modules; only the GW cap is used, the profiles stay
 PyPSA-Eur's. Facades are not counted.
 
+## Existing PV: rooftop and ground (audit #6, 2026-11-17)
+
+PyPSA-Eur takes the existing solar fleet of each country from IRENA (end-2024 here),
+spreads it over the nodes by utility PV potential and gives half of it to `solar`
+(ground) and half to `solar rooftop` (`existing_capacities.solar_rooftop_ratio: 0.5`, no
+source). The ground half counts against the ground PV cap (`ground_pv_file`), the
+rooftop half against the rooftop cap. Where most PV is on roofs, 50/50 eats ground-cap
+headroom that is not used in reality: NL 12.0 GW counted as ground against 5.9 GW of
+field plants (cap 17.4 GW).
+
+`renewable_limits.existing_rooftop_share_file` (`data/existing_rooftop_share.csv`,
+written by `scripts/update_existing_rooftop_share.py`, which holds every figure and its
+source) gives the rooftop share of the existing stock per country, applied to every
+vintage of the country's existing solar; countries not in the file keep
+`solar_rooftop_ratio` (all 25 PatEx countries, GB, NO and CH are in it). Applies even
+when `enable` is false (first horizon of a myopic run only, like all existing capacity). Where a source gives one segment only in MW, the
+total is IRENA's of the same year, i.e. the stock that is split.
+
+| country | rooftop share | year | basis | source |
+|---|---|---|---|---|
+| AT | 0.904 | 2024 | IEA distributed vs centralised | IEA PVPS NSR Austria 2024, Table 4 |
+| CH | 0.995 | 2024 | site of 2024 additions (IEA stock all distributed) | BFE / Swissolar, *Statistik Sonnenenergie 2024*, 2.4 "nach Ort"; IEA PVPS NSR Switzerland 2024, Table 4 |
+| CZ | 0.471 | 2024 | size: ≤ 100 kW = roof | ERÚ, *Roční zpráva o provozu ES ČR 2025*, 5.6 |
+| DE | 0.675 | 2024 | mounting type; ground counted ≥ 500 kWp only | Fraunhofer ISE, *Aktuelle Fakten zur Photovoltaik* (11.11.2026), Abb. 17 (MaStR) |
+| EE | 0.106 | 2024 | size: micro-producers ≤ 15 kW = roof (lower bound) | Eesti Taastuvenergia Koda, *Aastaraamat 2024*, 3.1.2 / 3.1.5 |
+| ES | 0.211 | 2023 | IEA distributed vs centralised (DC) | IEA PVPS NSR Spain 2023, Table 4 |
+| FI | 0.898 | 2024 | size: parks ≥ 1 MW = ground (upper bound) | Suomen uusiutuvat, *Teollisen kokoluokan aurinkovoima 2024*; IRENA total |
+| FR | 0.546 | 2024 | IEA distributed vs centralised (DC) | IEA PVPS NSR France 2024, Table 4 |
+| GB | 0.548 | 2024 | size: ≥ 5 MW = ground (UK) | DESNZ, *Solar photovoltaics deployment* ET 6.3 (Oct 2026), Table 1 |
+| GR | 0.063 | 2023 | size: ≤ 10 kWp = roof (lower bound) | HELAPCO, *Greek PV market statistics 2023* |
+| HU | 0.277 | 2023 | household plants ≤ 50 kVA = roof (lower bound) | KSH, *Napenergia infografika 2024* (MEKH data); IRENA total |
+| IE | 0.432 | 2024 | mounting type (rooftop vs solar farm, AC) | SEAI, *Energy Supply & Security of Supply 2025*, Fig 4.12 (read on the chart) |
+| IT | 0.687 | 2024 | mounting type ("a terra" vs "non a terra") | GSE, *Solare fotovoltaico – Rapporto statistico 2024* |
+| LT | 0.705 | 2024 | owner: prosumers = roof (upper bound) | Lithuanian Energy Agency, *2024 energetikos duomenų apžvalga*, p. 7 |
+| NL | 0.789 | 2024 | mounting type ("groot op veld" = ground) | CBS StatLine 85005NED |
+| PL | 0.663 | 2023 | size: micro ≤ 50 kW = roof | IEO, *Rynek fotowoltaiki w Polsce 2024* (URE / ARE data) |
+| DK | 0.432 | 2024 | support scheme: merchant plants (63 plants, 2,001 MW) and tenders (239 MW) = ground (upper bound) | Energistyrelsen, *Solcelleudbygningen pr. 4. kvartal 2024*, Tabel 1 |
+| BE | 0.789 | – | proxy: NL | no national split; Wallonia (CWaPE 2024): ≤ 10 kVA alone ≥ 74 % |
+| LU | 0.675 | – | proxy: DE | no split (ILR 2024: total only) |
+| NO, SE | 0.898 | – | proxy: FI | no split (NVE, SSB; Energimyndigheten unreachable) |
+| PT | 0.211 | – | proxy: ES | no split (DGEG unreachable) |
+| SK | 0.471 | – | proxy: CZ | no split |
+| SI | 0.904 | – | proxy: AT | no split |
+| HR | 0.591 | – | proxy: mean AT, HU | no split |
+| RO | 0.277 | – | proxy: HU | no split (ANRE unreachable) |
+| BG | 0.170 | – | proxy: mean GR, HU | no split |
+| LV | 0.405 | – | proxy: mean LT, EE | no split |
+
+Why:
+
+- order of preference: national statistics typing the mounting (DE MaStR, IT GSE, NL CBS,
+  IE SEAI); then the IEA PVPS National Survey Reports' distributed (BAPV, BIPV) vs
+  centralised (ground, floating, agricultural), the one definition common to several
+  countries (AT, ES, FR; CH); then a size or owner proxy from national statistics or
+  associations (CZ, EE, FI, GB, GR, HU, LT, PL). A proxy's bias is noted: "lower bound"
+  where commercial roofs fall in the ground class (EE, GR, HU), "upper bound" where
+  small ground plants fall in the roof class (FI, LT);
+- cross-checks: DE, BSW-Solar on MaStR, Q1 2026: ground incl. other structures and water
+  42 of 122 GWp (34 %); GB, the accredited capacity with a type (RO and CfD
+  ground-mounted, FiT standalone) is 7,732 MW (40 %), a lower bound because 6,929 MW of
+  unaccredited capacity (post-2019 small-scale MCS and subsidy-free farms) has no type;
+  the ≥ 5 MW band misses farms below 5 MW and counts few roofs, so 45 % ground is kept;
+  GR, self-consumption systems 456.9 MW (6.4 %); IT, IEA NSR Italy 2024: 34 % ground in
+  2024 additions;
+- the share is on the stock, not per vintage: early PV was mostly on roofs in most
+  countries, so the oldest (first retired) vintages carry slightly too much ground PV;
+- DC/AC: the shares are ratios within one source, applied to IRENA's totals;
+- countries without a national split (user, 2026-11-17): the share of the most similar
+  country with data, or the mean of two, chosen by market type: BE like NL (dense,
+  residential-led, few parks; Wallonia's ≤ 10 kVA band alone is ≥ 74 %), LU like DE
+  (feed-in market on roofs), NO and SE like FI (Nordic, roofs), PT like ES (park-led),
+  SK like CZ (same 2010–2011 boom of small parks), SI like AT (Alpine, roofs), HR between
+  AT and HU, RO like HU (prosumer boom next to parks), BG between GR and HU (park-led),
+  LV between LT and EE. Reasons per country in `PROXIES` of the script; a national
+  source replaces the proxy when found (`TODO.md`; BE first, its ground cap binds).
+
 ## Countries outside PatEx (2026-11-12)
 
 Modelled countries without PatEx data (`patex.fallback_countries`: GB, NO, CH…) used to

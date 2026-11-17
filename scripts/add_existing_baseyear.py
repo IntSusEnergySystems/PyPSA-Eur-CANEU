@@ -165,7 +165,7 @@ def add_power_capacities_installed_before_baseyear(
     lifetime_values: dict[str, float],
     renewable_carriers: list[str],
     spatial: SimpleNamespace,
-    solar_rooftop_ratio: float = 0.5,
+    solar_rooftop_ratio: float | pd.Series = 0.5,
 ) -> None:
     """
     Add power generation capacities installed before base year.
@@ -192,8 +192,9 @@ def add_power_capacities_installed_before_baseyear(
         List of renewable carriers in the network
     spatial: SimpleNamespace
         Container of spatial data
-    solar_rooftop_ratio: float
-        Ratio of solar capacity to assign to rooftop vs utility-scale (between 0 and 1)
+    solar_rooftop_ratio: float | pd.Series
+        Ratio of solar capacity to assign to rooftop vs utility-scale (between 0 and 1);
+        a Series gives one ratio per bus (``rooftop_ratio_per_bus``)
     """
     logger.debug(f"Adding power capacities installed before {baseyear}")
 
@@ -287,10 +288,15 @@ def add_power_capacities_installed_before_baseyear(
     )
 
     has_solar_rooftop = (n.generators.carrier == "solar rooftop").any()
-    if solar_rooftop_ratio != 0 and has_solar_rooftop:
+    if np.any(np.asarray(solar_rooftop_ratio) != 0) and has_solar_rooftop:
         mask = df.index.get_level_values("Fueltype") == "solar"
-        solar = df.loc[mask] * (1 - solar_rooftop_ratio)
-        solar_rooftop = df.loc[mask] * solar_rooftop_ratio
+        if isinstance(solar_rooftop_ratio, pd.Series):
+            # one ratio per bus (column of df)
+            ratio = solar_rooftop_ratio.reindex(df.columns)
+        else:
+            ratio = solar_rooftop_ratio
+        solar = df.loc[mask] * (1 - ratio)
+        solar_rooftop = df.loc[mask] * ratio
         rest = df.loc[~mask]
 
         # Rename column of MultiIndex to add "solar rooftop" as Fueltype
@@ -804,6 +810,39 @@ def add_heating_capacities_installed_before_baseyear(
             )
 
 
+def rooftop_ratio_per_bus(
+    n: pypsa.Network,
+    default: float,
+    shares_file: str | None = None,
+) -> float | pd.Series:
+    """
+    Rooftop share of existing solar per AC bus.
+
+    Without ``shares_file``: the scalar ``default`` (PyPSA-Eur's
+    ``existing_capacities.solar_rooftop_ratio``). With it (columns ``country``,
+    ``rooftop_share``; ``renewable_limits.existing_rooftop_share_file``): the share of
+    the bus's country, ``default`` for countries missing from the file.
+    """
+    if not shares_file:
+        return default
+    shares = pd.read_csv(shares_file).set_index("country")["rooftop_share"].astype(float)
+    if not shares.between(0, 1).all():
+        raise ValueError(f"{shares_file}: rooftop_share must lie in [0, 1]")
+    country = n.buses.loc[n.buses.carrier == "AC", "country"]
+    ratio = country.map(shares)
+    missing = sorted(set(country[ratio.isna()]))
+    if missing:
+        logger.info(
+            f"existing solar: rooftop share {default} (default) for {', '.join(missing)}"
+        )
+    used = shares[shares.index.isin(country)]
+    logger.info(
+        "existing solar: rooftop share per country from "
+        f"{shares_file}: {used.round(2).to_dict()}"
+    )
+    return ratio.fillna(default)
+
+
 def main(
     n: pypsa.Network,
     inputs,
@@ -833,7 +872,11 @@ def main(
         lifetime_values=params.costs["fill_values"],
         renewable_carriers=renewable_carriers,
         spatial=spatial,
-        solar_rooftop_ratio=params.existing_capacities["solar_rooftop_ratio"],
+        solar_rooftop_ratio=rooftop_ratio_per_bus(
+            n,
+            params.existing_capacities["solar_rooftop_ratio"],
+            getattr(inputs, "existing_rooftop_share", None) or None,
+        ),
     )
 
     if options["heating"]:

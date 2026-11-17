@@ -1010,6 +1010,69 @@ Why:
   LV between LT and EE. Reasons per country in `PROXIES` of the script; a national
   source replaces the proxy when found (`TODO.md`; BE first, its ground cap binds).
 
+## Bioenergy supply (`patex.bioenergy`, audit #7, 2026-11-17)
+
+**PyPSA-Eur's domestic bioenergy** (`build_biomass_potentials.py`):
+
+- *sustainable*: JRC ENSPRESO potentials per commodity and NUTS2 region (scenario
+  `biomass.scenario: ENS_Med`, the reference "medium availability" case), grouped by
+  `biomass.classes`: solid biomass = agricultural waste, fuelwood residues, secondary
+  forestry residues, sawdust, landscape care; biogas = manure and sewage sludge; energy
+  crops and stemwood not included; no liquid commodity. Share available: 33 % in 2030,
+  100 % from 2040 (`share_sustainable_potential_available`);
+- *"unsustainable"*: Eurostat primary production today (2019 when GB is modelled) of
+  solid biofuels, biogases and liquid biofuels, × 66 % in 2030, 0 from 2040
+  (`share_unsustainable_use_retained`). With the sustainable share it is a linear move
+  from today's production (2020–2025) to the sustainable potential (2040); the shares
+  sum to 1, so residues are not counted twice. Upstream forces this use (`e_sum_min =
+  e_sum_max`; with faux biomass transport a `==` global constraint on solid biomass).
+
+ENSPRESO's manure commodity (`MINBIOGAS1`, JRC EUR 27575, Ruiz et al. 2015, Table 26 and
+§4.1.3.2): wet manure (pigs, dairy cows) for digestion is valued at 0.94 GJ/t
+"corrected assuming wet manure and conversion to biogas", i.e. biogas energy, as
+PyPSA-Eur takes it; the same commodity also holds dry poultry manure for incineration at
+its heating value (9.44 GJ/t), which PyPSA-Eur counts as biogas too. ENS_Med counts the
+manure of farms above 200 livestock units.
+
+**`patex.bioenergy: self_sufficient`** (user, 2026-11-17; default `patex_imports`):
+
+- no imports of solid biomass, biogas or bioliquids into the modelled region (PatEx
+  and other countries; `import_limits` caps 0); trade between modelled countries stays
+  (faux biomass transport, gas network, oil pool);
+- domestic supply per carrier, summed over all modelled countries, ≤ min(PyPSA-Eur
+  potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur
+  potential of the countries without PatEx data): `domestic_limit` constraints on the
+  generators `solid biomass` + `unsustainable solid biomass`, `biogas` + `unsustainable
+  biogas`, `unsustainable bioliquids` (bundle columns `<carrier> production` and
+  `<carrier>`); logged by `prepare_sector_network.patex_bio_limits`;
+- the "unsustainable" amounts become upper bounds (`e_sum_min = 0`, global constraint
+  `<=`), PyPSA-Eur decides how much of today's production it keeps.
+
+Why:
+
+- imports: PatEx's bioenergy "import" is no trade flow but its balancing item per
+  country (demand − domestic production, `bioenergy_balance/balance.py`); for solid
+  biomass today it is several times the Eurostat imports (2021: EU production 1,176 TWh,
+  imports 107 TWh, R5110-5150_W6000RI), so most of it stands for domestic biomass PatEx
+  does not model. EU policy points to domestic supply: the 2040 impact assessment
+  (SWD(2024) 63, §6.2.1) grows bioenergy through advanced biofuels and biomethane and
+  caps primary biomass at 9 EJ (ESABCC risk level), without import volumes; REPowerEU's
+  35 bcm of biomethane by 2030 is "domestically produced" (SWD(2022) 230). No EU law
+  limits bio imports (they must meet RED Art. 29);
+- min(PyPSA-Eur, PatEx): PyPSA-Eur's potentials follow its sustainability rules
+  (residues only, no energy crops, no stemwood); PatEx's total binds where it is lower,
+  so PatEx's scenario is never exceeded. Summed over the region because trade between
+  modelled countries is allowed;
+- upper bound: PatEx sets what is served, PyPSA-Eur how; forcing today's production
+  into the 2030 system would impose uses PatEx may not have.
+- not modelled: RED Art. 26 (food and feed crop fuels ≤ 7 % of transport energy, high
+  ILUC to 0 % by 2030), ReFuelEU Aviation Art. 4(5) and FuelEU Maritime (crop fuels
+  excluded or counted as fossil): crop-based liquids exist only as PyPSA-Eur's
+  "unsustainable bioliquids" (2030) and are small; RED Art. 3(3c)-(3d) (no support for
+  energy from saw logs, veneer logs, industrial roundwood, stumps and roots, nor for new
+  electricity-only forest biomass plants without CCS) is met by PyPSA-Eur's classes and
+  its CHP-only biomass power.
+
 ## Countries outside PatEx (2026-11-12)
 
 Modelled countries without PatEx data (`patex.fallback_countries`: GB, NO, CH…) used to

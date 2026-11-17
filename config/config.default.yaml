@@ -1799,6 +1799,7 @@ patex:
   phev_fleet_factor: 0.0
   import_limits: true
   fallback_import_caps: eu_per_capita
+  bioenergy: patex_imports
   co2_sequestration: true
   plastics_eol_co2: false
   waste_to_energy: false

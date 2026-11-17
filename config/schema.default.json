@@ -2799,7 +2799,7 @@
               }
             ]
           },
-          "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
+          "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
         },
         "transit_penalty": {
@@ -3580,6 +3580,15 @@
           "enum": [
             "eu_per_capita",
             "eurostat"
+          ],
+          "type": "string"
+        },
+        "bioenergy": {
+          "default": "patex_imports",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use.",
+          "enum": [
+            "patex_imports",
+            "self_sufficient"
           ],
           "type": "string"
         },
@@ -17154,7 +17163,7 @@
               }
             ]
           },
-          "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
+          "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
         },
         "transit_penalty": {
@@ -17380,6 +17389,15 @@
           "enum": [
             "eu_per_capita",
             "eurostat"
+          ],
+          "type": "string"
+        },
+        "bioenergy": {
+          "default": "patex_imports",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use.",
+          "enum": [
+            "patex_imports",
+            "self_sufficient"
           ],
           "type": "string"
         },

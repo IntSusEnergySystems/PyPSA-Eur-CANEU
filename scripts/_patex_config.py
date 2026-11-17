@@ -115,6 +115,17 @@ class PatexConfig(BaseModel):
         "every country of the bundle / their population, JRC ARDECO) x the country's "
         "population (user, 2026-11-10); `eurostat` = its own Eurostat imports today.",
     )
+    bioenergy: Literal["patex_imports", "self_sufficient"] = Field(
+        "patex_imports",
+        description="Bioenergy supply (needs `import_limits`). `patex_imports`: imports "
+        "of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = "
+        "PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio "
+        "imports into the modelled region; domestic supply per carrier, summed over all "
+        "modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + "
+        "imports of the PatEx countries + PyPSA-Eur's potential of the other countries); "
+        "PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) "
+        "becomes an upper bound instead of a forced use.",
+    )
     co2_sequestration: bool = Field(
         True,
         description="Total CO2 sequestration cap of each horizon = PatEx's CO2 stored "

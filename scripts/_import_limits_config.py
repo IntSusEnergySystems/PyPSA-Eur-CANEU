@@ -41,6 +41,11 @@ DOMESTIC_FUELS = {
     "gas": ("Generator", ["gas production"]),
     "oil": ("Generator", ["oil production"]),
     "coal": ("Generator", ["coal production", "lignite"]),
+    # bioenergy (`patex.bioenergy: self_sufficient`): PyPSA-Eur's domestic potentials,
+    # sustainable and "unsustainable" (today's production), incl. transported biomass
+    "solid biomass": ("Generator", ["solid biomass", "unsustainable solid biomass"]),
+    "biogas": ("Generator", ["biogas", "unsustainable biogas"]),
+    "bioliquids": ("Generator", ["unsustainable bioliquids"]),
 }
 
 

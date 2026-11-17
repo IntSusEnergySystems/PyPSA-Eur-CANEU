@@ -1,95 +1,112 @@
 # SPDX-License-Identifier: MIT
 """
-Carbon in products as in the inventory (``patex.inventory_product_carbon``).
+Carbon in plastics counted as in the inventory (``patex.inventory_product_carbon``).
 
-Feedstock drawn from a pooled fuel bus without CO2 (naphtha for plastics from the oil
-pool; gas feedstock from the gas buses, whose CO2 is in PatEx's process emissions)
-keeps its carbon in products. PyPSA-Eur pools fossil, bio and synthetic fuels and
-credits bio carbon where it enters the pool, so non-fossil carbon reaching feedstock
-would count as a removal. The UNFCCC inventory (basis of the CO2 target) counts no
-removal for biogenic carbon in products (IPCC 2006: biomass CO2 is an information
-item, net uptake is in AFOLU; harvested wood products only) and counts captured fossil
-CO2 used in products where it was captured. Per pool, over the year:
+PyPSA-Eur pools fossil, bio and synthetic liquids on one oil bus. Bio (and captured)
+carbon is credited where it enters the pool (negative CO2), every MWh burned from the
+pool emits the oil CO2 factor f, and naphtha for plastics (``naphtha for industry``)
+draws from the pool without CO2. When the non-fossil liquids exceed what is burned, the
+excess ends up in plastics and the model counts it as a removal, which the UNFCCC
+inventory (basis of the CO2 target) does not: biogenic carbon in products is no
+removal (IPCC 2006: biomass CO2 is an information item, uptake is in AFOLU; harvested
+wood products only), and captured fossil CO2 used in products counts where captured.
 
-    fossil supply into the pool >= feedstock drawn from it
+Correction, accounting only (no constraint on which liquid makes the plastics): a CO2
+source on the atmosphere bus, ``bio carbon in products``, with, over the year,
 
-so that, the pool being fungible, all feedstock carbon can be fossil and all
-non-fossil carbon is burned: model total = inventory total. Fossil supply: oil
-refining output and fossil oil generators on the oil buses; gas generators (LNG and
-pipeline entries, domestic production) on the gas buses.
+    correction >= f × (naphtha drawn from the pool − fossil supply into the pool)
+
+and correction >= 0. The pool being fungible, the model's total then equals the
+inventory's: plastics count 0 whatever their origin, burned bio liquids 0, burned fossil
+f. A tiny cost keeps the source at that minimum. Fossil supply: ``oil refining`` output
+and fossil oil generators on the oil buses.
 """
 
 import logging
 
+import numpy as np
 import pandas as pd
 import pypsa
 
 logger = logging.getLogger(__name__)
 
 LIMIT_TYPE = "product_carbon"
+CARRIER = "bio carbon in products"
+ATMOSPHERE = "co2 atmosphere"
 
-#: pool bus carrier → fossil supply components (component, carriers)
-FOSSIL_SUPPLY = {
-    "oil": [("Link", ["oil refining"]), ("Generator", ["oil", "oil primary", "oil production"])],
-    "gas": [("Generator", ["gas", "gas production"])],
-}
-#: pool bus carrier → feedstock drawn without CO2 (component, carriers)
-FEEDSTOCK = {
-    "oil": ("Link", ["naphtha for industry"]),
-    "gas": ("Load", ["gas feedstock for industry"]),
-}
+#: fossil supply into the oil pool (component, carriers)
+FOSSIL_SUPPLY = [("Link", ["oil refining"]), ("Generator", ["oil", "oil primary", "oil production"])]
+#: feedstock drawn from the oil pool without CO2, its carbon kept in products
+FEEDSTOCK = ["naphtha for industry"]
 
 
-def add_product_carbon_markers(n: pypsa.Network) -> None:
-    """One ``GlobalConstraint`` per pool with feedstock (type ``product_carbon``);
-    ``solve_network`` writes the constraint, its dual goes to ``mu``."""
-    for pool, (component, carriers) in FEEDSTOCK.items():
-        static = n.static(component)
-        if not static.carrier.isin(carriers).any():
-            continue
-        n.add(
-            "GlobalConstraint",
-            f"product carbon {pool}",
-            type=LIMIT_TYPE,
-            carrier_attribute=pool,
-            sense=">=",
-            constant=0.0,
-        )
-        logger.info(f"Product carbon ({pool}): fossil supply >= feedstock {carriers}")
+def add_product_carbon_correction(n: pypsa.Network, co2_intensity: float) -> None:
+    """Correction source on the atmosphere bus and the ``GlobalConstraint`` marker
+    (type ``product_carbon``, ``constant`` = oil CO2 factor [t/MWh]) that
+    ``solve_network`` turns into the annual bound."""
+    if not n.links.carrier.isin(FEEDSTOCK).any() or ATMOSPHERE not in n.buses.index:
+        logger.info("Product carbon: no naphtha or no atmosphere bus, nothing added")
+        return
+    if CARRIER not in n.carriers.index:
+        n.add("Carrier", CARRIER)
+    n.add(
+        "Generator",
+        "EU " + CARRIER,
+        bus=ATMOSPHERE,
+        carrier=CARRIER,
+        p_nom=1e9,  # t CO2/h, not binding
+        marginal_cost=1e-3,  # keeps the correction at its minimum
+    )
+    n.add(
+        "GlobalConstraint",
+        "product carbon oil",
+        type=LIMIT_TYPE,
+        carrier_attribute="oil",
+        sense=">=",
+        constant=co2_intensity,
+    )
+    logger.info(
+        f"Product carbon: CO2 correction {co2_intensity:.4f} t/MWh × max(0, naphtha − "
+        "fossil oil supply)"
+    )
 
 
 def add_product_carbon_constraints(n: pypsa.Network, sns: pd.Index) -> None:
-    """Σ_t w (fossil supply into the pool − feedstock drawn from it) >= 0 per pool."""
+    """Σ_t w correction >= f × Σ_t w (naphtha − fossil supply into the oil pool)."""
     w = n.snapshot_weightings.loc[sns, "generators"]
-    pool_of_bus = n.buses.carrier
-    glcs = n.global_constraints[n.global_constraints.type == LIMIT_TYPE]
-    for name, glc in glcs.iterrows():
-        pool = glc.carrier_attribute
-        pool_buses = pool_of_bus.index[pool_of_bus == pool]
-        supply = []
-        for component, carriers in FOSSIL_SUPPLY[pool]:
+    oil_buses = n.buses.index[n.buses.carrier == "oil"]
+    for name, glc in n.global_constraints[n.global_constraints.type == LIMIT_TYPE].iterrows():
+        f = float(glc.constant)
+        fossil = []
+        for component, carriers in FOSSIL_SUPPLY:
             static = n.static(component)
             if component == "Link":
-                idx = static.index[static.carrier.isin(carriers) & static.bus1.isin(pool_buses)]
+                idx = static.index[static.carrier.isin(carriers) & static.bus1.isin(oil_buses)]
                 if len(idx):
                     p = n.model["Link-p"].loc[sns, idx] * static.loc[idx, "efficiency"]
-                    supply.append((p * w).sum())
+                    fossil.append((p * w).sum())
             else:
-                idx = static.index[static.carrier.isin(carriers) & static.bus.isin(pool_buses)]
+                idx = static.index[static.carrier.isin(carriers) & static.bus.isin(oil_buses)]
                 if len(idx):
-                    supply.append((n.model["Generator-p"].loc[sns, idx] * w).sum())
-        component, carriers = FEEDSTOCK[pool]
-        static = n.static(component)
-        if component == "Link":
-            idx = static.index[static.carrier.isin(carriers) & static.bus0.isin(pool_buses)]
-            lhs = sum(supply) - (n.model["Link-p"].loc[sns, idx] * w).sum()
-            rhs = 0.0
-        else:  # loads are fixed: their annual sum is a constant
-            idx = static.index[static.carrier.isin(carriers) & static.bus.isin(pool_buses)]
-            p_set = n.get_switchable_as_dense("Load", "p_set", sns)[idx]
-            lhs = sum(supply)
-            rhs = float(p_set.mul(w, axis=0).sum().sum())
-        if not supply:
-            logger.warning(f"{name}: no fossil supply into the {pool} pool")
-            continue
-        n.model.add_constraints(lhs >= rhs, name=f"GlobalConstraint-{name}")
+                    fossil.append((n.model["Generator-p"].loc[sns, idx] * w).sum())
+        naphtha = n.links.index[n.links.carrier.isin(FEEDSTOCK) & n.links.bus0.isin(oil_buses)]
+        correction = n.generators.index[n.generators.carrier == CARRIER]
+        lhs = (n.model["Generator-p"].loc[sns, correction] * w).sum()
+        rhs = f * (n.model["Link-p"].loc[sns, naphtha] * w).sum()
+        for term in fossil:
+            rhs = rhs - f * term
+        n.model.add_constraints(lhs - rhs >= 0, name=f"GlobalConstraint-{name}")
+
+
+def oil_co2_intensity(n: pypsa.Network) -> float:
+    """Oil CO2 factor [t/MWh]: the atmosphere efficiency of links burning from the oil
+    pool (median), the same factor the combustion links use."""
+    oil_buses = n.buses.index[n.buses.carrier == "oil"]
+    values = []
+    for k in range(2, 5):
+        if f"bus{k}" in n.links:
+            m = n.links.bus0.isin(oil_buses) & (n.links[f"bus{k}"] == ATMOSPHERE)
+            values.append(n.links.loc[m, f"efficiency{k}"])
+    values = pd.concat(values) if values else pd.Series(dtype=float)
+    values = values[values > 0]
+    return float(values.median()) if len(values) else np.nan

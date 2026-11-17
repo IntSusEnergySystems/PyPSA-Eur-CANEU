@@ -208,8 +208,8 @@ credit (pool input × pool CO2 intensity) moved to the pool's consumers in propo
 their annual use (mass balance), like the inventory, which counts no CO2 for burnt
 biomass; the rest of an entry link's flow (capture) stays on it. Synthetic fuels are not
 moved (their carbon is captured CO2, credited where captured). Feedstock that keeps its
-carbon in products (`naphtha for industry`, `gas feedstock for industry`) gets no credit
-(audit #7, below). The net total equals the CO2 to the atmosphere (checked). The
+carbon in products (`naphtha for industry`, `gas feedstock for industry`) gets only the
+credit left once the burned uses are covered (audit #7, below). The net total equals the CO2 to the atmosphere (checked). The
 optimisation is unchanged. For national caps (T28), where to book the credit (production
 or consumption) is a separate decision.
 
@@ -230,17 +230,27 @@ and international bunkers, without LULUCF and waste, `build_co2_totals.py`):
   This is correct since if the biomass carbon is permanently stored, it is being removed
   from the atmosphere" (Vol. 2, ch. 2, p. 2.38): BECCS counts.
 
-In PyPSA-Eur bio carbon is credited where it enters the oil or gas pool. Feedstock drawn
-without CO2 (naphtha for plastics, gas feedstock) would turn non-fossil carbon into a
-removal if it exceeded the pool's fossil supply. The option adds, per pool and over the
-year, fossil supply ≥ feedstock (oil: `oil refining` output and fossil oil generators;
-gas: `gas` and `gas production` generators), `GlobalConstraint` type `product_carbon`,
-dual in `mu` (`scripts/_product_carbon.py`). The pool being fungible, all feedstock carbon
-can then be fossil and all bio and synthetic carbon is burned: the model's total is the
-inventory's. In the 2040 reference without the rule fossil oil already exceeded naphtha
-(the rule does not bind there); with less fossil oil (no-import or e-fuel scenarios) it
-matters. Also excludes synthetic carbon from captured fossil CO2 ending in plastics,
-which the inventory counts at the capture point.
+In PyPSA-Eur liquids are pooled: bio (and captured) carbon is credited where it enters
+the oil pool, every MWh burned from the pool emits the oil factor f, and naphtha for
+plastics draws from the pool without CO2. As long as fossil supply into the pool covers
+the naphtha, the model's total equals the inventory's (the pool is fungible: plastics
+fossil, bio and synthetic burned). When non-fossil liquids exceed what is burned, the
+excess ends in plastics and the model would count it as a removal.
+
+`patex.inventory_product_carbon` corrects the accounting only, plastics can be made from
+any liquid (user, 2026-11-17): a CO2 source `bio carbon in products` on the atmosphere bus
+with, over the year, correction ≥ f × (naphtha − fossil oil supply into the pool) and ≥ 0
+(`GlobalConstraint` type `product_carbon`, `constant` = f, dual in `mu`;
+`scripts/_product_carbon.py`; a tiny cost keeps it at that minimum). Bio liquids burned
+then count 0, plastics 0 whatever their origin, fossil burned f, as in the inventory.
+Fossil supply = `oil refining` output and fossil oil generators. Captured fossil CO2
+turned into synthetic naphtha is corrected the same way (the inventory counts it where it
+was captured). Gas feedstock is left out: its carbon leaves as process CO2 (PatEx's
+process emissions), not in products. In the 2040 reference fossil oil exceeds naphtha, so
+the correction is 0 there.
+
+`co2_by_sector.py` gives the bio credit of a pool first to the draws that burn the fuel,
+at most their CO2; an excess goes to the feedstock draws, where the correction cancels it.
 
 Waste incineration without energy recovery (CRF 5.C) is not modelled and not in the
 baseline: CRF 5 CO2 of the 9 NW Europe countries is 3.9 Mt in 1990 and 2.0 Mt in 2018

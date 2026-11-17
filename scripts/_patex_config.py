@@ -128,10 +128,10 @@ class PatexConfig(BaseModel):
     )
     inventory_product_carbon: bool = Field(
         False,
-        description="Carbon in products as in the UNFCCC inventory (audit #7): per pooled "
-        "fuel, fossil supply >= feedstock drawn without CO2 (naphtha for plastics from the "
-        "oil pool, gas feedstock from the gas buses), so that bio or synthetic carbon "
-        "entering a pool is burned and never counts as a removal through products "
+        description="Carbon in plastics counted as in the UNFCCC inventory (audit #7): "
+        "when bio or synthetic liquids end in naphtha (more naphtha than fossil oil "
+        "supply into the pool), a CO2 correction of oil factor x the excess cancels the "
+        "removal the model would otherwise count; plastics can be made from any liquid "
         "(`scripts/_product_carbon.py`).",
     )
     co2_sequestration: bool = Field(

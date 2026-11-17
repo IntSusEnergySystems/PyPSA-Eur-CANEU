@@ -31,8 +31,8 @@ patex:
   # products; PatEx's non-renewable waste-to-energy is burned in waste CHPs (must burn).
   plastics_eol_co2: false
   waste_to_energy: true
-  # carbon in products as in the inventory (audit #7, user 2026-11-17): fossil supply >=
-  # feedstock per pool, bio / synthetic carbon never a removal through plastics
+  # carbon in plastics as in the inventory (audit #7, user 2026-11-17): bio / synthetic
+  # carbon in plastics counts 0, not as a removal (CO2 correction, no supply constraint)
   inventory_product_carbon: true
 
 industry:

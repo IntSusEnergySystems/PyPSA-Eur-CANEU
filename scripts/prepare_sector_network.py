@@ -7831,11 +7831,15 @@ def main(
             )
         add_supply_limits(n, limits, nyears)
 
-    # carbon in products as in the inventory (audit #7): fossil supply >= feedstock
+    # carbon in plastics counted as in the inventory (audit #7): CO2 correction when
+    # non-fossil liquids end in naphtha (no removal through products)
     if patex["enable"] and patex["inventory_product_carbon"]:
-        from scripts._product_carbon import add_product_carbon_markers
+        from scripts._product_carbon import (
+            add_product_carbon_correction,
+            oil_co2_intensity,
+        )
 
-        add_product_carbon_markers(n)
+        add_product_carbon_correction(n, oil_co2_intensity(n))
 
     # geological CO2 storage (T32): per country from injection projects, total from PatEx
     if params.co2_storage["enable"] or (patex["enable"] and patex["co2_sequestration"]):

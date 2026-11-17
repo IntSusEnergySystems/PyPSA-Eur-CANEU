@@ -257,6 +257,33 @@ baseline: CRF 5 CO2 of the 9 NW Europe countries is 3.9 Mt in 1990 and 2.0 Mt in
 (UNFCCC v23), against 690 Mt for public electricity and heat (1.A.1.a) in 1990;
 incineration with energy recovery is in both (waste CHPs, CRF 1.A).
 
+Renewable waste (`patex.renewable_waste`, audit #7, user 2026-11-17): PatEx burns its
+solid waste in power and heat plants as one mix; audit #2 passes the non-renewable part,
+this the renewable (biogenic) part (bundle `waste to energy renewable fuel` = waste input
+× renewable share of PatEx's production from waste). Per country: min(PatEx, ENSPRESO
+municipal waste potential, `municipal solid waste` of PyPSA-Eur's biomass potentials,
+scenario ENS_Med), spread by population, burned within the year in `renewable waste CHP`
+(no CO2) or `renewable waste CHP CC` (90 % of the biogenic CO2 to the CO2 bus, booked
+from the atmosphere: stored = BECCS, removal; in e-fuels = neutral). Biogenic carbon
+0.36 t/MWh: IPCC 2006, Vol. 2, ch. 2, Table 2.2, municipal wastes (biomass fraction),
+100 000 kg/TJ. Costs and efficiencies of PyPSA-Eur's waste CHP. GB / NO: Eurostat input
+of renewable municipal waste to electricity and heat (TI_EHG_E, W6210) relative to the
+EU, on PatEx's EU trend (as audit #2). No double counting: PyPSA-Eur's own municipal
+waste option (`sector.municipal_solid_waste`) stays off (with `plastics_eol_co2: false`
+its credit would be a removal) and ENSPRESO municipal waste is not in the solid biomass
+class.
+
+ENSPRESO municipal waste and sewage sludge are given per country only (NUTS0) and
+spread to NUTS2 by population (`build_biomass_potentials.disaggregate_nuts0`). Since the
+Eurostat population archive of 13-03-2025 (a leading `freq` column), the region code was
+read from the wrong column, no NUTS2 region was found and both commodities came out as
+0 (sludge is part of the biogas class). Fixed in the fork (region column found by name).
+
+Biogas upgrading with capture (`sector.biogas_upgrading_cc: true`, user 2026-11-17; off
+upstream, no reason given): the CO2 separated when upgrading biogas to biomethane
+(technology-data `biogas CC`, 0.145 t per MWh of biogas, biogenic, nearly pure) can go to
+the CO2 bus for e-fuels or storage.
+
 Waste CHPs with carbon capture (`industry.waste_to_energy_cc: true`, user 2026-11-17):
 PyPSA-Eur's `waste CHP CC` (90 % of the CO2 to the CO2 bus, for storage or e-fuels) may
 burn the same must-burn waste fuel. The waste is PatEx's non-renewable part, so its CO2

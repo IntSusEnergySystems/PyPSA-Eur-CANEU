@@ -154,6 +154,14 @@ class PatexConfig(BaseModel):
         "PatEx's CO2 factor; the rest of the naphtha carbon stays in products (no "
         "`HVC to air`). Needs `industry: waste_to_energy` and `plastics_eol_co2: false`.",
     )
+    renewable_waste: bool = Field(
+        False,
+        description="Renewable (biogenic) waste PatEx burns in power and heat plants "
+        "(bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO "
+        "municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with "
+        "`industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: "
+        "BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
+    )
 
 
 class PatexConfigUpdater(ConfigUpdater):

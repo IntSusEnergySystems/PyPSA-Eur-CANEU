@@ -7809,7 +7809,7 @@ def main(
                 pop_layout,
                 pd.read_csv(inputs.patex_parameters, index_col=0),
                 inputs.biomass_potentials,
-                nhours,
+                n.snapshot_weightings.generators.sum(),  # hours modelled
                 spatial,
                 capture=cf_industry["waste_to_energy_cc"],
                 cc_fraction=options["cc_fraction"],

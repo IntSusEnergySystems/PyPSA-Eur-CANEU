@@ -945,35 +945,55 @@ headroom that is not used in reality: NL 12.0 GW counted as ground against 5.9 G
 field plants (cap 17.4 GW).
 
 `renewable_limits.existing_rooftop_share_file` (`data/existing_rooftop_share.csv`,
-written by `scripts/update_existing_rooftop_share.py`) gives the rooftop share per
-country (end-2024 stock), applied to every vintage of the country's existing solar;
-countries not in the file keep `solar_rooftop_ratio`. Applies even when `enable` is false
-(first horizon of a myopic run only, like all existing capacity).
+written by `scripts/update_existing_rooftop_share.py`, which holds every figure and its
+source) gives the rooftop share of the existing stock per country, applied to every
+vintage of the country's existing solar; countries not in the file keep
+`solar_rooftop_ratio`. Applies even when `enable` is false (first horizon of a myopic
+run only, like all existing capacity). Where a source gives one segment only in MW, the
+total is IRENA's of the same year, i.e. the stock that is split.
 
-| country | rooftop share | basis | source |
-|---|---|---|---|
-| DE | 0.675 | mounting type; ground counted ≥ 500 kWp only | Fraunhofer ISE, *Aktuelle Fakten zur Photovoltaik in Deutschland* (11.11.2026), Abb. 17, MaStR end-2024: ground-mounted > 500 kWp 32,529 of 100,145 MWp |
-| FR | 0.546 | IEA distributed (BAPV, BIPV) vs centralised (ground, floating, agricultural), MW DC | IEA PVPS Task 1, *National Survey Report of PV Power Applications in France 2024* (July 2025), Table 4: 16,638 of 30,478 MW |
-| GB | 0.548 | size: ≥ 5 MW taken as ground (UK) | DESNZ, *Solar photovoltaics deployment* ET 6.3 (October 2026), Table 1, Dec 2024: ≥ 5 MW 8,780 of 19,432 MW |
-| IE | 0.432 | mounting type (rooftop vs solar farm), MW AC | SEAI, *Ireland's Energy Supply & Security of Supply 2025*, Fig 4.12: rooftop about 0.57 of 1.32 GW (read on the chart) |
-| NL | 0.789 | mounting type ("groot op veld" = fields and water) | CBS StatLine 85005NED (2024): 5,875.6 of 27,837.7 MWp on fields; roofs include carports and all systems ≤ 15 kWp |
-| BE, DK, LU, NO | 0.5 (default) | no official split found | IEA PVPS NSR Belgium 2024, Energistyrelsen *Solcelleopgørelse* Q4 2024, ILR *Chiffres clés 2024* give totals only |
+| country | rooftop share | year | basis | source |
+|---|---|---|---|---|
+| AT | 0.904 | 2024 | IEA distributed vs centralised | IEA PVPS NSR Austria 2024, Table 4 |
+| CH | 0.995 | 2024 | site of 2024 additions (IEA stock all distributed) | BFE / Swissolar, *Statistik Sonnenenergie 2024*, 2.4 "nach Ort"; IEA PVPS NSR Switzerland 2024, Table 4 |
+| CZ | 0.471 | 2024 | size: ≤ 100 kW = roof | ERÚ, *Roční zpráva o provozu ES ČR 2025*, 5.6 |
+| DE | 0.675 | 2024 | mounting type; ground counted ≥ 500 kWp only | Fraunhofer ISE, *Aktuelle Fakten zur Photovoltaik* (11.11.2026), Abb. 17 (MaStR) |
+| EE | 0.106 | 2024 | size: micro-producers ≤ 15 kW = roof (lower bound) | Eesti Taastuvenergia Koda, *Aastaraamat 2024*, 3.1.2 / 3.1.5 |
+| ES | 0.211 | 2023 | IEA distributed vs centralised (DC) | IEA PVPS NSR Spain 2023, Table 4 |
+| FI | 0.898 | 2024 | size: parks ≥ 1 MW = ground (upper bound) | Suomen uusiutuvat, *Teollisen kokoluokan aurinkovoima 2024*; IRENA total |
+| FR | 0.546 | 2024 | IEA distributed vs centralised (DC) | IEA PVPS NSR France 2024, Table 4 |
+| GB | 0.548 | 2024 | size: ≥ 5 MW = ground (UK) | DESNZ, *Solar photovoltaics deployment* ET 6.3 (Oct 2026), Table 1 |
+| GR | 0.063 | 2023 | size: ≤ 10 kWp = roof (lower bound) | HELAPCO, *Greek PV market statistics 2023* |
+| HU | 0.277 | 2023 | household plants ≤ 50 kVA = roof (lower bound) | KSH, *Napenergia infografika 2024* (MEKH data); IRENA total |
+| IE | 0.432 | 2024 | mounting type (rooftop vs solar farm, AC) | SEAI, *Energy Supply & Security of Supply 2025*, Fig 4.12 (read on the chart) |
+| IT | 0.687 | 2024 | mounting type ("a terra" vs "non a terra") | GSE, *Solare fotovoltaico – Rapporto statistico 2024* |
+| LT | 0.705 | 2024 | owner: prosumers = roof (upper bound) | Lithuanian Energy Agency, *2024 energetikos duomenų apžvalga*, p. 7 |
+| NL | 0.789 | 2024 | mounting type ("groot op veld" = ground) | CBS StatLine 85005NED |
+| PL | 0.663 | 2023 | size: micro ≤ 50 kW = roof | IEO, *Rynek fotowoltaiki w Polsce 2024* (URE / ARE data) |
+| BE, BG, DK, HR, LU, LV, NO, PT, RO, SE, SI, SK | 0.5 (default) | – | no national split found | totals only (e.g. IEA PVPS NSR Belgium 2024, Energistyrelsen Q4 2024, ILR 2024); BE: Wallonia only (CWaPE 2024) |
 
 Why:
 
-- national statistics where they type the mounting (DE MaStR, NL CBS, IE SEAI); a size
-  or connection proxy where they do not (FR, GB). Cross-checks: DE, BSW-Solar on MaStR,
-  Q1 2026: ground incl. other structures and water 42 of 122 GWp (34 %); GB, the
-  accredited capacity with a type (RO and CfD ground-mounted, FiT standalone) is 7,732
-  MW (40 %), a lower bound because 6,929 MW of unaccredited capacity (post-2019
-  small-scale MCS and subsidy-free farms) has no type; the ≥ 5 MW band misses farms
-  below 5 MW and counts few roofs, so 45 % ground is kept;
-- the share is on the stock, not per vintage: early German and French PV was mostly on
-  roofs, so the oldest (first retired) vintages carry slightly too much ground PV;
+- order of preference: national statistics typing the mounting (DE MaStR, IT GSE, NL CBS,
+  IE SEAI); then the IEA PVPS National Survey Reports' distributed (BAPV, BIPV) vs
+  centralised (ground, floating, agricultural), the one definition common to several
+  countries (AT, ES, FR; CH); then a size or owner proxy from national statistics or
+  associations (CZ, EE, FI, GB, GR, HU, LT, PL). A proxy's bias is noted: "lower bound"
+  where commercial roofs fall in the ground class (EE, GR, HU), "upper bound" where
+  small ground plants fall in the roof class (FI, LT);
+- cross-checks: DE, BSW-Solar on MaStR, Q1 2026: ground incl. other structures and water
+  42 of 122 GWp (34 %); GB, the accredited capacity with a type (RO and CfD
+  ground-mounted, FiT standalone) is 7,732 MW (40 %), a lower bound because 6,929 MW of
+  unaccredited capacity (post-2019 small-scale MCS and subsidy-free farms) has no type;
+  the ≥ 5 MW band misses farms below 5 MW and counts few roofs, so 45 % ground is kept;
+  GR, self-consumption systems 456.9 MW (6.4 %); IT, IEA NSR Italy 2024: 34 % ground in
+  2024 additions;
+- the share is on the stock, not per vintage: early PV was mostly on roofs in most
+  countries, so the oldest (first retired) vintages carry slightly too much ground PV;
 - DC/AC: the shares are ratios within one source, applied to IRENA's totals;
-- BE, DK, LU, NO: no split in the national statistics reached (BE regional regulators
-  VREG / CWaPE / Brugel give size classes at best); default kept until a source is
-  found (`TODO.md`).
+- countries at the default: no split in the statistics reached. BE matters most (ground
+  cap binds): Wallonia's CWaPE report gives size bands, Flanders (VEKA/VREG) and
+  Brussels were not found (`TODO.md`).
 
 ## Countries outside PatEx (2026-11-12)
 

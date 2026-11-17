@@ -11,7 +11,8 @@ solar_rooftop_ratio``). This file gives national shares of the stock (end-2024, 
 end-2023 where that is the latest split) read in national statistics, the IEA PVPS
 National Survey Reports or national industry associations. Where a source gives only
 one segment in MW, the total is IRENA's of the same year (the stock that is split).
-Countries without a split are left out and keep the 0.5 default. Reasons and definitions in ``docs/energy.md`` ("Existing PV: rooftop and
+Countries without a national split take the share of the most similar country, or the
+mean of several (``PROXIES``). Reasons and definitions in ``docs/energy.md`` ("Existing PV: rooftop and
 ground").
 """
 
@@ -113,6 +114,32 @@ DATA = {
         "segmentation 2010-2023 <= 10 kWp 6.3 % of 7,087.5 MWp; self-consumption "
         "456.9 MW (6.4 %)",
     ),
+    "DK": (
+        3_945 - 2_001 - 239, 3_945, 2024,
+        "support scheme: merchant plants and tenders = ground (upper bound on roof)",
+        "Energistyrelsen, Solcelleudbygningen pr. 4. kvartal 2024, Tabel 1: plants "
+        "without support or self-consumption 2,001 MW in 63 plants (about 32 MW each) "
+        "and earlier tenders 239 MW of 3,945 MW; earlier schemes (940 MW) partly ground",
+    ),
+}
+
+#: countries without a national split: mean of similar countries of ``DATA``
+#: (user, 2026-11-17: "closest similar country or a mean of them, by judgement")
+PROXIES = {
+    "BE": (["NL"], "dense, small residential-led market with few ground parks; Wallonia "
+           "(CWaPE 2024): <= 10 kVA alone 2,155 of >= 2,926 MWc (>= 74 %)"),
+    "LU": (["DE"], "German-type feed-in market, mostly roofs; small territory"),
+    "NO": (["FI"], "Nordic, residential and commercial roofs, very few parks"),
+    "SE": (["FI"], "Nordic, residential and commercial roofs, few parks"),
+    "PT": (["ES"], "Iberian market led by utility parks, self-consumption second"),
+    "SK": (["CZ"], "same 2010-2011 feed-in boom of small parks, then roofs"),
+    "SI": (["AT"], "Alpine, residential and commercial roofs; 2024 additions mostly "
+           "residential and C&I (Slovenian PV association, secondary)"),
+    "HR": (["AT", "HU"], "between Alpine rooftop and Pannonian park markets; business "
+           "connections dominate (HEP ODS 2024, secondary)"),
+    "RO": (["HU"], "prosumer boom next to utility parks, like HU (lower bound)"),
+    "BG": (["GR", "HU"], "Balkan market led by ground parks (press: about 3/4 ground)"),
+    "LV": (["LT", "EE"], "Baltic: between LT (prosumer-led) and EE (park-led)"),
 }
 
 
@@ -120,12 +147,19 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     p.add_argument("--out", type=Path, default=Path("data/existing_rooftop_share.csv"))
     out = p.parse_args().out
+    rows = [
+        (c, round(roof / total, 3), year, basis, source)
+        for c, (roof, total, year, basis, source) in DATA.items()
+    ]
+    share = {c: r for c, r, *_ in rows}
+    for c, (donors, why) in PROXIES.items():
+        rows.append((
+            c, round(sum(share[d] for d in donors) / len(donors), 3), None,
+            f"proxy: {' and '.join(donors)}" + (" (mean)" if len(donors) > 1 else ""),
+            f"no national split found; {why}",
+        ))
     df = pd.DataFrame(
-        [
-            (c, round(roof / total, 3), year, basis, source)
-            for c, (roof, total, year, basis, source) in DATA.items()
-        ],
-        columns=["country", "rooftop_share", "year", "basis", "source"],
+        rows, columns=["country", "rooftop_share", "year", "basis", "source"]
     ).sort_values("country")
     df.to_csv(out, index=False)
     print(df[["country", "rooftop_share", "basis"]].to_string(index=False))

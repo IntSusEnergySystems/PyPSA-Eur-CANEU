@@ -948,8 +948,8 @@ field plants (cap 17.4 GW).
 written by `scripts/update_existing_rooftop_share.py`, which holds every figure and its
 source) gives the rooftop share of the existing stock per country, applied to every
 vintage of the country's existing solar; countries not in the file keep
-`solar_rooftop_ratio`. Applies even when `enable` is false (first horizon of a myopic
-run only, like all existing capacity). Where a source gives one segment only in MW, the
+`solar_rooftop_ratio` (all 25 PatEx countries, GB, NO and CH are in it). Applies even
+when `enable` is false (first horizon of a myopic run only, like all existing capacity). Where a source gives one segment only in MW, the
 total is IRENA's of the same year, i.e. the stock that is split.
 
 | country | rooftop share | year | basis | source |
@@ -970,7 +970,17 @@ total is IRENA's of the same year, i.e. the stock that is split.
 | LT | 0.705 | 2024 | owner: prosumers = roof (upper bound) | Lithuanian Energy Agency, *2024 energetikos duomenų apžvalga*, p. 7 |
 | NL | 0.789 | 2024 | mounting type ("groot op veld" = ground) | CBS StatLine 85005NED |
 | PL | 0.663 | 2023 | size: micro ≤ 50 kW = roof | IEO, *Rynek fotowoltaiki w Polsce 2024* (URE / ARE data) |
-| BE, BG, DK, HR, LU, LV, NO, PT, RO, SE, SI, SK | 0.5 (default) | – | no national split found | totals only (e.g. IEA PVPS NSR Belgium 2024, Energistyrelsen Q4 2024, ILR 2024); BE: Wallonia only (CWaPE 2024) |
+| DK | 0.432 | 2024 | support scheme: merchant plants (63 plants, 2,001 MW) and tenders (239 MW) = ground (upper bound) | Energistyrelsen, *Solcelleudbygningen pr. 4. kvartal 2024*, Tabel 1 |
+| BE | 0.789 | – | proxy: NL | no national split; Wallonia (CWaPE 2024): ≤ 10 kVA alone ≥ 74 % |
+| LU | 0.675 | – | proxy: DE | no split (ILR 2024: total only) |
+| NO, SE | 0.898 | – | proxy: FI | no split (NVE, SSB; Energimyndigheten unreachable) |
+| PT | 0.211 | – | proxy: ES | no split (DGEG unreachable) |
+| SK | 0.471 | – | proxy: CZ | no split |
+| SI | 0.904 | – | proxy: AT | no split |
+| HR | 0.591 | – | proxy: mean AT, HU | no split |
+| RO | 0.277 | – | proxy: HU | no split (ANRE unreachable) |
+| BG | 0.170 | – | proxy: mean GR, HU | no split |
+| LV | 0.405 | – | proxy: mean LT, EE | no split |
 
 Why:
 
@@ -991,9 +1001,14 @@ Why:
 - the share is on the stock, not per vintage: early PV was mostly on roofs in most
   countries, so the oldest (first retired) vintages carry slightly too much ground PV;
 - DC/AC: the shares are ratios within one source, applied to IRENA's totals;
-- countries at the default: no split in the statistics reached. BE matters most (ground
-  cap binds): Wallonia's CWaPE report gives size bands, Flanders (VEKA/VREG) and
-  Brussels were not found (`TODO.md`).
+- countries without a national split (user, 2026-11-17): the share of the most similar
+  country with data, or the mean of two, chosen by market type: BE like NL (dense,
+  residential-led, few parks; Wallonia's ≤ 10 kVA band alone is ≥ 74 %), LU like DE
+  (feed-in market on roofs), NO and SE like FI (Nordic, roofs), PT like ES (park-led),
+  SK like CZ (same 2010–2011 boom of small parks), SI like AT (Alpine, roofs), HR between
+  AT and HU, RO like HU (prosumer boom next to parks), BG between GR and HU (park-led),
+  LV between LT and EE. Reasons per country in `PROXIES` of the script; a national
+  source replaces the proxy when found (`TODO.md`; BE first, its ground cap binds).
 
 ## Countries outside PatEx (2026-11-12)
 

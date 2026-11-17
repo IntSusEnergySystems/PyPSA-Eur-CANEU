@@ -97,7 +97,9 @@ def build_nuts_population_data(year=2013):
         swiss = swiss.rename(cantons).filter(like="CH")
 
         swiss = [swiss.groupby(swiss.index.str[:i]).sum() for i in range(2, 6)]
-        pop = pd.concat([pop, pd.concat(swiss)])
+        # the Eurostat file now has Swiss regions too: keep Eurostat's, fill the gaps
+        # from the Swiss statistics (no duplicate region, fork fix)
+        pop = pop.combine_first(pd.concat(swiss))
 
     pop = pop.to_frame("total")
 

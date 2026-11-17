@@ -1,0 +1,24 @@
+# EU28 feasibility test (user, 2026-11-17): CO2 cap -50 % of 1990 in 2030 and -80 % in
+# 2040 (kept in 2050), the 28 countries of levers2-eu28-bz-bio, no bio imports, no DAC.
+# Add last (sets the run name):
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/co2-cap-80-2040-eu28.yaml
+
+run:
+  name: patex-levers2-eu28-bz-co2-80-2040-24h-2023-shift-bio
+
+co2_budget:
+  upper:
+    2035: 0.35
+    2040: 0.2
+    2045: 0.2
+    2050: 0.2
+
+solving:
+  # 28 countries at bidding zones, 24h: sized for a 16-core nic6 job (to adjust after seff)
+  mem_mb: 28000
+  solver_options:
+    gurobi-default:
+      threads: 16

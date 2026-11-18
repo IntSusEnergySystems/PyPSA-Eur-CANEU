@@ -8,7 +8,7 @@ end-use dimension in agriculture). PyPSA-Eur needs agriculture **by use**:
 | PyPSA-Eur column | PyPSA-Eur load |
 |---|---|
 | `total agriculture electricity` | fixed electricity load |
-| `total agriculture heat` | rural heat bus (any heat technology) |
+| `total agriculture heat` | rural heat bus (any heat technology; the report gives it the bus's supply mix pro rata of its load, pypsa2html D26) |
 | `total agriculture machinery` | oil load (part electrified by `agriculture_machinery_*_share`) |
 
 Carrier groups extracted from PatEx: electricity; diesel (incl. liquid bio); fuel oil

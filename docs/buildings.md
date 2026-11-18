@@ -61,7 +61,8 @@ technologies (heat pumps, boilers, district heating supply).
   `elc_energy-sankey-detailed`, heat → distribution-losses, buildings and industry
   together). PyPSA-Eur multiplies the building urban central heat demand by
   `1 + district_heating_loss` (15 %, EU-wide) and puts industry low-temperature heat on
-  the same bus without loss. So the PatEx countries get PatEx's rate per country on all
+  the same bus without loss (on the urban decentral heat bus where a node has no
+  district heating, e.g. SE01: `add_industry` in `prepare_sector_network.py`). So the PatEx countries get PatEx's rate per country on all
   the heat the network delivers, industry included, as their own load (user's proposal,
   T19, 2026-11-06). The rate is applied to PyPSA-Eur's heat on the bus (useful heat for
   buildings), not PatEx's absolute losses, which sit on PatEx's final-energy base and

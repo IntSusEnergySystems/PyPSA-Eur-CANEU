@@ -63,6 +63,11 @@ and, for ammonia, `ind_material-production-by-material[kt]`. PatEx's materials a
 | hydrogen split | same | key = **gross hydrogen uses** per node (sectors with a positive hydrogen demand only). PyPSA-Eur's chlorine sector has a negative hydrogen entry (chlor-alkali by-product); PatEx has no by-product, and the net value can be negative at a node or for a whole country, which flipped the signs of the split. The by-product is not added as a supply. Fallback countries keep PyPSA-Eur's net values |
 | feedstock gas | `add_industry` | load `gas feedstock for industry` on the gas bus, **no CO2** (its CO2 is in PatEx process emissions); spread over nodes like the burnt gas. `methane feedstock` and `oil for industry` are 0 for fallback countries (their PyPSA-Eur gas and naphtha hold these uses) |
 | burnt fuels | `add_industry` | PyPSA-Eur's industry buses / loads (`gas for industry`, `H2 for industry`, `solid biomass for industry`, `coal for industry`, `low-temperature heat for industry`, …) with combustion CO2 and optional capture |
+
+Low-temperature heat for industry is a load on the node's urban central heat bus, or on its
+urban decentral heat bus where the node has no district heating (PyPSA-Eur `add_industry`;
+SE01 in the EU28 runs). There it is served by the buildings' decentral technologies;
+the report (pypsa2html D26) gives it that bus's supply mix pro rata of its load.
 | process emissions | `add_industry` | PatEx values on the `process emissions` bus; capture decided by PyPSA |
 | burnt oil | `add_industry` | load `oil for industry` per node, supplied from the oil bus through a link with oil combustion CO2 (like `agriculture machinery oil`); spread over nodes like the naphtha |
 | naphtha | `add_industry` | `naphtha for industry` load (feedstock only); the olefin process emissions fix the share of its carbon released at the steam cracker (factor = olefin process CO2 / naphtha) |

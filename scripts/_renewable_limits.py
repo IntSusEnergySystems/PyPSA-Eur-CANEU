@@ -12,8 +12,10 @@ Capacity limits per country for wind and solar (``renewable_limits``, T31).
   (``scale_offshore_potentials``, before brownfield subtracts existing capacity per
   class).
 - Up to ``planned_until`` (2030): onshore wind, offshore wind and solar capped at the
-  capacity planned for that year (``planned_file``: TYNDP 2026 National Trends+); a
-  country without a planned value keeps no cap (offshore: its goal of that year).
+  capacity planned for that year (``planned_file``: TYNDP 2026 National Trends+; solar
+  of AT, CH, HU, EE, NO: IRENA 2023-2025 trend); a country without a planned value
+  keeps no cap (offshore: its goal of that year). Ceilings only: the model may build
+  less (audit #8).
 - Ground-mounted PV (utility + single-axis tracking), every horizon: the country
   potential of ``ground_pv_file`` (farmland share from national rules + other eligible
   land; ``scripts/update_ground_pv_potential.py``), on top of PyPSA-Eur's per-node

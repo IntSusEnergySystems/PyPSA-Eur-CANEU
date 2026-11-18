@@ -141,7 +141,22 @@ def test_planned_file_in_the_repository():
     # TYNDP 2026 NT+ 2030, EU27 (report data figure 57): onshore 331.01, offshore 65.27
     assert t.loc[eu, "onwind"].sum() == pytest.approx(331.01, abs=0.05)
     assert t.loc[eu, "offwind"].sum() == pytest.approx(65.27, abs=0.05)
-    assert t.loc[["AT", "CH", "HU", "EE"], "solar"].isna().all()  # no solar cap there
+    # NT+ has no (full) solar value there: IRENA 2023-2025 trend instead (2026-11-18)
+    trend = ["AT", "CH", "HU", "EE", "NO"]
+    assert t.loc[trend, "solar"].notna().all()
+    assert t.loc[trend, "solar_source"].str.startswith("IRENA trend").all()
+    assert (t.drop(index=trend)["solar_source"] == "NT+").all()
+
+
+def test_solar_trend():
+    """Cap = last capacity + years left x mean addition over the trend years."""
+    from scripts.update_renewables_planned import solar_trend
+
+    cap = pd.DataFrame({2022: [3800.40], 2023: [6394.31], 2024: [8903.77],
+                        2025: [10303.77]}, index=["AUT"])
+    expected = (10303.77 + 5 * (10303.77 - 3800.40) / 3) / 1e3
+    assert solar_trend(cap, 2030)["AUT"] == pytest.approx(expected)
+    assert expected == pytest.approx(21.143, abs=1e-3)
 
 
 def test_ground_pv_cap_on_utility_and_tracking_pv():

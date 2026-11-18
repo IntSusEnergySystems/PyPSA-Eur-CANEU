@@ -516,7 +516,7 @@ each cap counting existing and new capacity of the group in the country:
 
 | Horizon | Offshore wind | Onshore wind | Solar (utility, tracking, rooftop together) |
 |---|---|---|---|
-| ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity |
+| ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity (IRENA trend where NT+ has none) |
 | later | country goal for 2050, at every horizon | PyPSA-Eur potential | PyPSA-Eur potential |
 
 No build-rate limit: after 2030 the model invests up to the potentials if it pays.
@@ -546,9 +546,25 @@ without a goal keeps PyPSA-Eur's potential and no cap (logged).
 Trends+ (central scenario, built on the final updated NECPs 2024–2025 and the TSOs'
 data), installed capacity per country used as model input in 2030 (KPI dashboard, one
 sheet per country; offshore = radial + hub; GB = UK + Northern Ireland). EU27 sums equal
-the scenario report: onshore 331.0, offshore 65.3, solar 647 GW (report: 652). Solar is
-left uncapped where the dashboard leaves out behind-the-meter PV (AT, CH, HU) or has no
-value (EE). Where existing capacity is already above the planned value (e.g. BE offshore:
+the scenario report: onshore 331.0, offshore 65.3, solar 647 GW (report: 652).
+
+Solar where the dashboard leaves out behind-the-meter PV (AT, CH, HU) or has no value
+(EE, NO): the recent trend (user, 2026-11-18), IRENA installed PV at the end of 2025
+(all grid connections, rooftop included; IRENASTAT "Electricity statistics", 2026 H2
+release, PxWeb API) plus 5 × the mean yearly addition of 2023–2025, i.e.
+C2025 + 5 × (C2025 − C2022) / 3 (column `solar_source`, `--from-csv` refills only these):
+
+| country | IRENA end 2022 (GW) | end 2025 (GW) | mean addition (GW/a) | 2030 cap (GW) |
+|---|---|---|---|---|
+| AT | 3.80 | 10.30 | 2.17 | 21.1 |
+| CH | 4.53 | 8.79 | 1.42 | 15.9 |
+| HU | 4.24 | 8.18 | 1.31 | 14.7 |
+| EE | 0.52 | 0.98 | 0.15 | 1.8 |
+| NO | 0.34 | 0.90 | 0.19 | 1.8 |
+
+Without a cap the EU28 run (−80 %, 24h) built CH 92, HU 70 and AT 66 GW of solar in
+2030: with solar capped everywhere else, all the extra 2030 solar went to the few
+uncapped countries. IRENA's 2025 values are partly estimates (round additions). Where existing capacity is already above the planned value (e.g. BE offshore:
 2.75 GW existing in PyPSA-Eur against 2.26 GW planned) no new capacity is built, with a
 warning.
 
@@ -584,8 +600,18 @@ Why (user's decisions, 2026-11-09):
   far above any plan; rooftop PV to be reviewed later;
 - 2030: five years ahead most of what will stand is already decided; capping at the
   planned fleet keeps the optimiser from building a counterfactual 2030;
-- no build rate: to see first where the model invests when only the potentials bind
-  (PyPSA-Wal's `2 × IRENA record` rate not ported, T33 open).
+- 2030 values are ceilings only, not floors (user, 2026-11-18, audit #8): they are a
+  realistic upper bound, not a target. CAN does not expect countries to reach their
+  national ambitions by 2030 (late 2026 now), and wants 2040 to start from a
+  conservative fleet. Hence TYNDP National Trends+ and, where it has no value, the
+  recent IRENA trend, never national targets. The model may stay below them where they
+  do not pay: e.g. in the NWE reference DE offshore 9.2 / 24.4 GW, GB 35.1 / 54.5, DK
+  solar 15.2 / 25.5; in the EU28 −80 % run DE solar 195.7 / 214.9, NL 36.7 / 53.5 GW.
+  2030 results thus depend on the modelled region (DE offshore at plan in EU28);
+- no build rate (user, 2026-11-18): the build-up after 2030 is a result meant to inform
+  the political level about the rates needed, so it is not constrained (PyPSA-Wal's
+  `2 × IRENA record` rate not ported; T33 closed as not wanted). Report the implied
+  yearly additions per country against the historical record.
 
 Limits: the goals date from January 2023; the Member States updated them on 18 December
 2024 (EU about 88 GW in 2030, about 360 GW in 2050), per-country tables not yet obtained.
@@ -835,7 +861,7 @@ system services (TSO revenues). Side effect to know: the gas-boiler grid charge
 (`sector.gas_distribution_grid_cost_factor: 1.0`) is the electricity distribution
 capital cost, so it falls by about 30 % with the lower rate and unit cost.
 
-## Ground-mounted PV potential (2026-11-10, rules 2026-11-12)
+## Ground-mounted PV potential (2026-11-10, rules 2026-11-12, EU28 2026-11-18)
 
 PyPSA-Eur's utility PV potential: CORINE 2018 classes 1–20, 26, 31, 32 eligible (all
 farmland, built-up land, natural grassland, bare rock), Natura 2000 excluded, 5.1 MW/km²
@@ -851,15 +877,34 @@ no protected areas, no High Nature Value farmland (user, 2026-11-12):
 
 | country | farmland, all (km²) | farmland, eligible (km²) | farmland GW | brownfield & corridors GW | cap GW | PyPSA-Eur rule, land outside farmland GW |
 |---|---|---|---|---|---|---|
-| BE | 17,643 | 11,577 | 5.8 | 5.5 | 11.2 | 31.1 |
+| AT | 26,808 | 12,053 | 6.0 | 3.0 | 9.0 | 63.2 |
+| BE | 17,643 | 11,575 | 5.8 | 5.5 | 11.2 | 31.1 |
+| BG | 57,575 | 29,972 | 15.0 | 7.2 | 22.2 | 31.2 |
+| CH | 11,861 | 10,629 | 5.3 | 1.8 | 7.1 | 66.8 |
+| CZ | 45,206 | 28,547 | 28.6 | 7.1 | 35.7 | 24.5 |
 | DE | 212,931 | 138,234 | 115.2 | 33.7 | 148.9 | 152.4 |
 | DK | 32,533 | 26,854 | 53.7 | 2.9 | 56.6 | 16.9 |
+| EE | 14,355 | 10,725 | 10.7 | 2.2 | 13.0 | 5.2 |
+| ES | 237,689 | 142,390 | 142.4 | 29.2 | 171.6 | 196.0 |
+| FI | 28,934 | 14,617 | 14.6 | 6.2 | 20.8 | 24.1 |
 | FR | 327,573 | 229,461 | 114.7 | 35.5 | 150.2 | 203.1 |
 | GB | 137,402 | 109,690 | 109.7 | 21.7 | 131.4 | 167.7 |
-| IE | 47,561 | 41,191 | 41.2 | 2.3 | 43.4 | 10.2 |
-| LU | 1,402 | 767 | 0.8 | 0.3 | 1.0 | 1.2 |
+| GR | 48,903 | 28,259 | 28.3 | 6.4 | 34.7 | 48.0 |
+| HR | 21,877 | 3,410 | 1.7 | 1.6 | 3.3 | 13.5 |
+| HU | 62,035 | 47,199 | 47.2 | 6.2 | 53.5 | 29.3 |
+| IE | 47,561 | 41,191 | 41.2 | 2.3 | 43.5 | 10.2 |
+| IT | 157,275 | 115,167 | 57.6 | 24.9 | 82.5 | 129.6 |
+| LT | 39,264 | 31,470 | 31.5 | 3.5 | 35.0 | 10.5 |
+| LU | 1,402 | 767 | 0.8 | 0.3 | 1.1 | 1.2 |
+| LV | 27,031 | 20,668 | 20.7 | 2.2 | 22.9 | 6.3 |
 | NL | 24,316 | 18,797 | 9.4 | 8.0 | 17.4 | 25.8 |
 | NO | 15,574 | 5,639 | 2.8 | 1.9 | 4.7 | 514.7 |
+| PL | 187,464 | 107,631 | 107.6 | 13.4 | 121.0 | 82.8 |
+| PT | 41,648 | 17,856 | 17.9 | 4.7 | 22.5 | 20.1 |
+| RO | 136,491 | 89,670 | 89.7 | 10.3 | 99.9 | 76.6 |
+| SE | 38,816 | 29,380 | 14.7 | 8.8 | 23.5 | 66.6 |
+| SI | 7,046 | 1,599 | 0.8 | 0.7 | 1.5 | 2.9 |
+| SK | 23,357 | 14,532 | 14.5 | 2.8 | 17.3 | 14.1 |
 
 ### Farmland
 
@@ -884,6 +929,39 @@ eligible farmland like the other shares. Rules read in the official texts on
 | DK | No national limit; municipal planning plus state-designated energy parks (lov 614/2024); ambition of a market-driven quadrupling of land-based solar and wind by 2030 (agreement of Oct 2025) | 2 % |
 | LU | Agrivoltaic tenders on grassland and arable land (2022 pilot 50 MW; 2025 75 MWc, an active farmer in each project) | 1 % |
 | NO | Jordlova §9: cultivated land kept for farming, dispensation only; not applicable to plants with a concession (energiloven §3-1) or zoned in a reguleringsplan (§2). National goal ≤ 2,000 daa (200 ha) of cultivated land converted per year, all uses (≈ 0.5 % of farmland to 2050) | 0.5 % |
+| AT | No federal siting law; Länder zone it: NÖ Sektorales Raumordnungsprogramm PV (LGBl. 94/2022, Grünland PV > 2 ha only in 116 zones), Steiermark Entwicklungsprogramm Solarenergie (LGBl. 52/2023, 12/2026: > 10 ha in 36 zones), Burgenland RPG §22d (Eignungszonen); EAG §33: −25 % support on farmland except Agri-PV | 0.5 % |
+| CH | RPG Art. 24ter / RPV Art. 32d (Mantelerlass): freestanding PV outside building zones only of national interest (EnV Art. 9a) or without harm to farming; Fruchtfolgeflächen excluded in principle (federal guide, July 2025) | 0.5 % |
+| SI | ZKZ Art. 3.a (ZKZ-H, 2025): PV on farmland not allowed except priority areas, small farm objects, agri-PV on overgrowing land or grassland of bonitet ≤ 35, pilots (ministry presentation, secondary) | 0.5 % |
+| IT | d.lgs. 190/2024 art. 11-bis (L. 4/2026): ground PV on agricultural zones only on listed sites (repowering, quarries, landfills, ≤ 350 m from industry, ≤ 300 m from motorways); elevated agrivoltaics allowed; regions designate 0.8–3 % of farmland (SAU) as suitable, agri-PV included (c.4 g); upheld by Corte cost. 127/2026, 184/2026 | 0.5 % |
+| HR | Spatial Planning Act NN 155/2025 art. 19: solar only in plan-designated areas, business zones, P3 farmland next to a business zone, brownfields; agrosolar off P1/P2, tied to new orchards or vineyards | 0.5 % |
+| BG | ZOZZ: land-use change for PV banned on categories I–IV and irrigated land (2011, secondary); Constitutional Court decision 3/2025 struck the agri-PV route and the renewables fast track | 0.5 % |
+| SE | Miljöbalken 3 kap. 4 §: farmland of agricultural value built on only for essential public interests that cannot be met elsewhere; case law (MÖD M 13461-22): location study with 1–6 alternatives, agri-PV not exempt | 0.5 % |
+| CZ | Act 334/1992 §4(4) (Act 183/2024): classes I–II closed to solar except agrivoltaics (§8a, Decree 425/2024); III–V with consent and fees | 1 % |
+| SK | Act 220/2004 §12: non-farm use only when necessary, quality groups 1–4 protected; §17(9) temporary removal; no agri-PV framework | 1 % |
+| HU | Act CXXIX/2007 §11: plants ≥ 0.5 MW only on land below the local average quality (2021); §9(2): agri-PV with cultivation is not "other use" | 1 % |
+| PL | Planning act art. 14 ust. 6a (Dz.U. 2026 poz. 538): local plan for ground PV of any size on classes I–III, > 150 kW on IV, > 1 MW elsewhere; no total limit | 1 % |
+| RO | Law 18/1991 art. 92 (Law 254/2022): renewables on extravilan farmland of classes III–V, ≤ 50 ha per project; I–II by exception (secondary) | 1 % |
+| GR | Law 2637/1998 art. 56 §6a (law 4643/2019 art. 24): no PV ≥ 1 MW on high-productivity farmland, smaller up to 1 % of cultivated land per regional unit; spatial framework (FEK Δ' 694/2026, secondary): new PV ≤ 1.5 % of each regional unit | 1 % |
+| ES | No national limit; rural land is regional; RDL 7/2026 acceleration zones (Natura 2000, protected areas out); e.g. Valencia DL 14/2020 art. 8.4.a: PV ≤ 10 % of non-buildable land per municipality | 1 % |
+| PT | RAN (best soils) closed except by exception (DL 73/2009 art. 22; DL 99/2024: < 10 % of a plant, < 1 ha); acceleration zones (RCM 172-A/2026, ~154 kha solar, secondary) | 1 % |
+| FI | No farmland rule; planning law; bill HE 70/2026 (plan for ≥ 50 ha, not on forest land) not adopted | 1 % |
+| EE | No national limit; municipal plans designate valuable agricultural land (secondary) | 1 % |
+| LV | No national limit outside the national-importance agricultural territories (MK 291/2013, ~67 kha, closed) | 1 % |
+| LT | Renewable Energy Law art. 49 (2022): PV on non-urban farmland with the owner's consent (secondary); drained land protected (art. 110 Special Land Use Conditions Law); productivity caps rejected (2025) | 1 % |
+
+**EU28 extension** (user, 2026-11-18): the 19 other EU28 countries with the same rasters,
+exclusions, density and scale of shares; national rules read on 2026-11-18 (official
+texts where reachable, "secondary" otherwise; details in `FARMLAND_RULES`). Strict "no,
+unless" or zone-only regimes get 0.5 % (AT, CH, SI, IT, HR, BG, SE); quality filters
+protecting the best soils, or planning-led regimes, 1 % (CZ, SK, HU, PL, RO, GR, ES, PT,
+FI, EE, LV, LT); none is as open as DK. Texts with a quantity are looser than the share
+and not used as a ceiling: IT regions must open 0.8–3 % of farmland incl. agri-PV
+(0.5 % kept: plain ground PV on brownfield-type sites only); GR 1 % of cultivated land
+per regional unit (= the share) and 1.5 % of all land; PT ~154 kha of acceleration zones
+(not only farmland). Soil-class bans (CZ, SK, HU, PL, RO, BG, PT) are not mapped; the
+share is applied to all eligible farmland as for the NWE countries. HNV farmland
+removes most Croatian (83 %) and Slovenian (70 %) farmland. Existing ground PV is below
+every cap.
 
 **Why these shares:** apart from the EEG ceiling, no text sets an area or a capacity:
 the rules are "no, unless" with exceptions (NL, BE, FR, NO), or leave siting to planning
@@ -1059,14 +1137,15 @@ total is IRENA's of the same year, i.e. the stock that is split.
 | NL | 0.789 | 2024 | mounting type ("groot op veld" = ground) | CBS StatLine 85005NED |
 | PL | 0.663 | 2023 | size: micro ≤ 50 kW = roof | IEO, *Rynek fotowoltaiki w Polsce 2024* (URE / ARE data) |
 | DK | 0.432 | 2024 | support scheme: merchant plants (63 plants, 2,001 MW) and tenders (239 MW) = ground (upper bound) | Energistyrelsen, *Solcelleudbygningen pr. 4. kvartal 2024*, Tabel 1 |
+| SE | 0.923 | 2024 | IEA distributed vs centralised (upper bound) | IEA PVPS NSR Sweden 2024 (summary): distributed 4,440.3 of 4,808.4 MW |
+| PT | 0.482 | 2024 | IEA decentralised vs centralised | IEA PVPS Portugal country update 2024: 2.7 of 5.6 GW (secondary); APREN *Anuário 2025* parks ≥ 1 MW give ≤ 0.59–0.69 |
+| RO | 0.559 | 2024 | owner: prosumers = roof | ANRE prosumers 31.12.2024, 2,379 MW (via Agerpres, secondary); IRENA total |
+| SI | 0.545 | 2024 | self-consumption (individual + community) = roof | Ministry, gov.si (30 Jan 2026), Table 1: 776.3 of 1,424.5 MW |
+| SK | 0.550 | 2025 | segment: households + local own-consumption = roof | SAPI via TASR (19 May 2026): 31 % + 24 % of 1,357 MW (secondary) |
 | BE | 0.789 | – | proxy: NL | no national split; Wallonia (CWaPE 2024): ≤ 10 kVA alone ≥ 74 % |
 | LU | 0.675 | – | proxy: DE | no split (ILR 2024: total only) |
-| NO, SE | 0.898 | – | proxy: FI | no split (NVE, SSB; Energimyndigheten unreachable) |
-| PT | 0.211 | – | proxy: ES | no split (DGEG unreachable) |
-| SK | 0.471 | – | proxy: CZ | no split |
-| SI | 0.904 | – | proxy: AT | no split |
-| HR | 0.591 | – | proxy: mean AT, HU | no split |
-| RO | 0.277 | – | proxy: HU | no split (ANRE unreachable) |
+| NO | 0.898 | – | proxy: FI | no split (NVE, SSB) |
+| HR | 0.591 | – | proxy: mean AT, HU | no split (HEP ODS: distribution grid only, households 134 of 776 MW) |
 | BG | 0.170 | – | proxy: mean GR, HU | no split |
 | LV | 0.405 | – | proxy: mean LT, EE | no split |
 
@@ -1092,10 +1171,11 @@ Why:
 - countries without a national split (user, 2026-11-17): the share of the most similar
   country with data, or the mean of two, chosen by market type: BE like NL (dense,
   residential-led, few parks; Wallonia's ≤ 10 kVA band alone is ≥ 74 %), LU like DE
-  (feed-in market on roofs), NO and SE like FI (Nordic, roofs), PT like ES (park-led),
-  SK like CZ (same 2010–2011 boom of small parks), SI like AT (Alpine, roofs), HR between
-  AT and HU, RO like HU (prosumer boom next to parks), BG between GR and HU (park-led),
-  LV between LT and EE. Reasons per country in `PROXIES` of the script; a national
+  (feed-in market on roofs), NO like FI (Nordic, roofs), HR between AT and HU, BG
+  between GR and HU (park-led), LV between LT and EE. National data replaced the proxies
+  of SE, PT, RO, SI and SK on 2026-11-18 (the proxies had been far off for PT, 0.211,
+  SI, 0.904, and RO, 0.277); borrowing stays acceptable where no national split exists
+  (user, 2026-11-18). Reasons per country in `PROXIES` of the script; a national
   source replaces the proxy when found (`TODO.md`; BE first, its ground cap binds).
 
 ## Bioenergy supply (`patex.bioenergy`, audit #7, 2026-11-17)

@@ -60,10 +60,38 @@ def fleet_at_horizon(
     return fleet
 
 
-def nearest_bus(fleet: pd.DataFrame, buses: pd.DataFrame) -> pd.Series:
-    """Nearest AC bus of the same country to each reactor (lat / lon)."""
+def nearest_bus(
+    fleet: pd.DataFrame, buses: pd.DataFrame, regions_file: str | None = None
+) -> pd.Series:
+    """AC bus of each reactor: the bus whose onshore region contains the site (lat /
+    lon), else the nearest AC bus of the same country.
+
+    The nearest bus point alone fails with bidding zones: Spain's Asco and Vandellos
+    (Tarragona) are closer to the Balearic zone's point (Mallorca) than to the
+    mainland's, and 3 GW of Spanish nuclear sat on Mallorca (2026-11-18).
+    """
     out = {}
+    if regions_file:
+        import geopandas as gpd
+
+        regions = gpd.read_file(regions_file).to_crs(4326)
+        regions = regions[regions["name"].isin(buses.index)][["name", "geometry"]]
+        regions = regions.rename(columns={"name": "region_bus"})
+        sites = gpd.GeoDataFrame(
+            fleet[["country"]],
+            geometry=gpd.points_from_xy(fleet["lon"], fleet["lat"]),
+            crs=4326,
+        )
+        joined = gpd.sjoin(sites, regions, how="inner", predicate="within")
+        joined = joined[~joined.index.duplicated()]
+        same_country = (
+            buses.loc[joined["region_bus"], "country"].to_numpy()
+            == joined["country"].to_numpy()
+        )
+        out.update(joined.loc[same_country, "region_bus"].to_dict())
     for name, row in fleet.iterrows():
+        if name in out:
+            continue
         candidates = buses[buses.country == row["country"]]
         if candidates.empty:
             continue
@@ -98,7 +126,7 @@ def apply_nuclear_fleet(
         options["min_remaining_years"],
     )
     buses = n.buses[n.buses.carrier == "AC"]
-    bus = nearest_bus(usable, buses)
+    bus = nearest_bus(usable, buses, options.get("regions_file"))
     usable = usable.loc[bus.index].assign(bus=bus)
 
     # remove PyPSA-Eur's nuclear: duplicate Generators and powerplantmatching links

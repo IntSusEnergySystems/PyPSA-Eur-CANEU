@@ -112,3 +112,33 @@ def test_apply_without_usable_reactor(tmp_path):
     apply_nuclear_fleet(n, None, costs(), 2100, options, None)
     assert not (n.generators.carrier == "nuclear").any()
     assert not (n.links.carrier == "nuclear").any()
+
+
+def test_reactor_goes_to_the_zone_whose_region_contains_it(tmp_path):
+    """A coastal site nearer to an island zone's bus point than to the mainland's
+    (Tarragona vs Mallorca) belongs to the mainland zone that contains it; a site
+    outside every region keeps the nearest bus of its country."""
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from scripts._nuclear_fleet import nearest_bus
+
+    buses = pd.DataFrame(
+        {"x": [-3.7, 2.9], "y": [40.4, 39.6], "country": ["ES", "ES"]},
+        index=["ES00AC", "ESMAAC"],
+    )
+    regions = gpd.GeoDataFrame(
+        {"name": ["ES00AC", "ESMAAC"]},
+        geometry=[box(-9.0, 36.0, 3.3, 43.8), box(1.2, 38.6, 4.4, 40.1)],
+        crs=4326,
+    )
+    path = tmp_path / "regions.geojson"
+    regions.to_file(path)
+    fleet = pd.DataFrame(
+        {"country": ["ES", "ES"], "lat": [41.2, 37.0], "lon": [0.57, 5.0]},
+        index=["ES ASCO-1", "ES OFFSHORE-TEST"],
+    )
+    assert nearest_bus(fleet, buses).loc["ES ASCO-1"] == "ESMAAC"  # the old rule
+    bus = nearest_bus(fleet, buses, str(path))
+    assert bus.loc["ES ASCO-1"] == "ES00AC"
+    assert bus.loc["ES OFFSHORE-TEST"] == "ESMAAC"  # outside: nearest bus

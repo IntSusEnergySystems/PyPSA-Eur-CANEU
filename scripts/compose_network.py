@@ -165,7 +165,11 @@ if __name__ == "__main__":
             n_previous,
             costs,
             current_horizon,
-            {**params.nuclear_fleet, "fleet_file": inputs.nuclear_fleet},
+            {
+                **params.nuclear_fleet,
+                "fleet_file": inputs.nuclear_fleet,
+                "regions_file": inputs.nuclear_fleet_regions,
+            },
             params.conventional.get("nuclear", {}).get("p_max_pu"),
         )
 

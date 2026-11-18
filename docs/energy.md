@@ -464,7 +464,8 @@ of date (closed Belgian units without end date, missing British units, gross cap
 
 With the option, at every planning horizon (after the brownfield step) the nuclear
 generators and links are replaced by one Link per reactor of `data/nuclear_fleet.csv`
-(uranium → nearest AC bus of the country, cost-data efficiency, VOM and fuel), with a
+(uranium → the AC bus whose onshore region contains the site, else the nearest AC bus
+of the country; cost-data efficiency, VOM and fuel), with a
 uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
 
 - retirement year = official end date (law, government or regulator decision, licence,
@@ -482,6 +483,12 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
 
 No new build (nuclear is not extendable in this configuration; PAC 2.0: to confirm with
 CAN, Q16).
+
+Why the region and not the nearest bus point (2026-11-18): with bidding zones a coastal
+site can be nearer to an island zone's point than to its own mainland zone's (Asco and
+Vandellos in Tarragona went to the Balearic zone, Torness in Scotland to Northern
+Ireland). Sites outside every onshore region (Loviisa, on an island) keep the nearest
+bus.
 
 Why: user's rules (2026-11-07): every country can use its installed nuclear, one 10-year
 extension, not used within 4 years of its end (5 until 2026-11-07); default lifetime 50 years where no official

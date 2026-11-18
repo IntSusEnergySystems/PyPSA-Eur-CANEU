@@ -53,6 +53,9 @@ def get_compose_inputs(w):
         nuclear_fleet=(
             cfg["nuclear_fleet"]["fleet_file"] if cfg["nuclear_fleet"]["enable"] else []
         ),
+        nuclear_fleet_regions=(
+            resources("onshore_regions.geojson") if cfg["nuclear_fleet"]["enable"] else []
+        ),
         interconnection_projects=(
             cfg["interconnection_limits"]["projects_file"]
             if cfg["interconnection_limits"]["enable"]

@@ -1107,7 +1107,8 @@ pixi run python scripts/update_ground_pv_potential.py \
 - High Nature Value farmland 2012 (100 m) accounting version, Nov 2017 (EEA, GeoTIFF,
   1 = HNV), downloaded by hand from the EEA datastore share
   `eea_r_3035_100_m_hnv-farm-2012-acc_p_2012_v01_r00` (catalogue record
-  82feb669-ebb9-4601-8a84-9e1fe0ae2e2c). The 2018 version (1 km, likelihood 0–100)
+  82feb669-ebb9-4601-8a84-9e1fe0ae2e2c; take only that 70 MB file, the share as a whole is
+  1.6 TB). The 2018 version (1 km, likelihood 0–100)
   needs a threshold; not used.
 - Not used: Key Biodiversity Areas (BirdLife; data on request, restrictive terms).
 - Rules and sources per country: `FARMLAND_RULES` in the script and the `rule`,

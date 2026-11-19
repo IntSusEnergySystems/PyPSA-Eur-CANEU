@@ -300,7 +300,8 @@ products: refinery emissions before capture / refinery output, summed over every
 of the PatEx run, per horizon (row `oil refining` of `patex_co2_intensity_{h}.csv`; one EU
 refining link). Applied to the fossil oil PyPSA-Eur uses, it counts the refining of what
 the modelled countries consume, not of exported products (PatEx counts territorial
-refinery emissions): a scope difference to remember for the CO2 target (T11).
+refinery emissions): a scope difference to remember for the CO2 target (T11). Coke ovens,
+fugitive and other inventory items without a flow: fixed emissions (audit #10, below).
 
 Why: an emissions-per-unit parameter like the fuel CO2 contents (user's decision,
 2026-11-05, option A of three: PatEx intensity on consumed oil; PatEx refinery emissions
@@ -354,6 +355,47 @@ Scope against the 1990 baseline (UNFCCC CO2, sectors of `determine_emission_sect
 waste burned for energy is in both (baseline: CRF 1.A.1.a and 1.A.2; model: waste CHPs
 and industry process emissions); waste incineration without energy recovery (CRF 5.C)
 and carbon stored in products are in neither.
+
+## Inventory items without a flow (`patex.non_modelled_emissions`, audit #10, user, 2026-11-19)
+
+The relative CO2 cap is a share of the modelled countries' 1990 CO2 (UNFCCC, CO2 only,
+`co2_emissions_year`). Its `industrial non-elec` is all of CRF 1 Energy minus the other
+listed sectors, and `agriculture` is CRF 3 + 1.A.4.c, so the baseline holds items the
+network has no flow for. 1990, NWE run (BE DE DK FR IE LU NL GB NO), UNFCCC v23:
+
+| CRF | 1990 [MtCO2] | in the model |
+|---|---|---|
+| 1.A.1.c manufacture of solid fuels and other energy industries (coke ovens, oil and gas extraction, mines) | 94.5 (DE 65.3, GB 13.8, NO 5.9) | no (own use not passed, above) |
+| 1.B fugitive emissions from fuels | 19.9 | no |
+| 3 agriculture (3.G liming, 3.H urea application) | 8.0 | no (only agricultural energy) |
+| 1.A.1.b petroleum refining | 67.3 | yes (`oil refining` link) |
+
+Without them, the modelled sectors get the whole cap while these items still emit at
+the horizon (2018: GB 1.A.1.c 14.5, NO 12.5 Mt), so the economy-wide total misses the
+target. With `patex.non_modelled_emissions`, they are **fixed emissions in the model's
+CO2 balance**: bus `non-modelled emissions`, one constant load per country (bundle
+columns `non-modelled co2 solid fuels`, `… fugitive`, `… agriculture`, MtCO2/a), one link
+to `co2 atmosphere`. The cap keeps its value (10 % × 1990) and its scope now matches the
+baseline's; the carbon balance shows them as their own line.
+
+- **PatEx countries**: PatEx's 2040 emissions of its energy-sector `others`
+  (`elc_emissions-by-way-of-prod`: `solid-fuel-manufacturing`, `fugitive`) and of
+  agricultural liming and urea (`agr_emissions-by-emissions-type-gaes`, CO2). PatEx scales
+  each gas of the `others` on its refinery emissions with the last inventory year's
+  ratio and reports CO2e; the CO2 part = CO2e × the CO2 share of the last inventory year
+  (PatEx dataset `elc/power-gaes-additional`, CO2 / PatEx CO2e, per country and item;
+  fugitive emissions hold CH4). Exact while the refineries' gas mix stays as it was.
+- **Fallback countries** (GB, NO, CH…): their share of the PatEx countries' sum in the
+  UNFCCC inventory (same year) × PatEx's EU value (table below). Countries without
+  UNFCCC data (AL, BA…): 0.
+
+Why fixed emissions and not a smaller cap (user, 2026-11-19): same effect on the
+modelled sectors, but the model's total then covers the inventory scope and the reports
+show the items. Why no capture option: unlike `process emissions` (with `process
+emissions CC`, a cement-type unit), leaks, liming and fuel burned on platforms cannot be
+captured that way; coke ovens should mostly go with the steel transition (Q23).
+Not included: NO's industrial processes (inventory 7.5 Mt in 2018, model 1.3–1.7 Mt:
+aluminium and ferroalloys missing from the fallback industry, TODO), a demand gap.
 
 ## CO2 budget (open, T11)
 
@@ -1303,6 +1345,7 @@ countries; import caps and the CO2-storage total still treat them as fallback.
 | district heat share | PyPSA-Eur's 2023 share | × EU relative change (proportional, ≤ 1: full district heating is no end state) |
 | district heating loss rate | — | EU rate |
 | EV fleet | — | EU EVs per TWh of electric passenger-car energy × the country's |
+| non-modelled CO2 (audit #10) | UNFCCC CO2 (EEA v23, latest year: 2018) of CRF 1.A.1.c, 1.B, 3.G + 3.H, **relative to the sum over the PatEx countries in that year** | × PatEx's EU value |
 | waste-to-energy (non-renewable waste in power and heat plants, audit #2) | Eurostat input of non-renewable waste to electricity and heat generation (TI_EHG_E, W6100_6220), same year as the industry balance (GB 2019), **relative to the EU sum in that year** | × PatEx's EU fuel; CO2 at PatEx's EU factor |
 
 **Why relative:** the country keeps its own starting point (GB's gas heating, NO's

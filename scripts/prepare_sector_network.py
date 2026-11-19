@@ -2999,6 +2999,71 @@ def add_patex_cooking_loads(
         )
 
 
+#: bundle columns of CO2 in the 1990 inventory scope without a flow in the model
+#: (audit #10), MtCO2/a
+PATEX_NON_MODELLED = [
+    "non-modelled co2 solid fuels",
+    "non-modelled co2 fugitive",
+    "non-modelled co2 agriculture",
+]
+
+
+def add_patex_non_modelled_emissions(
+    n: pypsa.Network, parameters: pd.DataFrame, countries: list[str]
+) -> None:
+    """
+    PatEx soft-link: CO2 of inventory items the network has no flow for (audit #10).
+
+    The relative CO2 cap is a share of the 1990 UNFCCC CO2 of the modelled sectors,
+    whose ``industrial non-elec`` is all of CRF 1 minus the other listed sectors: it
+    holds coke ovens and other energy industries (1.A.1.c), fugitive emissions (1.B)
+    and, in ``agriculture``, liming and urea (3.G, 3.H). The model has no flow for
+    them, so they are added as fixed emissions: one constant load per country (PatEx's
+    CO2 of the horizon, fallback countries on the EU trend) on a ``non-modelled
+    emissions`` bus, sent to ``co2 atmosphere`` by one link. No capture option
+    (unlike ``process emissions``): leaks, liming and fuel burned on platforms cannot
+    be captured by a cement-type unit.
+    """
+    have = [c for c in PATEX_NON_MODELLED if c in parameters.columns]
+    if len(have) < len(PATEX_NON_MODELLED):
+        raise ValueError(
+            "patex.non_modelled_emissions: bundle without "
+            f"{sorted(set(PATEX_NON_MODELLED) - set(have))}: re-export it"
+        )
+    co2 = parameters.reindex(countries)[PATEX_NON_MODELLED].sum(axis=1, min_count=1)
+    missing = co2.index[co2.isna()].tolist()
+    if missing:
+        logger.warning("patex.non_modelled_emissions: no value for %s (0)", missing)
+    co2 = co2.fillna(0.0)
+    co2 = co2[co2 > 0]
+    if co2.empty:
+        return
+    bus = "non-modelled emissions"
+    n.add("Carrier", bus)
+    n.add("Bus", bus, location="EU", carrier=bus, unit="t_co2")
+    n.add(
+        "Load",
+        co2.index + " " + bus,
+        bus=bus,
+        carrier=bus,
+        p_set=-co2.values * 1e6 / 8760,  # MtCO2/a -> tCO2/h (per year, like the cap)
+    )
+    n.add(
+        "Link",
+        bus,
+        bus0=bus,
+        bus1="co2 atmosphere",
+        carrier=bus,
+        p_nom_extendable=True,
+        efficiency=1.0,
+    )
+    logger.info(
+        "patex.non_modelled_emissions: %.1f MtCO2/a (%s)",
+        co2.sum(),
+        ", ".join(f"{c} {v:.2f}" for c, v in co2.items()),
+    )
+
+
 def add_patex_district_heating_losses(n: pypsa.Network, loss: pd.Series) -> None:
     """
     PatEx soft-link: district heating network losses as their own load.
@@ -7814,6 +7879,14 @@ def main(
                 capture=cf_industry["waste_to_energy_cc"],
                 cc_fraction=options["cc_fraction"],
             )
+
+    # CO2 of inventory items without a flow in the model (audit #10)
+    if patex["enable"] and patex["non_modelled_emissions"]:
+        add_patex_non_modelled_emissions(
+            n,
+            pd.read_csv(inputs.patex_parameters, index_col=0),
+            sorted(pop_layout.ct.unique()),
+        )
 
     if options["shipping"]:
         add_shipping(

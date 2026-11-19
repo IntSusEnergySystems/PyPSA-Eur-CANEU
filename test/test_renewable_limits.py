@@ -226,3 +226,24 @@ def test_onshore_file_in_the_repository():
     planned = pd.read_csv(ROOT / "data" / "renewables_planned_2030.csv").set_index("country")
     both = df.set_index("country").cap_gw.to_frame().join(planned.onwind, how="inner")
     assert (both.cap_gw >= both.onwind).all()  # never below the 2030 plan
+
+
+def test_onshore_potentials_scaled_down_to_the_cap():
+    """After planned_until, per-node onshore potentials scaled by cap / sum where the
+    cap is below their sum (shares kept); above it or before 2030: unchanged."""
+    from scripts._renewable_limits import scale_onshore_potentials
+
+    n = pypsa.Network()
+    for b, ct in (("DK0 0", "DK"), ("BE0 0", "BE")):
+        n.add("Bus", b, country=ct)
+    n.add("Generator", ["DK0 0 onwind-1", "DK0 0 onwind-2"], bus="DK0 0", carrier="onwind",
+          p_nom_extendable=True, p_nom_max=[60000.0, 20000.0])
+    n.add("Generator", "BE0 0 onwind", bus="BE0 0", carrier="onwind",
+          p_nom_extendable=True, p_nom_max=15000.0)
+    onshore = pd.DataFrame({"country": ["DK", "BE"], "cap_gw": [40.0, 18.5]})
+    assert scale_onshore_potentials(n, 2030, CFG, onshore).empty
+    f = scale_onshore_potentials(n, 2040, CFG, onshore)
+    assert f.to_dict() == pytest.approx({"DK": 0.5})
+    assert n.generators.p_nom_max.to_dict() == pytest.approx(
+        {"DK0 0 onwind-1": 30000.0, "DK0 0 onwind-2": 10000.0, "BE0 0 onwind": 15000.0}
+    )

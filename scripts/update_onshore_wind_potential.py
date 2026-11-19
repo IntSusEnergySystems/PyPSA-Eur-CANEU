@@ -12,7 +12,25 @@ https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/ENSPRESO/. Sheet "Wind Potentia
 Full", onshore, measure "Potential capacity" [GWe], scenario "Reference - Large
 turbines" (current legal exclusion zones and setback distances, 2016 onwards), summed
 over the NUTS2 regions and the three capacity-factor classes (CF > 15 %), hub height
-100 m. United Kingdom → GB. Countries outside ENSPRESO (CH, NO, Balkans) get no row.
+100 m. United Kingdom → GB.
+
+Countries outside ENSPRESO (user, 2026-11-19):
+
+- CH: Swiss Federal Office of Energy (BFE), "Windpotenzial Schweiz 2022", final report
+  by Meteotest AG, 24 August 2022 (pubdb.bfe.admin.ch, publication 11422), §3.1 and
+  Table 1: 4,439 turbines (1,979 E-160 5.5 MW, 1,173 E-138 4.2 MW, 1,287 E-92 2.3 MW)
+  for 34.7 TWh/a, minus 15 % for military / aviation / air-traffic constraints = 29.5
+  TWh/a. Exclusions as ENSPRESO's reference (500 m around residential zones, 300 m
+  around inhabited hectares, national protection inventories). Capacity = 18,771 MW x
+  29.5 / 34.7 = 15.96 GW (the report gives no GW total).
+- NO: no official technical potential (NVE's 2019 national framework was withdrawn).
+  Proxy country Sweden (user, 2026-11-19; neighbour with similar terrain, forest and
+  settlement pattern): Sweden's ratio ENSPRESO / PyPSA-Eur potential (137.74 / 942.5 GW,
+  EU28 run 2026-11-17) × Norway's PyPSA-Eur potential (790.3 GW) = 115.5 GW. The JRC
+  itself had no Norwegian setback rule and adopted 500 m "on the grounds of similar
+  geographical location, culture and economy" (JRC109698 Annex 1); Sweden's rule there
+  is 1000 m, so the proxy is on the strict side.
+- Balkan countries: no row (PyPSA-Eur potential).
 """
 
 import argparse
@@ -31,6 +49,13 @@ ISO = {
     "Slovakia": "SK", "Slovenia": "SI", "Spain": "ES", "Sweden": "SE",
     "United Kingdom": "GB",
 }
+EXTRA = [
+    ("CH", 15.958, "BFE, Windpotenzial Schweiz 2022 (Meteotest, 24 Aug 2022), 4439 turbines = "
+     "18.771 GW x 29.5 / 34.7 TWh/a after the 15 % VBS/BAZL/Skyguide deduction"),
+    ("NO", 115.497, "proxy SE (no official Norwegian potential): ENSPRESO / PyPSA-Eur "
+     "potential of SE (137.74 / 942.5) x PyPSA-Eur potential of NO (790.3 GW), EU28 run "
+     "2026-11-17"),
+]
 SOURCE = (
     "JRC ENSPRESO wind (JRC109698, 2018), ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX, sheet "
     "'Wind Potential EU28 Full', onshore potential capacity, scenario 'Reference - Large "
@@ -60,5 +85,7 @@ if __name__ == "__main__":
     p.add_argument("--output", default=str(OUTPUT))
     args = p.parse_args()
     out = onshore_potential(args.xlsx)
+    extra = pd.DataFrame(EXTRA, columns=["country", "cap_gw", "source"])
+    out = pd.concat([out, extra]).sort_values("country").reset_index(drop=True)
     out.to_csv(args.output, index=False)
     print(out[["country", "cap_gw"]].to_string(index=False))

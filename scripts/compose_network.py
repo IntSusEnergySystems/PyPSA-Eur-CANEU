@@ -53,6 +53,7 @@ from scripts._interconnection_limits import (
 from scripts._renewable_limits import (
     apply_renewable_limits,
     scale_offshore_potentials,
+    scale_onshore_potentials,
 )
 from scripts.prepare_perfect_foresight import apply_phase_outs
 from scripts.prepare_perfect_foresight import main as prepare_perfect_foresight
@@ -145,6 +146,14 @@ if __name__ == "__main__":
         )
         scale_offshore_potentials(
             n, int(current_horizon), params.renewable_limits, **limits_inputs
+        )
+        scale_onshore_potentials(
+            n,
+            int(current_horizon),
+            params.renewable_limits,
+            pd.read_csv(inputs.onshore_potential)
+            if params.renewable_limits.get("onshore_potential_file")
+            else None,
         )
 
     if foresight != "overnight" and is_first_horizon:

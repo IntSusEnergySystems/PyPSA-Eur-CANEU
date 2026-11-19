@@ -21,8 +21,9 @@ Capacity limits per country for wind and solar (``renewable_limits``, T31).
   land; ``scripts/update_ground_pv_potential.py``), on top of PyPSA-Eur's per-node
   potentials.
 - Onshore wind after ``planned_until``: the country potential of
-  ``onshore_potential_file`` (JRC ENSPRESO "Reference - Large turbines", audit #15);
-  countries outside ENSPRESO (CH, NO, ...) keep PyPSA-Eur's per-node potential.
+  ``onshore_potential_file`` (JRC ENSPRESO "Reference - Large turbines"; CH: BFE 2022;
+  NO: proxy SE; audit #15); per-node potentials scaled down to it
+  (``scale_onshore_potentials``); countries not in the file keep PyPSA-Eur's.
 - Other horizons and other resources: PyPSA-Eur's potentials, no build rate.
 
 Each cap counts existing and new capacity of the group in the country. Written as
@@ -114,6 +115,42 @@ def scale_offshore_potentials(
         + ", ".join(f"{c} {v / 1e3:.1f}" for c, v in potential.items())
         + "; scaled to the cap: "
         + (", ".join(f"{c} x{f:.2f}" for c, f in factors.items()) or "none")
+    )
+    return factors
+
+
+def scale_onshore_potentials(
+    n: pypsa.Network, horizon: int, cfg: dict, onshore: pd.DataFrame | None,
+) -> pd.Series:
+    """
+    After ``planned_until``, where a country's onshore cap (``onshore_potential_file``,
+    JRC ENSPRESO reference) is below the sum of its per-node, per-class potentials
+    (``p_nom_max`` of the extendable onwind generators of the horizon), multiply each
+    of them by cap / sum (audit #15): the national potential is the cap, spread over
+    the nodes and resource classes in PyPSA-Eur's proportions, so the solver cannot
+    put the whole cap in the best classes. Call before existing capacity is
+    subtracted per class (as ``scale_offshore_potentials``); the country cap stays as
+    a backstop. Returns the factor per scaled country.
+    """
+    until = cfg.get("planned_until")
+    if onshore is None or (until is not None and horizon <= until):
+        return pd.Series(dtype=float)
+    caps = onshore.set_index("country")["cap_gw"].astype(float) * 1e3
+    country = n.generators.bus.map(n.buses.country)
+    ext = (n.generators.carrier == "onwind") & n.generators.p_nom_extendable
+    potential = n.generators.loc[ext, "p_nom_max"].groupby(country[ext]).sum()
+    if not np.isfinite(potential).all():
+        raise ValueError(f"renewable_limits: infinite onshore potential in {potential}")
+    factors = (caps.reindex(potential.index) / potential).where(lambda f: f < 1).dropna()
+    for ct, f in factors.items():
+        n.generators.loc[ext & (country == ct), "p_nom_max"] *= f
+    missing = sorted(set(potential.index) - set(caps.index))
+    logger.info(
+        f"renewable_limits {horizon} onwind: potential [GW] "
+        + ", ".join(f"{c} {v / 1e3:.1f}" for c, v in potential.items())
+        + "; scaled to the cap: "
+        + (", ".join(f"{c} x{f:.3f}" for c, f in factors.items()) or "none")
+        + (f"; no cap (PyPSA-Eur potential kept): {missing}" if missing else "")
     )
     return factors
 

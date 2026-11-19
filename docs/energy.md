@@ -650,7 +650,7 @@ each cap counting existing and new capacity of the group in the country:
 | Horizon | Offshore wind | Onshore wind | Solar (utility, tracking, rooftop together) |
 |---|---|---|---|
 | ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity (IRENA trend where NT+ has none) |
-| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH, NO: PyPSA-Eur potential) | PyPSA-Eur potential (ground PV: national cap, below) |
+| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH: BFE 2022; NO: proxy SE), per-node potentials scaled to it | PyPSA-Eur potential (ground PV: national cap, below) |
 
 No build-rate limit: after 2030 the model invests up to the potentials if it pays.
 
@@ -791,8 +791,26 @@ LT 128.3, LU 1.9, LV 79.5, NL 48.9, PL 105.3, PT 101.8, RO 386.6, SE 137.7, SI 6
 SK 45.2. Every value is above the country's 2030 plan (ENSPRESO warns its reference can be
 below installed capacity in strict regions, e.g. Austrian provinces: not the case at
 country level). Where it is above PyPSA-Eur's own potential (BE, NL) the per-node
-potential binds. Not in ENSPRESO: CH, NO and the Balkan countries keep PyPSA-Eur's
-potential (logged as "no onwind cap").
+potential binds. Countries outside ENSPRESO (user, 2026-11-19): **CH 16.0 GW** from the
+Swiss Federal Office of Energy, *Windpotenzial Schweiz 2022* (Meteotest, 24 Aug 2022,
+§3.1 and Table 1: 4,439 turbines of 2.3–5.5 MW = 18.8 GW for 34.7 TWh/a; minus 15 % for
+military, aviation and air-traffic constraints = 29.5 TWh/a, i.e. 18.8 × 29.5 / 34.7;
+exclusions as ENSPRESO's reference: 500 m around residential zones, 300 m around
+inhabited hectares, national protection inventories); **NO 115.5 GW**, no official
+potential (NVE's 2019 national framework was withdrawn), proxy Sweden: Sweden's ratio
+ENSPRESO / PyPSA-Eur (137.7 / 942.5) × Norway's PyPSA-Eur potential (790.3 GW). The JRC
+also had no Norwegian setback rule and adopted 500 m from comparable countries
+(JRC109698 Annex 1; Sweden's there is 1,000 m, so the proxy is on the strict side).
+Balkan countries: PyPSA-Eur's potential (logged as "no cap").
+
+**One limit, spread over the nodes** (`scale_onshore_potentials`, user 2026-11-19): after
+2030, where a country's cap is below the sum of its per-node, per-class onshore
+potentials, every one of them is multiplied by cap / sum, before existing capacity is
+subtracted per class, as offshore (audit #3). The national potential is then the
+ENSPRESO value spread over nodes and resource classes in PyPSA-Eur's proportions: with
+only a country cap on top of PyPSA-Eur's potentials the solver could put the whole cap
+in the windiest classes (DK: 54.7 GW on 79.5 GW of potential). The country constraint
+stays as a backstop (existing capacity above a scaled class potential).
 
 ## Cross-border transmission (`interconnection_limits`, T30)
 

@@ -5279,6 +5279,18 @@
           "default": null,
           "description": "Ground-mounted PV potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_ground_pv_potential.py`): utility and tracking PV (existing and new) capped at `cap_gw` at every horizon. Empty: PyPSA-Eur's per-node potential only."
         },
+        "onshore_potential_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
+        },
         "rooftop_pv_file": {
           "anyOf": [
             {
@@ -17499,6 +17511,18 @@
           ],
           "default": null,
           "description": "Ground-mounted PV potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_ground_pv_potential.py`): utility and tracking PV (existing and new) capped at `cap_gw` at every horizon. Empty: PyPSA-Eur's per-node potential only."
+        },
+        "onshore_potential_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
         },
         "rooftop_pv_file": {
           "anyOf": [

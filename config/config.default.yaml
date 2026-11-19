@@ -1815,6 +1815,7 @@ renewable_limits:
   offshore_goal_year: 2050
   planned_file:
   ground_pv_file:
+  onshore_potential_file:
   rooftop_pv_file:
   rooftop_pv_share: 1.0
   existing_rooftop_share_file:

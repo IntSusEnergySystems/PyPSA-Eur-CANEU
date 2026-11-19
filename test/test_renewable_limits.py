@@ -205,3 +205,24 @@ def test_tracking_pv_counts_its_land_in_the_ground_cap():
     n.optimize(solver_name="highs", include_objective_constant=False,
                extra_functionality=lambda n, sns: add_renewable_limit_constraints(n, factors))
     assert n.generators.at["hsat", "p_nom_opt"] == pytest.approx(2000.0, rel=1e-6)
+
+
+def test_onshore_cap_after_the_planned_year():
+    """Onshore wind: planned capacity up to planned_until, ENSPRESO reference after;
+    a country missing from the file gets no cap (audit #15)."""
+    onshore = pd.DataFrame({"country": ["BE", "NL"], "cap_gw": [18.467, 48.865]})
+    caps_2030 = country_caps(2030, CFG, goals(), planned(), onshore=onshore)
+    assert caps_2030["onwind"]["BE"] == pytest.approx(8000.0)
+    caps_2040 = country_caps(2040, {**CFG, "offshore_goal_year": 2040}, goals(), planned(),
+                             onshore=onshore)
+    assert caps_2040["onwind"].to_dict() == pytest.approx({"BE": 18467.0, "NL": 48865.0})
+    assert "onwind" not in country_caps(2040, {**CFG, "offshore_goal_year": 2040}, goals(), planned())
+
+
+def test_onshore_file_in_the_repository():
+    df = pd.read_csv(ROOT / "data" / "onshore_wind_potential.csv")
+    assert {"country", "cap_gw", "source"} <= set(df.columns)
+    assert not df.country.duplicated().any()
+    planned = pd.read_csv(ROOT / "data" / "renewables_planned_2030.csv").set_index("country")
+    both = df.set_index("country").cap_gw.to_frame().join(planned.onwind, how="inner")
+    assert (both.cap_gw >= both.onwind).all()  # never below the 2030 plan

@@ -105,6 +105,9 @@ renewable_limits:
   enable: true
   planned_file: data/renewables_planned_2030.csv
   ground_pv_file: data/ground_pv_potential.csv
+  # onshore wind after 2030: JRC ENSPRESO "Reference - Large turbines" per country
+  # (audit #15, user 2026-11-19); CH, NO not in ENSPRESO: PyPSA-Eur's potential
+  onshore_potential_file: data/onshore_wind_potential.csv
   rooftop_pv_file: data/rooftop_pv_potential.csv
   rooftop_pv_share: 0.5
   # existing PV: national rooftop shares instead of 50/50 (audit #6, docs/energy.md)

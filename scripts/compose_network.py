@@ -193,6 +193,9 @@ if __name__ == "__main__":
             ground_pv=pd.read_csv(inputs.ground_pv)
             if params.renewable_limits.get("ground_pv_file")
             else None,
+            onshore=pd.read_csv(inputs.onshore_potential)
+            if params.renewable_limits.get("onshore_potential_file")
+            else None,
         )
 
     # cross-border capacity per border: factor x (grid + TYNDP projects) (T30)

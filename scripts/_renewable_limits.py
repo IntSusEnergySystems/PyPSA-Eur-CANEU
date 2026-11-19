@@ -20,6 +20,9 @@ Capacity limits per country for wind and solar (``renewable_limits``, T31).
   potential of ``ground_pv_file`` (farmland share from national rules + other eligible
   land; ``scripts/update_ground_pv_potential.py``), on top of PyPSA-Eur's per-node
   potentials.
+- Onshore wind after ``planned_until``: the country potential of
+  ``onshore_potential_file`` (JRC ENSPRESO "Reference - Large turbines", audit #15);
+  countries outside ENSPRESO (CH, NO, ...) keep PyPSA-Eur's per-node potential.
 - Other horizons and other resources: PyPSA-Eur's potentials, no build rate.
 
 Each cap counts existing and new capacity of the group in the country. Written as
@@ -50,7 +53,7 @@ GROUPS = {
 
 def country_caps(
     horizon: int, cfg: dict, goals: pd.DataFrame, planned: pd.DataFrame | None,
-    ground_pv: pd.DataFrame | None = None,
+    ground_pv: pd.DataFrame | None = None, onshore: pd.DataFrame | None = None,
 ) -> dict[str, pd.Series]:
     """Group → cap per country [MW] at ``horizon``."""
     until = cfg.get("planned_until")
@@ -69,6 +72,9 @@ def country_caps(
                 caps[group] = (
                     values.combine_first(caps[group]) if group == "offwind" else values
                 )
+    if not early and onshore is not None:
+        # after the planned year: ENSPRESO reference potential (audit #15)
+        caps["onwind"] = onshore.set_index("country")["cap_gw"].astype(float) * 1e3
     if ground_pv is not None:
         caps["solar ground"] = ground_pv.set_index("country")["cap_gw"].astype(float) * 1e3
     return caps
@@ -115,15 +121,17 @@ def scale_offshore_potentials(
 def apply_renewable_limits(
     n: pypsa.Network, horizon: int, cfg: dict, goals: pd.DataFrame,
     planned: pd.DataFrame | None, ground_pv: pd.DataFrame | None = None,
+    onshore: pd.DataFrame | None = None,
 ) -> None:
     """Write the caps per country and group (offshore potentials: see
     ``scale_offshore_potentials``, called earlier)."""
     modelled = set(n.buses.country.dropna()) - {""}
-    for group, caps in country_caps(horizon, cfg, goals, planned, ground_pv).items():
+    caps_by_group = country_caps(horizon, cfg, goals, planned, ground_pv, onshore)
+    for group, caps in caps_by_group.items():
         if group != "offwind":
             missing = sorted(modelled - set(caps.index))
             if missing:
-                logger.warning(f"renewable_limits: no planned {group} for {missing}")
+                logger.warning(f"renewable_limits {horizon}: no {group} cap for {missing}")
         for ct, cap in caps.items():
             if ct not in modelled:
                 continue

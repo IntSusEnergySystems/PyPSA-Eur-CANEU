@@ -650,7 +650,7 @@ each cap counting existing and new capacity of the group in the country:
 | Horizon | Offshore wind | Onshore wind | Solar (utility, tracking, rooftop together) |
 |---|---|---|---|
 | ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity (IRENA trend where NT+ has none) |
-| later | country goal for 2050, at every horizon | PyPSA-Eur potential | PyPSA-Eur potential |
+| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH, NO: PyPSA-Eur potential) | PyPSA-Eur potential (ground PV: national cap, below) |
 
 No build-rate limit: after 2030 the model invests up to the potentials if it pays.
 
@@ -728,9 +728,23 @@ Why (user's decisions, 2026-11-09):
   one factor is a higher build density on the same sea area (Belgian zones are built
   denser than 2 MW/km²) and keeps the class shares. Wake losses at higher density are
   not modelled (fixed `correction_factor`);
-- onshore wind and solar: PyPSA-Eur's potentials are technical potentials of the right
-  order (BE 15.3, NL 46.9, LU 2.3 GW onshore against ENSPRESO's reference 18, 49, 2 GW),
-  far above any plan; rooftop PV to be reviewed later;
+- solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
+  below;
+- onshore wind after 2030 (audit #15, user 2026-11-19): JRC ENSPRESO "Reference – Large
+  turbines" per country (`data/onshore_wind_potential.csv`, below). Until then
+  PyPSA-Eur's potential (eligible CORINE land × 3 MW/km²), checked only for BE, NL, LU
+  (15.3, 46.9, 2.3 GW against ENSPRESO 18, 49, 2). Over the EU28 the two differ widely
+  (PyPSA-Eur DE 488, DK 80, FI 683, SE 943, PL 419 GW; ENSPRESO 144, 55, 31, 138, 105),
+  and the EU28 −80 % run built more than ENSPRESO's reference in 2040 in DK (69.9 GW), DE
+  (173.8) and AT (17.1). Why ENSPRESO and not national goals: a goal says what a
+  government wants to build, not how much land can take turbines; a cap at the goals
+  would make the results circular (the model is to tell whether plans are enough), and
+  goals are uneven across countries. ENSPRESO's reference applies each country's legal
+  exclusion zones and setback distances (2016) with one method for all, and is the
+  Commission's own dataset. Where its cap is below a national goal (DE: 144 GW against
+  160 GW for 2040, EEG 2023) this is reported as a result, not adjusted (user: no
+  exception). Offshore is different: PyPSA-Eur's potential was physically below what is
+  installed, and the TEN-E goals come from maritime spatial plans;
 - 2030: five years ahead most of what will stand is already decided; capping at the
   planned fleet keeps the optimiser from building a counterfactual 2030;
 - 2030 values are ceilings only, not floors (user, 2026-11-18, audit #8): they are a
@@ -762,9 +776,23 @@ MW once.
 Limits: the goals date from January 2023; the Member States updated them on 18 December
 2024 (EU about 88 GW in 2030, about 360 GW in 2050), per-country tables not yet obtained.
 The French Mediterranean and Italian/Maltese South-and-West values are read from a figure.
-PyPSA-Eur's own potentials were compared only for BE, NL, LU (Germany: ENSPRESO's
-reference, 144 GW onshore, is below the national 160 GW target for 2040; to check in a
-full-Europe run).
+
+**Onshore wind potential** (`data/onshore_wind_potential.csv`,
+`scripts/update_onshore_wind_potential.py`): JRC, ENSPRESO – Wind – onshore and offshore
+(EU-28, CC BY 4.0; in line with JRC109698 *Wind potentials for EU and neighbouring
+countries*, 2018; Ruiz et al., Energy Strategy Reviews 26, 2019), file
+`ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX` (JRC open-data FTP), sheet "Wind Potential EU28
+Full": onshore potential capacity of the scenario "Reference – Large turbines" ("current
+legal requirements for exclusion zones and setback distances", 2016 onwards), summed over
+NUTS2 regions and the three capacity-factor classes (CF > 15 %), hub height 100 m;
+United Kingdom → GB. GW: AT 15.0, BE 18.5, BG 155.0, CZ 92.7, DE 144.1, DK 54.7, EE 27.3,
+ES 1098.3, FI 31.3, FR 906.4, GB 230.0, GR 264.2, HR 53.5, HU 132.9, IE 146.5, IT 291.5,
+LT 128.3, LU 1.9, LV 79.5, NL 48.9, PL 105.3, PT 101.8, RO 386.6, SE 137.7, SI 6.7,
+SK 45.2. Every value is above the country's 2030 plan (ENSPRESO warns its reference can be
+below installed capacity in strict regions, e.g. Austrian provinces: not the case at
+country level). Where it is above PyPSA-Eur's own potential (BE, NL) the per-node
+potential binds. Not in ENSPRESO: CH, NO and the Balkan countries keep PyPSA-Eur's
+potential (logged as "no onwind cap").
 
 ## Cross-border transmission (`interconnection_limits`, T30)
 

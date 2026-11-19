@@ -166,6 +166,10 @@ sector:
     enable: true
   solid_biomass_import:
     enable: true
+    # territorial cap (UNFCCC inventory, as audits #2, #7, #10): emissions abroad of
+    # imported biomass are in the exporter's inventory, not in this cap (audit #13;
+    # upstream default 0.1 x the biomass carbon)
+    upstream_emissions_factor: 0
   # PatEx demands already embed renovation and efficiency: do not let
   # PyPSA-Eur reduce them a second time.
   reduce_space_heat_exogenously: false

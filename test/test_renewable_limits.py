@@ -175,3 +175,33 @@ def test_ground_pv_cap_on_utility_and_tracking_pv():
         assert caps["solar ground"]["BE"] == pytest.approx(38550.0)
         assert caps["solar ground"]["NL"] == pytest.approx(37390.0)
     assert "solar ground" not in country_caps(2050, cfg, goals, None)
+
+
+def test_tracking_pv_counts_its_land_in_the_ground_cap():
+    """In the ground-PV cap (land at fixed-tilt density) single-axis tracking PV counts
+    × land factor (upstream's capacity_per_sqkm ratio), existing and new; the 2030
+    solar group (a capacity plan) stays 1:1 (audit #19)."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2013-01-01", periods=2, freq="h"))
+    n.add("Bus", "BE0 0", country="BE")
+    n.add("Load", "load", bus="BE0 0", p_set=1e6)
+    n.add("Generator", "hsat old", bus="BE0 0", carrier="solar-hsat", p_nom=1000.0)
+    n.add("Generator", "hsat", bus="BE0 0", carrier="solar-hsat", p_nom_extendable=True,
+          capital_cost=1.0)
+    n.add("Generator", "back", bus="BE0 0", carrier="gas", p_nom=1e6, marginal_cost=1e3)
+    for group, cap in (("solar ground", 3000.0), ("solar", 3000.0)):
+        n.add("GlobalConstraint", f"renewable limit BE {group}", type="renewable_limit",
+              carrier_attribute=f"BE {group}", sense="<=", constant=cap)
+    n.remove("GlobalConstraint", "renewable limit BE solar")
+    factors = {"solar-hsat": 5.1 / 4.43}
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_renewable_limit_constraints(n, factors))
+    # 1.151 × (1000 + new) ≤ 3000
+    assert n.generators.at["hsat", "p_nom_opt"] == pytest.approx(3000 / (5.1 / 4.43) - 1000, rel=1e-6)
+
+    n.remove("GlobalConstraint", "renewable limit BE solar ground")
+    n.add("GlobalConstraint", "renewable limit BE solar", type="renewable_limit",
+          carrier_attribute="BE solar", sense="<=", constant=3000.0)
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_renewable_limit_constraints(n, factors))
+    assert n.generators.at["hsat", "p_nom_opt"] == pytest.approx(2000.0, rel=1e-6)

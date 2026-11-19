@@ -461,6 +461,7 @@ def build_energy_totals(
     eurostat: pd.DataFrame,
     swiss: pd.DataFrame,
     idees: pd.DataFrame,
+    agriculture_use_shares: bool = False,
 ) -> pd.DataFrame:
     """
     Combine energy totals for the specified countries from Eurostat, Swiss, and
@@ -547,8 +548,12 @@ def build_energy_totals(
     uses = ["electricity", "heat", "machinery"]
 
     for use in uses:
+        # upstream applies the electricity share to every use (the three uses then
+        # sum to ~3 × the electricity share of the total); with `patex.enable` each
+        # use takes its own IDEES share (audit #12)
+        share_of = use if agriculture_use_shares else "electricity"
         avg = (
-            idees["total agriculture electricity"] / idees["total agriculture"]
+            idees[f"total agriculture {share_of}"] / idees["total agriculture"]
         ).mean()
         df.loc[to_fill, f"total agriculture {use}"] = (
             df.loc[to_fill, "total agriculture"] * avg
@@ -1066,7 +1071,13 @@ if __name__ == "__main__":
         idees_countries, snakemake.input.idees, nprocesses, disable_progress
     )
 
-    energy = build_energy_totals(countries, eurostat, swiss, idees)
+    energy = build_energy_totals(
+        countries,
+        eurostat,
+        swiss,
+        idees,
+        agriculture_use_shares=snakemake.params.get("patex_enable", False),
+    )
     update_residential_from_eurostat(energy, snakemake.input.eurostat_households)
     energy.to_csv(snakemake.output.energy_name)
 

@@ -164,7 +164,12 @@ PyPSA-Eur uses one CO2 intensity per carrier; PatEx has one factor per sector an
 (diesel, gasoline, kerosene, marine fuel oil, natural gas, coal…). `patex-pypsa
 export-coupling --dataset ...` reads PatEx's factors from the dataset and weights them by
 PatEx's fossil final energy over the bundle countries, per horizon
-(`patex_co2_intensity_{h}.csv`: `gas`, `oil`, `coal`). `compose_network.py` writes them
+(`patex_co2_intensity_{h}.csv`: `gas`, `oil`, `coal`). The bundle also holds per-country
+weights (`patex_co2_weights_{h}.csv`: fossil TWh and CO2 per carrier, refinery CO2 and
+output); `build_patex_demands` re-weights the intensities, refinery included, over the
+**modelled PatEx countries** of the run (fallback countries left out; a carrier they do
+not use keeps the bundle value). Audit #21, 2026-11-19: until then the 25 countries of
+the PatEx run weighted the factors of an NWE run. `compose_network.py` writes them
 into the cost table, so every PyPSA-Eur link burning these carriers uses them. Bio and
 synthetic fuels are carbon-neutral in both models. Lignite (power only) keeps PyPSA-Eur's
 value: PatEx has no lignite carrier.
@@ -306,6 +311,13 @@ fugitive and other inventory items without a flow: fixed emissions (audit #10, b
 Why: an emissions-per-unit parameter like the fuel CO2 contents (user's decision,
 2026-11-05, option A of three: PatEx intensity on consumed oil; PatEx refinery emissions
 as a fixed amount; PyPSA-Eur's 0.013 tCO2/MWh).
+
+Per MWh of input (audit #14, 2026-11-19): the `oil refining` link emits `efficiency2` per
+MWh of crude and loses the burnt carbon (`efficiency` = 1 − g / ci, ci = oil CO2
+intensity), so per MWh of product it emits g / (1 − g / ci). PatEx's factor f is per MWh
+of output; until then g = f, i.e. refinery CO2 too high by the factor 1 / (1 − f / ci)
+(values in the private notes). Now g = f / (1 + f / ci): exactly f per MWh of product, the
+link's carbon balance unchanged. The ledger compares `efficiency2 / efficiency`.
 
 ## Energy-branch own use and grid losses: not passed (audit #9, user, 2026-11-19)
 
@@ -530,6 +542,12 @@ located per node (`carrier_attribute` "fuel|countries"), else one summed cap;
 gross pipeline inflow (`PIPELINES`). Without non-PatEx countries nothing changes (one
 region).
 
+Oil import cap scope (audit #16, 2026-11-19): PatEx's crude imports include crude refined
+for exported products, while the model's oil demand is domestic use only, so the oil cap
+is looser than PatEx's domestic need (the refinery scope difference of the CO2 target).
+Not binding in the NWE −90 % or EU28 −80 % runs (fossil oil duals ≈ 0): left as is, to
+revisit if it binds.
+
 District heating: the share of heat demand and the network loss rate come from PatEx
 ([buildings.md](buildings.md)).
 
@@ -566,8 +584,11 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
 - must-run (`must_run_margin`): `p_min_pu = p_max_pu − margin`, `p_max_pu` = the country
   availability of `conventional.nuclear.p_max_pu` (weather year), as PyPSA-Wal.
 
-No new build (nuclear is not extendable in this configuration; PAC 2.0: to confirm with
-CAN, Q16).
+Nuclear scenario S3 (user, 2026-11-19, of four computed outside the model: S1 official
+end dates only, S2 + reactors under construction, S3 + one 10-year extension, S4 +
+planned new build): official end dates, reactors under construction from their expected
+grid connection, one extension, no new build (nuclear is not extendable). This is the
+configuration above, with the 4-year rule.
 
 Why every reactor runs its whole extension, `config.patex.yaml` (audit #11, user
 2026-11-19): with a free choice the LP kept fractions of reactors (2030 NWE run, 31
@@ -725,6 +746,19 @@ Why (user's decisions, 2026-11-09):
   `2 × IRENA record` rate not ported; T33 closed as not wanted). Report the implied
   yearly additions per country against the historical record.
 
+Norway offshore in 2030 (audit #18, 2026-11-19): National Trends+ gives NO 0 GW of
+offshore wind in 2030 (its NO sheet has onshore wind, 5.2 GW, so a value, not a gap),
+against 3 GW in ENTSO-E's 2030 offshore data (`offshore_wind_goals.csv`). By the 2030
+rule (planned fleet, never national goals; audit #8) the National Trends+ value is kept;
+Norway's 30 GW goal applies from 2040.
+
+Single-axis tracking PV in the ground cap (audit #19, 2026-11-19): the ground-PV cap is
+land converted at fixed-tilt density (1 ha/MW on farmland), so `solar-hsat` counts × the
+land factor of upstream's own solar potential constraint
+(`add_solar_potential_constraints`): `capacity_per_sqkm` of `solar` / of `solar-hsat` =
+5.1 / 4.43 = 1.15, existing and new. The 2030 solar cap (a capacity plan) counts every
+MW once.
+
 Limits: the goals date from January 2023; the Member States updated them on 18 December
 2024 (EU about 88 GW in 2030, about 360 GW in 2050), per-country tables not yet obtained.
 The French Mediterranean and Italian/Maltese South-and-West values are read from a figure.
@@ -758,6 +792,11 @@ zone). Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 M
 +1 000 in 2030 (ZuidWest380, 2030, in permitting; BRABO III, 2026, already in PyPSA-Eur);
 cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 482 from
 2040 (+300 Bofferdange–Bertrange, 2035).
+
+The base is taken before the brownfield step (audit #20, 2026-11-19): with a transmission
+limit other than `opt` (e.g. `v1.1`), brownfield raises `s_nom` / `p_nom` to the
+previous horizon's optimum, and the base, hence the cap, would ratchet from horizon to
+horizon. Latent with `vopt` (lines keep their original `s_nom`), fixed for any limit.
 
 The cap is a ceiling: projects are allowed, not imposed, and the model builds up to the
 cap only if it pays (TYNDP 2020 DC projects are in the grid as zero-capacity candidates,
@@ -1314,6 +1353,14 @@ ENSPRESO's manure commodity (`MINBIOGAS1`, JRC EUR 27575, Ruiz et al. 2015, Tabl
 PyPSA-Eur takes it; the same commodity also holds dry poultry manure for incineration at
 its heating value (9.44 GJ/t), which PyPSA-Eur counts as biogas too. ENS_Med counts the
 manure of farms above 200 livestock units.
+
+**Imported solid biomass emits no CO2 in the cap** (`sector.solid_biomass_import.
+upstream_emissions_factor: 0` in `config.patex.yaml`, audit #13, 2026-11-19). Upstream
+books 10 % of the imported biomass carbon to `co2 atmosphere` as emissions of harvest
+and transport abroad (12 Mt in the audit's 2040 NWE run). The cap is territorial (1990
+UNFCCC inventory baseline; carbon in products, waste and non-modelled items as in the
+inventory: audits #2, #7, #10): these emissions are in the exporting country's
+inventory. Imports stay capped at PatEx's (`import_limits`).
 
 **`patex.bioenergy: self_sufficient`** (user, 2026-11-17; default `patex_imports`):
 

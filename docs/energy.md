@@ -306,6 +306,44 @@ Why: an emissions-per-unit parameter like the fuel CO2 contents (user's decision
 2026-11-05, option A of three: PatEx intensity on consumed oil; PatEx refinery emissions
 as a fixed amount; PyPSA-Eur's 0.013 tCO2/MWh).
 
+## Energy-branch own use and grid losses: not passed (audit #9, user, 2026-11-19)
+
+PatEx books the energy sector's own consumption (`elc_energy-sankey-detailed[TWh]`,
+source `consumption-energy-branch`). None of it is passed (rule `_energy sankey`,
+`ignore`), for these reasons, branch by branch:
+
+| PatEx branch | in PyPSA-Eur |
+|---|---|
+| power and heat plants (electricity) | yes, endogenous: technology efficiencies are net of the plants' own use; adding it would count it twice |
+| refineries, liquid fuel | yes, approximately: the `oil refining` link loses `oil refining` CO2 intensity / oil CO2 intensity of the crude, the refinery fuel (close to PatEx's refinery transformation loss); its CO2 is PatEx's refinery CO2 (fuel burned, gas included) |
+| refineries, gas, electricity, heat | no: the gas is burned as oil in the link above (CO2 counted, gas volume not) |
+| coke ovens and blast furnaces; other energy industries (extraction, mines, …) | no |
+| biogas upgrading (electricity) | no: PyPSA-Eur's `biogas to gas` link has no electricity input |
+| direct air capture | not needed (`sector.dac: false`) |
+
+**Why not modelled.** The missing electricity is a small share of final electricity, within the
+uncertainty of the base load; the missing gas is mostly a CO2 scope difference of a few
+percent of the 2040 budget. Extra link inputs or flat loads would not change the
+problem size, but add hooks and bundle columns for a second-order effect; and PatEx's
+coke-oven and other-energy-industry values are the same from 2021 to 2050 (Q23).
+Consequence: the gas import cap (PatEx's gross imports, which feed this own use) is
+looser than PatEx's own balance by about that gas. Figures in the private notes.
+
+**Grid losses are in the model (not added).** Upstream's `transmission_efficiency`
+(default config) gives the `electricity distribution grid` link an efficiency of 0.97
+and first takes 3 % out of the measured load (`add_electricity_distribution_grid`), so
+the PatEx base load and the other low-voltage loads draw 3 % more from the transmission
+level (industry is off the low-voltage bus, no distribution loss). AC line losses are
+endogenous (`transmission_losses: secants`), HVDC links lose 2 % + 2.3 %/1000 km. In the
+NWE reference run (2040): distribution losses 28.2 TWh for the 7 PatEx countries
+(DE 14.1, FR 7.1, NL 3.5), AC lines 18.7 and DC 7.9 TWh over the 9 countries. PatEx's
+electricity `distribution-losses` (Eurostat definition: transmission + distribution,
+non-technical losses included) are well above the modelled total: the 3 % is upstream's
+assumption, and a bidding-zone network only sees flows between zones. Setting the
+distribution efficiency to PatEx's rate would count the endogenous transmission losses
+twice; a calibration (PatEx rate − modelled transmission losses) is a possible
+sensitivity (TODO).
+
 ## Process emissions and plastics
 
 See [industry.md](industry.md): PatEx process emissions (before capture), feedstock gas

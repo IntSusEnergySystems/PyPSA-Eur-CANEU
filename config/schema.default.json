@@ -3612,6 +3612,11 @@
           "description": "Plastics end of life as in PatEx and the 1990 inventory (audit #2): the non-renewable waste PatEx burns in power and heat plants (bundle `waste to energy fuel` / `co2`) must be burned in waste CHPs within the year, at PatEx's CO2 factor; the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry: waste_to_energy` and `plastics_eol_co2: false`.",
           "type": "boolean"
         },
+        "non_modelled_emissions": {
+          "default": false,
+          "description": "CO2 of the 1990 inventory scope without a flow in the model (audit #10): coke ovens and other energy industries (CRF 1.A.1.c), fugitive emissions (1.B), agricultural liming and urea (3.G, 3.H), from the bundle's `non-modelled co2 *` columns (PatEx; fallback countries on the EU trend of their UNFCCC share), added as fixed emissions to `co2 atmosphere` without a capture option, so that the model's total covers the cap's baseline scope.",
+          "type": "boolean"
+        },
         "renewable_waste": {
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
@@ -5255,7 +5260,7 @@
             }
           ],
           "default": null,
-          "description": "Planned capacity per country [GW] at `planned_until`: columns `country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+, `scripts/update_renewables_planned.py`); an empty cell: no cap (offshore: the `gw_<planned_until>` goal). Empty: offshore goal only."
+          "description": "Planned capacity per country [GW] at `planned_until`: columns `country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+; solar of AT, CH, HU, EE, NO: IRENA 2023-2025 trend; `scripts/update_renewables_planned.py`). Ceilings only, never floors. An empty cell: no cap (offshore: the `gw_<planned_until>` goal). Empty: offshore goal only."
         },
         "ground_pv_file": {
           "anyOf": [
@@ -17431,6 +17436,11 @@
           "description": "Plastics end of life as in PatEx and the 1990 inventory (audit #2): the non-renewable waste PatEx burns in power and heat plants (bundle `waste to energy fuel` / `co2`) must be burned in waste CHPs within the year, at PatEx's CO2 factor; the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry: waste_to_energy` and `plastics_eol_co2: false`.",
           "type": "boolean"
         },
+        "non_modelled_emissions": {
+          "default": false,
+          "description": "CO2 of the 1990 inventory scope without a flow in the model (audit #10): coke ovens and other energy industries (CRF 1.A.1.c), fugitive emissions (1.B), agricultural liming and urea (3.G, 3.H), from the bundle's `non-modelled co2 *` columns (PatEx; fallback countries on the EU trend of their UNFCCC share), added as fixed emissions to `co2 atmosphere` without a capture option, so that the model's total covers the cap's baseline scope.",
+          "type": "boolean"
+        },
         "renewable_waste": {
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
@@ -17466,7 +17476,7 @@
             }
           ],
           "default": null,
-          "description": "Planned capacity per country [GW] at `planned_until`: columns `country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+, `scripts/update_renewables_planned.py`); an empty cell: no cap (offshore: the `gw_<planned_until>` goal). Empty: offshore goal only."
+          "description": "Planned capacity per country [GW] at `planned_until`: columns `country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+; solar of AT, CH, HU, EE, NO: IRENA 2023-2025 trend; `scripts/update_renewables_planned.py`). Ceilings only, never floors. An empty cell: no cap (offshore: the `gw_<planned_until>` goal). Empty: offshore goal only."
         },
         "ground_pv_file": {
           "anyOf": [

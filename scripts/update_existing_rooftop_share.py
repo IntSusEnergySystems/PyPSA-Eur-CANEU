@@ -121,6 +121,36 @@ DATA = {
         "without support or self-consumption 2,001 MW in 63 plants (about 32 MW each) "
         "and earlier tenders 239 MW of 3,945 MW; earlier schemes (940 MW) partly ground",
     ),
+    # 2026-11-18: national data replacing proxies
+    "SE": (
+        4_440.3, 4_808.4, 2024, "IEA distributed vs centralised (upper bound on roof)",
+        "IEA PVPS Task 1, National Survey Report Sweden 2024 (summary, Oct 2025), "
+        "highlight 2: grid-connected 4,808.4 MW = distributed 4,440.3 + centralised "
+        "368.1 MW",
+    ),
+    "SI": (
+        758 + 18.3, 1_424.5, 2024, "self-consumption (individual + community) = roof",
+        "Ministry (gov.si, 30 Jan 2026), Table 1: end-2024 1,424.5 MW, individual "
+        "self-consumption 758 MW, community 18.3 MW (end-2025: 815 + 36 of 1,571 MW)",
+    ),
+    "SK": (
+        0.31 * 1_357 + 0.24 * 1_357, 1_357, 2025,
+        "segment: households + local own-consumption sources = roof",
+        "SAPI analysis via TASR (19 May 2026): 1,357 MW cumulative, large commercial "
+        "sources 44 %, households 31 %, local own-consumption sources 24 % (secondary)",
+    ),
+    "RO": (
+        2_379, 4_257.4, 2024, "owner: prosumers = roof",
+        "ANRE prosumer statistics at 31.12.2024 via Agerpres (Feb 2025): 198,756 "
+        "prosumers, 2,379 MW (secondary); total = IRENA end-2024 (4,257 MW)",
+    ),
+    "PT": (
+        2_700, 2_700 + 2_900, 2024, "IEA decentralised vs centralised",
+        "IEA PVPS Portugal country update 2024: end-2024 5.6 GW DC, decentralised "
+        "(self-consumption + small plants) 2.7, centralised 2.9 GW (secondary); APREN "
+        "Anuario 2025: plants >= 1 MW 2,147-2,830 MW of IRENA's 6,949 (end-2025), "
+        "i.e. roof <= 0.59-0.69",
+    ),
 }
 
 #: countries without a national split: mean of similar countries of ``DATA``
@@ -130,14 +160,8 @@ PROXIES = {
            "(CWaPE 2024): <= 10 kVA alone 2,155 of >= 2,926 MWc (>= 74 %)"),
     "LU": (["DE"], "German-type feed-in market, mostly roofs; small territory"),
     "NO": (["FI"], "Nordic, residential and commercial roofs, very few parks"),
-    "SE": (["FI"], "Nordic, residential and commercial roofs, few parks"),
-    "PT": (["ES"], "Iberian market led by utility parks, self-consumption second"),
-    "SK": (["CZ"], "same 2010-2011 feed-in boom of small parks, then roofs"),
-    "SI": (["AT"], "Alpine, residential and commercial roofs; 2024 additions mostly "
-           "residential and C&I (Slovenian PV association, secondary)"),
     "HR": (["AT", "HU"], "between Alpine rooftop and Pannonian park markets; business "
            "connections dominate (HEP ODS 2024, secondary)"),
-    "RO": (["HU"], "prosumer boom next to utility parks, like HU (lower bound)"),
     "BG": (["GR", "HU"], "Balkan market led by ground parks (press: about 3/4 ground)"),
     "LV": (["LT", "EE"], "Baltic: between LT (prosumer-led) and EE (park-led)"),
 }

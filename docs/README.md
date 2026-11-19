@@ -81,6 +81,7 @@ keep PyPSA-Eur's values.
 | `co2_sequestration` | true | total CO2 sequestration cap = PatEx CO2 stored ([energy.md](energy.md)) |
 | `plastics_eol_co2` | false | CO2 of plastics not burned for energy (false = PatEx convention) |
 | `waste_to_energy` | false (true in config.patex.yaml) | PatEx's non-renewable waste-to-energy burned in waste CHPs as a must-burn ([industry.md](industry.md)) |
+| `non_modelled_emissions` | false (true in config.patex.yaml) | CO2 of the 1990 baseline scope without a flow in the model (CRF 1.A.1.c, 1.B, 3.G/H) as fixed emissions, no capture ([energy.md](energy.md), audit #10) |
 | `import_limits` | true | with `import_limits.enable`: import caps per fuel = PatEx imports of the modelled countries |
 | `phev_fleet_factor` | 0 | weight of a plug-in hybrid in the EV fleet (chargers, EV batteries) |
 

@@ -154,6 +154,15 @@ class PatexConfig(BaseModel):
         "PatEx's CO2 factor; the rest of the naphtha carbon stays in products (no "
         "`HVC to air`). Needs `industry: waste_to_energy` and `plastics_eol_co2: false`.",
     )
+    non_modelled_emissions: bool = Field(
+        False,
+        description="CO2 of the 1990 inventory scope without a flow in the model "
+        "(audit #10): coke ovens and other energy industries (CRF 1.A.1.c), fugitive "
+        "emissions (1.B), agricultural liming and urea (3.G, 3.H), from the bundle's "
+        "`non-modelled co2 *` columns (PatEx; fallback countries on the EU trend of "
+        "their UNFCCC share), added as fixed emissions to `co2 atmosphere` without a "
+        "capture option, so that the model's total covers the cap's baseline scope.",
+    )
     renewable_waste: bool = Field(
         False,
         description="Renewable (biogenic) waste PatEx burns in power and heat plants "

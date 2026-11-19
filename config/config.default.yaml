@@ -1804,6 +1804,7 @@ patex:
   co2_sequestration: true
   plastics_eol_co2: false
   waste_to_energy: false
+  non_modelled_emissions: false
   renewable_waste: false
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#renewable_limits_cf

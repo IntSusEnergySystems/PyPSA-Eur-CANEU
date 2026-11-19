@@ -37,6 +37,10 @@ patex:
   # renewable (biogenic) waste burned in power and heat plants, capped at ENSPRESO's
   # municipal waste (audit #7, user 2026-11-17): BECCS / e-fuel carbon with waste CHP CC
   renewable_waste: true
+  # CO2 of the 1990 baseline scope with no flow in the model (coke ovens / other energy
+  # industries, fugitive, liming and urea) as fixed emissions, no capture (audit #10,
+  # user 2026-11-19)
+  non_modelled_emissions: true
 
 industry:
   waste_to_energy: true   # waste CHPs (needed by patex.waste_to_energy)
@@ -204,6 +208,7 @@ plotting:
     renewable waste CHP: "#a08c5a"
     renewable waste CHP CC: "#b49c6a"
     bio carbon in products: "#c9c9c9"
+    non-modelled emissions: "#5a5a5a"  # inventory CO2 without a flow (audit #10)
   # no methanol map: PatEx has no methanol ships (Q14), so the methanol balance of
   # PatEx countries is empty and PyPSA's explore() fails on it
   balance_map_interactive:

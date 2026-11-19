@@ -78,20 +78,36 @@ def eurostat_waste_to_energy(
     return sel.groupby("country")["value"].sum().reindex(countries).fillna(0.0)
 
 
-def unfccc_ippu(fn: str, countries: list[str], year: int) -> pd.Series:
-    """CO2 of industrial processes (CRF 2) per country, latest year <= ``year``."""
+#: bundle column of non-modelled CO2 (audit #10) → UNFCCC CRF sector codes
+NON_MODELLED_CRF = {
+    "non-modelled co2 solid fuels": ["1.A.1.c"],
+    "non-modelled co2 fugitive": ["1.B"],
+    "non-modelled co2 agriculture": ["3.G", "3.H"],
+}
+
+
+def unfccc_co2(
+    fn: str, countries: list[str], year: int, sectors: list[str] = ["2"]
+) -> pd.Series:
+    """CO2 of the CRF ``sectors`` (default: industrial processes, CRF 2) per country,
+    latest year <= ``year``."""
     u = pd.read_csv(
         fn,
         usecols=["Country_code", "Pollutant_name", "Sector_code", "Year", "emissions"],
         encoding="latin-1",
         low_memory=False,
     )
-    u = u[(u.Pollutant_name == "CO2") & (u.Sector_code == "2")]
+    u = u[(u.Pollutant_name == "CO2") & u.Sector_code.isin(sectors)]
     u["Year"] = pd.to_numeric(u["Year"], errors="coerce")
     y = int(u.loc[u.Year <= year, "Year"].max())
-    u = u[u.Year == y].set_index("Country_code")["emissions"]
-    u = pd.to_numeric(u, errors="coerce")
+    u = u[u.Year == y]
+    u = pd.to_numeric(u["emissions"], errors="coerce").groupby(u["Country_code"]).sum()
     return pd.Series({c: u.get(UNFCCC_CODES.get(c, c), float("nan")) for c in countries})
+
+
+def unfccc_ippu(fn: str, countries: list[str], year: int) -> pd.Series:
+    """CO2 of industrial processes (CRF 2) per country, latest year <= ``year``."""
+    return unfccc_co2(fn, countries, year, ["2"])
 
 
 def fallback_trend_rows(inputs, countries, horizon, base_year, tables):
@@ -106,6 +122,7 @@ def fallback_trend_rows(inputs, countries, horizon, base_year, tables):
         split_routes,
         trend_energy_totals,
         trend_industry,
+        trend_non_modelled,
         trend_parameters,
         trend_waste_to_energy,
         with_routes,
@@ -210,6 +227,23 @@ def fallback_trend_rows(inputs, countries, horizon, base_year, tables):
                                                         "W6210").sum() for c in countries})
         eu_par = tables["parameters"].reindex(eu_countries)
         par[res_col] = trend_waste_to_energy(src_c, src_eu, eu_par[res_col].sum(), 0.0)["fuel"]
+    nm_cols = [c for c in NON_MODELLED_CRF if c in tables["parameters"].columns]
+    if nm_cols:
+        # inventory items without a flow in the model (audit #10): the country's share
+        # of the PatEx countries in the UNFCCC inventory (same year) × PatEx's EU value
+        src_c = pd.DataFrame(
+            {k: unfccc_co2(inputs.trend_ghg, countries, base_year, NON_MODELLED_CRF[k])
+             for k in nm_cols}
+        )
+        src_eu = pd.DataFrame(
+            {k: unfccc_co2(inputs.trend_ghg, eu_countries, base_year, NON_MODELLED_CRF[k]).sum()
+             for k in nm_cols},
+            index=countries,
+        )
+        eu_par = tables["parameters"].reindex(eu_countries)
+        nm = trend_non_modelled(src_c, src_eu, eu_par[nm_cols].sum())
+        for k in nm_cols:
+            par[k] = nm[k]
     logger.info(
         "patex.fallback_demand: %s on the EU trend (Eurostat industry years %s)",
         countries, years.to_dict(),

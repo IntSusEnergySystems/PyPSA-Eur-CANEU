@@ -35,9 +35,11 @@ class RenewableLimitsConfig(BaseModel):
     planned_file: str | None = Field(
         None,
         description="Planned capacity per country [GW] at `planned_until`: columns "
-        "`country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+, "
-        "`scripts/update_renewables_planned.py`); an empty cell: no cap (offshore: "
-        "the `gw_<planned_until>` goal). Empty: offshore goal only.",
+        "`country`, `onwind`, `offwind`, `solar` (TYNDP 2026 National Trends+; solar "
+        "of AT, CH, HU, EE, NO: IRENA 2023-2025 trend; "
+        "`scripts/update_renewables_planned.py`). Ceilings only, never floors. An "
+        "empty cell: no cap (offshore: the `gw_<planned_until>` goal). Empty: offshore "
+        "goal only.",
     )
     ground_pv_file: str | None = Field(
         None,

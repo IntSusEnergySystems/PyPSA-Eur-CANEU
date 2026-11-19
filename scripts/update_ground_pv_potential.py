@@ -98,6 +98,94 @@ FARMLAND_RULES = {
            "daa (200 ha) of cultivated land converted per year by 2030, all uses (~0.5 % "
            "of farmland to 2050); farmland ~3 % of the land", "lovdata.no (verified), "
            "regjeringen.no"),
+    # EU28 extension (rules read 2026-11-18)
+    "AT": (0.005, None, "No federal siting law; Länder zone ground PV: NÖ ROG 2014 "
+           "§20(3a-3e) and Sektorales Raumordnungsprogramm PV (LGBl. 94/2022): Grünland "
+           "PV > 2 ha only in 116 designated zones; Steiermark Entwicklungsprogramm "
+           "Solarenergie (LGBl. 52/2023, 12/2026): > 10 ha in 36 priority zones; "
+           "Burgenland RPG 2019 §22d: only in Eignungszonen. EAG §33: -25 % support on "
+           "farmland except Agri-PV", "Rechnungshof 'Flächen für Strom' 2025/7, "
+           "landesentwicklung.steiermark.at, RIS LGBl. 26/2026 (verified); EAG §33 "
+           "and Bgld §22d wording (secondary)"),
+    "CH": (0.005, None, "RPG Art. 24ter / RPV Art. 32d (Mantelerlass, in force 2025-26): "
+           "freestanding PV outside building zones only if of national interest (EnV "
+           "Art. 9a) or not impairing farming (agri-PV); Fruchtfolgeflächen excluded in "
+           "principle (ARE/BFE/BAFU/BLW guide, July 2025)", "ARE guide 'Freistehende "
+           "Photovoltaikanlagen' and RPV amendment of 15 Oct 2025 (verified)"),
+    "CZ": (0.01, None, "Act 334/1992 Sb. §4(4) (Act 183/2024): classes I-II closed to "
+           "solar except agrivoltaics (§8a, Decree 425/2024, 463/2025); classes III-V "
+           "need removal consent (§9) and fees (§11)", "zakonyprolidi.cz consolidated "
+           "text 1 Oct 2025 (verified)"),
+    "SK": (0.01, None, "Act 220/2004 §12: non-farm use only in necessary cases, BPEJ "
+           "quality groups 1-4 protected, alternatives required; §17(9): PV removed "
+           "only temporarily; no agrivoltaics framework", "slov-lex.sk consolidated "
+           "1 Jun 2025 (verified)"),
+    "HU": (0.01, None, "Act CXXIX/2007 §11: farmland for other uses only exceptionally; "
+           "plants >= 0.5 MW only on land below the local average quality (2021 "
+           "amendment); §9(2): agri-PV with continued cultivation is not 'other use'",
+           "net.jogtar.hu consolidated text (reproduction of the official text)"),
+    "SI": (0.005, None, "ZKZ Art. 3.a (ZKZ-H, Uradni list 100/2025): PV on farmland not "
+           "allowed except ZUNPEOVE priority areas / state plans, small farm objects, "
+           "agri-PV only on overgrowing land or grassland of bonitet <= 35 (Art. 3.čc), "
+           "pilots", "ZKZ-H presentation (zdruzenjeobcin.si, Feb 2026; secondary)"),
+    "IT": (0.005, None, "d.lgs. 190/2024 art. 11-bis (DL 175/2025, L. 4/2026): ground PV "
+           "on agricultural zones only in listed areas (repowering, quarries, landfills, "
+           "<= 350 m from industry, <= 300 m from motorways); elevated agrivoltaics "
+           "allowed; regions designate suitable farmland of 0.8-3 % of SAU incl. "
+           "agri-PV (c.4 g); upheld by Corte cost. 127/2026, 184/2026", "normattiva, "
+           "text in force 10 Nov 2026 (verified)"),
+    "ES": (0.01, None, "No national limit; rural land is regional. RDL 7/2026 arts. "
+           "14-18: renewable acceleration zones (Natura 2000, protected areas, Ramsar "
+           "out); regional caps, e.g. Valencia DL 14/2020 art. 8.4.a: PV <= 10 % of "
+           "non-buildable land per municipality", "BOE consolidated DOGV-r-2020-90356 "
+           "(verified); RDL 7/2026 (secondary)"),
+    "PT": (0.01, None, "RAN (best soils) closed except by exception (DL 73/2009 art. "
+           "22); DL 99/2024: RAN < 10 % of a plant's area and < 1 ha; acceleration zones "
+           "DL 130/2026, PSZAER (RCM 172-A/2026): ~154 kha solar zones, municipalities "
+           ">= 1 % of their land, <= 200 ha per project", "portugal.gov.pt 20 Aug 2026 "
+           "(verified); RAN and PSZAER figures (secondary)"),
+    "GR": (0.01, None, "Law 2637/1998 art. 56 §6a (law 4643/2019 art. 24): on "
+           "high-productivity farmland no PV >= 1 MW, smaller plants up to 1 % of "
+           "cultivated land per regional unit (0.5 % Attica); spatial framework for "
+           "renewables (FEK Δ' 694/2026): new PV <= 1.5 % of each regional unit",
+           "taxheaven law 4643/2019 art. 24 (verified); FEK 694/2026 (secondary)"),
+    "HR": (0.005, None, "Spatial Planning Act NN 155/2025 art. 19: solar only in plan-"
+           "designated areas, business zones, P3 farmland next to a business zone, "
+           "brownfields; agrosolar only off P1/P2, outside protected areas, tied to new "
+           "orchards or vineyards", "narodne-novine.nn.hr NN 155/2025 (verified)"),
+    "BG": (0.005, None, "ZOZZ: land-use change for PV banned on categories I-IV and "
+           "irrigated land (2011); Constitutional Court decision 3/2025 struck the "
+           "agri-PV route (art. 2(4)) and the renewables fast track (art. 17a(3))",
+           "constcourt.bg act-10093 (verified); categories (secondary)"),
+    "RO": (0.01, None, "Law 18/1991 art. 92 (Law 254/2022): renewables allowed on "
+           "extravilan farmland of classes III-V, <= 50 ha per project; classes I-II only "
+           "by exception; Law 21/2023: no zoning plan up to 50 ha", "EY legal alert 60, "
+           "press (secondary)"),
+    "PL": (0.01, None, "Planning act art. 14 ust. 6a pkt 2 (Dz.U. 2026 poz. 538): local "
+           "plan needed for ground PV of any size on soil classes I-III, > 150 kW on "
+           "class IV, > 1 MW elsewhere; farmland act art. 7 (Dz.U. 2024 poz. 82): class "
+           "I-III re-designation needs the minister's consent; no total limit",
+           "isap / api.sejm.gov.pl ELI texts (verified)"),
+    "SE": (0.005, None, "Miljöbalken 3 kap. 4 §: farmland of agricultural value built "
+           "on only for essential public interests that cannot be met elsewhere; case "
+           "law (MÖD M 13461-22): location study with 1-6 alternatives, agri-PV not "
+           "exempt", "riksdagen.se SFS 1998:808; Länsstyrelsen Kalmar guidance 2025 "
+           "(verified)"),
+    "FI": (0.01, None, "No farmland rule; ordinary planning law (alueidenkäyttölaki "
+           "132/1999, rakentamislaki 751/2023); bill HE 70/2026: plan for plants >= 50 "
+           "ha, not on forest land (not adopted)", "valtioneuvosto.fi 16 Apr 2026 "
+           "(verified); bill details (secondary)"),
+    "EE": (0.01, None, "No national limit; municipal comprehensive plans designate "
+           "valuable agricultural land where building is in principle not planned "
+           "(planeerimisseadus § 75)", "err.ee, oiguskantsler.ee (secondary)"),
+    "LV": (0.01, None, "No national limit outside the national-importance agricultural "
+           "territories (MK noteikumi 291/2013: soil >= 60 points, >= 50 ha, Bauska, "
+           "Dobele, Jelgava; ~67 kha), closed to land-use change", "likumi.lv/ta/id/"
+           "257136 (verified); area (FICIL letter 24/2025, secondary)"),
+    "LT": (0.01, None, "Renewable Energy Law XI-1375 art. 49 (2022): PV on non-urban "
+           "farmland with the owner's consent, no change of main use; Special Land Use "
+           "Conditions Law art. 110: drained land must keep its area; productivity caps "
+           "rejected (May 2025)", "FAOLEX art. 110 (verified); art. 49 (secondary)"),
 }
 DEFAULT_SHARE = 0.01
 

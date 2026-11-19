@@ -54,13 +54,19 @@ ev_flexibility:
   enable: true
 
 # Nuclear (T34): one link per reactor from data/nuclear_fleet.csv (official sources),
-# no duplicate generators; one 10-year extension (model's choice, at fixed O&M cost)
-# unless the official end date is already an extension; gone within 4 years of its end;
-# 50 years where no official end date exists (user, 2026-11-07); must-run 0.10 below
-# the country availability.
+# no duplicate generators; one 10-year extension unless the official end date is
+# already an extension; gone within 4 years of its end; 50 years where no official end
+# date exists (user, 2026-11-07); must-run 0.10 below the country availability.
+# Audit #11 (user, 2026-11-19): every reactor runs its whole extension (no partial or
+# declined extension; whether there is one is a scenario choice), and pays the NEA
+# central LTO investment, 737 EUR2025/kW_e (USD2018 700/kW_e, NEA Projected Costs of
+# Generating Electricity 2020, §8.2.2), annualised over the 10 years: reported costs
+# only, the capacity being fixed (docs/energy.md).
 nuclear_fleet:
   enable: true
   default_lifetime: 50
+  optional_extension: false
+  extension_investment: 737
   must_run_margin: 0.10
 
 # Geological CO2 storage (T32): CO2 sequestered per country and year capped at the

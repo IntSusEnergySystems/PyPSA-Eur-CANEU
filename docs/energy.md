@@ -555,14 +555,46 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
   Borssele 2033, Krško 2043, Paks 50 years, the British AGRs, Almaraz 2030);
 - not used at `h` if its retirement year after extension is within `min_remaining_years`
   (4) after `h`; reactors under construction from their expected grid connection;
-- in its extension, the model decides whether to keep it (extendable up to its capacity,
-  at the cost-data fixed O&M; no specific long-term-operation investment in the data),
-  never more than it kept at the previous horizon;
+- in its extension (`optional_extension`): `true` (default) the model decides whether to
+  keep it (extendable up to its capacity, never more than it kept at the previous
+  horizon); `false` it is kept at full capacity (fixed) to the end of its extension;
+- every reactor pays the cost-data fixed O&M; one in its extension also pays the
+  extension investment `extension_investment` (EUR/kW_e) annualised over
+  `extension_years` at the cost data's nuclear discount rate (7 %); with fixed capacity
+  this changes the reported costs (`n.statistics.capex`, `make_summary`, pypsa2html),
+  not the solution;
 - must-run (`must_run_margin`): `p_min_pu = p_max_pu − margin`, `p_max_pu` = the country
   availability of `conventional.nuclear.p_max_pu` (weather year), as PyPSA-Wal.
 
 No new build (nuclear is not extendable in this configuration; PAC 2.0: to confirm with
 CAN, Q16).
+
+Why every reactor runs its whole extension, `config.patex.yaml` (audit #11, user
+2026-11-19): with a free choice the LP kept fractions of reactors (2030 NWE run, 31
+French 900 MW units in extension: none kept whole, 25 trimmed by 1–10 % to lower the
+must-run floor, 6 cut deep, e.g. Cruas 3 65 of 915 MW). A unit decision would need
+integers (MILP: no prices without a second solve). Whether reactors get an extension is
+a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons,
+10-year extensions and `min_remaining_years` 4, no reactor is in extension at two
+horizons, so the myopic "cannot come back" rule never binds.
+
+Why 737 EUR/kW_e for one extension: OECD NEA, *Projected Costs of Generating Electricity
+2020 Edition* (IEA/NEA, Dec. 2020), §8.2.2 and Table 8.1: overnight LTO investment of
+light-water reactors USD 450–950/kW_e (central 700), USD 2018, conservative (all plant
+enhancements counted as LTO, 5 % contingencies), for a 10- or 20-year extension; same
+range in NEA, *Long-Term Operation of Nuclear Power Plants and Decarbonisation
+Strategies* (NEA No. 7524, 2021; Swedish fleet about USD 440/kW_e). Cross-check: IEA,
+*Nuclear Power in a Clean Energy System* (2019), p. 26: USD 0.5–1.1 bn per GW, a survey of
+EU operators about USD 650–700 M per GW, 10–20 years. Conversion: USD 700 / 1.18095 USD
+per EUR (ECB reference rate, 2018 annual average, series EXR.A.USD.EUR.SP00.A) × 128.75 /
+103.56 (Eurostat HICP euro area, annual average index, `prc_hicp_aind`, 2025 / 2018) =
+737 EUR2025/kW_e (range 474–1 000), the cost data's currency year (technology-data
+v0.15.0 nuclear investment: 2025). Annualised over 10 years at 7 %: about 105 EUR/kW_e/a,
+on top of the fixed O&M (137 EUR/kW_e/a, 1.27 % of the new-build investment, Lazard
+2023). Spreading over 10 years an investment that can buy 20 is conservative. Not used:
+the French Grand Carénage (Cour des comptes, *La maintenance du parc électronucléaire
+d'EDF en France*, Nov. 2025: EUR2022 100.8 bn for 2014–2035) mixes LTO with recurrent
+maintenance, post-Fukushima work and uprates over two periodic reviews.
 
 Why the region and not the nearest bus point (2026-11-18): with bidding zones a coastal
 site can be nearer to an island zone's point than to its own mainland zone's (Asco and

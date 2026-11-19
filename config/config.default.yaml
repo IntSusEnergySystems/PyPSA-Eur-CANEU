@@ -1770,6 +1770,7 @@ nuclear_fleet:
   extension_years: 10
   min_remaining_years: 4
   optional_extension: true
+  extension_investment: 0.0
   must_run_margin:
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#patex_cf

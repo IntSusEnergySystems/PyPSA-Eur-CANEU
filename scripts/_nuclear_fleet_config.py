@@ -44,6 +44,14 @@ class NuclearFleetConfig(BaseModel):
         description="True: the model decides whether to keep a reactor in its "
         "extension (at the fixed O&M cost); false: it is kept.",
     )
+    extension_investment: float = Field(
+        0.0,
+        description="Investment of one lifetime extension (long-term operation, LTO) "
+        "[EUR/kW_e net, currency year of the cost data], annualised over "
+        "`extension_years` at the cost data's nuclear discount rate and added to the "
+        "fixed O&M of reactors in their extension. With `optional_extension: false` "
+        "their capacity is fixed, so it changes the reported costs, not the solution.",
+    )
     must_run_margin: float | None = Field(
         None,
         description="Must-run: p_min_pu = p_max_pu − margin (per unit of capacity; "

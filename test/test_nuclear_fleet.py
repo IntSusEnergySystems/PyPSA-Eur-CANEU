@@ -142,3 +142,33 @@ def test_reactor_goes_to_the_zone_whose_region_contains_it(tmp_path):
     bus = nearest_bus(fleet, buses, str(path))
     assert bus.loc["ES ASCO-1"] == "ES00AC"
     assert bus.loc["ES OFFSHORE-TEST"] == "ESMAAC"  # outside: nearest bus
+
+
+def test_kept_extension_pays_the_annualised_extension_investment(tmp_path):
+    """optional_extension: false keeps reactors in their extension at full capacity
+    (fixed); they pay the fixed O&M plus the extension investment annualised over
+    extension_years, the others the fixed O&M only."""
+    from scripts.add_electricity import calculate_annuity
+
+    fn = tmp_path / "fleet.csv"
+    fleet().reset_index().to_csv(fn, index=False)
+    options = dict(
+        fleet_file=fn,
+        default_lifetime=50,
+        extension_years=10,
+        min_remaining_years=4,
+        optional_extension=False,
+        extension_investment=1000.0,  # EUR/kW_e
+        must_run_margin=None,
+    )
+    c = costs().assign(**{"discount rate": [0.07, 0.07]})
+    n = network()
+    apply_nuclear_fleet(n, None, c, 2040, options, None)
+    links = n.links[n.links.carrier == "nuclear"]
+    assert not links.p_nom_extendable.any()
+    assert links.at["BE0 0 nuclear old", "p_nom"] == pytest.approx(1000 / 0.33)
+    fom = 0.33 * 1.0 / 100 * 1e7
+    lto = 0.33 * 1e6 * calculate_annuity(10, 0.07)
+    assert links.at["BE0 0 nuclear new", "capital_cost"] == pytest.approx(fom)
+    assert links.at["BE0 0 nuclear old", "capital_cost"] == pytest.approx(fom + lto)
+    assert links.at["BE0 0 nuclear official", "capital_cost"] == pytest.approx(fom + lto)

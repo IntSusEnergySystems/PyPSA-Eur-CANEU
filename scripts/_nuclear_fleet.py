@@ -20,7 +20,9 @@ Rules, per reactor and planning horizon ``h``:
 * in its extension at ``h`` if the retirement year itself is not more than
   ``min_remaining_years`` after ``h``: then the model chooses whether to keep it
   (extendable up to its capacity, at the fixed O&M cost, never above what it kept
-  at the previous horizon), else it is a fixed existing capacity.
+  at the previous horizon), else it is a fixed existing capacity;
+* a reactor in its extension also pays the annualised extension investment
+  (``extension_investment`` over ``extension_years``) on top of the fixed O&M.
 
 Nuclear is modelled as Links from the uranium bus only (PyPSA-Eur's duplicate
 electricity Generators are removed), one per reactor.
@@ -31,6 +33,9 @@ import logging
 import numpy as np
 import pandas as pd
 import pypsa
+
+from scripts.add_electricity import calculate_annuity
+
 logger = logging.getLogger(__name__)
 
 
@@ -185,6 +190,16 @@ def apply_nuclear_fleet(
         (availability - margin).clip(lower=0.0) if margin is not None else 0.0 * availability
     )
 
+    # fixed O&M of every reactor, plus the annualised extension (LTO) investment
+    # of those in their extension; per MW_th of the link (per MW_e × efficiency)
+    fom = costs.at["nuclear", "FOM"] / 100 * costs.at["nuclear", "investment"]
+    lto = options.get("extension_investment") or 0.0
+    lto_annual = 0.0
+    if lto:
+        rate = costs.at["nuclear", "discount rate"]
+        lto_annual = 1e3 * lto * calculate_annuity(options["extension_years"], rate)
+    capital_cost = efficiency * (fom + lto_annual * extension.astype(float))
+
     if "nuclear" not in n.carriers.index:
         n.add("Carrier", "nuclear")
     n.add(
@@ -201,13 +216,7 @@ def apply_nuclear_fleet(
         efficiency=efficiency,
         efficiency2=costs.at["uranium", "CO2 intensity"],
         marginal_cost=efficiency * costs.at["nuclear", "VOM"],
-        # kept in extension: fixed O&M only (per MW_el, as PyPSA-Eur's links)
-        capital_cost=(
-            efficiency
-            * costs.at["nuclear", "FOM"]
-            / 100
-            * costs.at["nuclear", "investment"]
-        ),
+        capital_cost=capital_cost,
         p_max_pu=availability,
         p_min_pu=p_min_pu,
         build_year=usable["commissioning_year"].astype(int).values,
@@ -217,3 +226,9 @@ def apply_nuclear_fleet(
         ["country", "extension"]
     )["net_mw"].sum()
     logger.info(f"Nuclear fleet {horizon} [MW net] (country, in extension):\n{summary}")
+    if lto:
+        logger.info(
+            f"Nuclear fleet {horizon}: extension investment {lto:.0f} EUR/kW_e = "
+            f"{lto_annual / 1e3:.1f} EUR/kW_e/a on {usable.loc[usable.extension, 'net_mw'].sum():.0f} MW "
+            f"in extension (optional: {options['optional_extension']})"
+        )

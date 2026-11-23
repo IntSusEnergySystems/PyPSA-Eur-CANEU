@@ -32,6 +32,7 @@ import xarray as xr
 
 from scripts.build_energy_totals import cartesian
 from scripts.definitions.heat_system import HeatSystem
+from scripts._existing_only import read_capacity_overrides
 from scripts.prepare_sector_network import cluster_heat_buses, define_spatial
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,13 @@ def add_existing_renewables(
     df_agg: pd.DataFrame,
     countries: list[str],
     renewable_carriers: list[str],
+    capacity_overrides: pd.DataFrame | None = None,
 ) -> None:
     """
     Add existing renewable capacities to conventional power plant data.
+
+    ``capacity_overrides`` (``existing_only.renewable_capacities_file``): capacities
+    of recent years that replace IRENASTAT's (``scripts/_existing_only.py``).
 
     Parameters
     ----------
@@ -105,6 +110,16 @@ def add_existing_renewables(
     irena = pm.data.IRENASTAT().powerplant.convert_country_to_alpha2()
     irena = irena.query("Country in @countries")
     irena = irena.groupby(["Technology", "Country", "Year"]).Capacity.sum()
+    if capacity_overrides is not None:
+        from scripts._existing_only import override_irena
+
+        overrides = capacity_overrides.query("country in @countries")
+        irena = override_irena(irena, overrides).rename("Capacity")
+        logger.info(
+            "existing_only: renewable capacities replaced for years "
+            f"{sorted(overrides.year.unique())} [GW]: "
+            f"{(overrides.groupby(['technology', 'year']).capacity_mw.sum() / 1e3).round(1).to_dict()}"
+        )
 
     irena = irena.unstack().reset_index()
 
@@ -166,6 +181,7 @@ def add_power_capacities_installed_before_baseyear(
     renewable_carriers: list[str],
     spatial: SimpleNamespace,
     solar_rooftop_ratio: float | pd.Series = 0.5,
+    capacity_overrides: pd.DataFrame | None = None,
 ) -> None:
     """
     Add power generation capacities installed before base year.
@@ -252,6 +268,7 @@ def add_power_capacities_installed_before_baseyear(
         n=n,
         countries=countries,
         renewable_carriers=renewable_carriers,
+        capacity_overrides=capacity_overrides,
     )
     # drop assets which are already phased out / decommissioned
     phased_out = df_agg[df_agg["DateOut"] < baseyear].index
@@ -876,6 +893,11 @@ def main(
             n,
             params.existing_capacities["solar_rooftop_ratio"],
             getattr(inputs, "existing_rooftop_share", None) or None,
+        ),
+        capacity_overrides=(
+            read_capacity_overrides(inputs.renewable_capacities)
+            if getattr(inputs, "renewable_capacities", None)
+            else None
         ),
     )
 

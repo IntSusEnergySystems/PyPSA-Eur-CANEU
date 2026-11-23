@@ -2750,6 +2750,45 @@
         }
       }
     },
+    "ExistingOnlyConfig": {
+      "description": "Base-year run (e.g. 2025) with today's capacities only (user, 2026-11-23).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Freeze the power sector, the electricity grid and building / district heating at their existing capacities in the first planning horizon (`scripts/_existing_only.py`): no new generators on electricity buses, power links (bus1 electricity), electricity and heat storage, heat supply links, AC lines or DC links; the transmission volume constraint is dropped. Other conversions (SMR, Haber-Bosch, electrolysis, fuel supply, distribution grid) stay optimised. Myopic, one horizon.",
+          "type": "boolean"
+        },
+        "renewable_capacities_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, technology (PV, Onshore, Offshore), year, capacity_mw`: replaces powerplantmatching's IRENASTAT values for those years in `add_existing_baseyear` (IRENASTAT ends one year before the base year)."
+        },
+        "co2_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CO2 price [EUR/t] on every tonne entering `co2 atmosphere` (marginal cost of the atmosphere store), e.g. the EU ETS annual average."
+        },
+        "gb_load_dukes": {
+          "default": false,
+          "description": "Same as `patex.gb_load_dukes` without `patex.enable`: Great Britain's load scaled to DUKES 'Electricity available' of the weather year.",
+          "type": "boolean"
+        }
+      }
+    },
     "ForesightConfig": {
       "default": "overnight",
       "description": "Configuration for `foresight` settings.",
@@ -17202,6 +17241,45 @@
         "v2g": {
           "default": false,
           "description": "Vehicle-to-grid (Elia's V2M is not modelled).",
+          "type": "boolean"
+        }
+      }
+    },
+    "existing_only": {
+      "description": "Base-year run (e.g. 2025) with today's capacities only (user, 2026-11-23).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Freeze the power sector, the electricity grid and building / district heating at their existing capacities in the first planning horizon (`scripts/_existing_only.py`): no new generators on electricity buses, power links (bus1 electricity), electricity and heat storage, heat supply links, AC lines or DC links; the transmission volume constraint is dropped. Other conversions (SMR, Haber-Bosch, electrolysis, fuel supply, distribution grid) stay optimised. Myopic, one horizon.",
+          "type": "boolean"
+        },
+        "renewable_capacities_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, technology (PV, Onshore, Offshore), year, capacity_mw`: replaces powerplantmatching's IRENASTAT values for those years in `add_existing_baseyear` (IRENASTAT ends one year before the base year)."
+        },
+        "co2_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CO2 price [EUR/t] on every tonne entering `co2 atmosphere` (marginal cost of the atmosphere store), e.g. the EU ETS annual average."
+        },
+        "gb_load_dukes": {
+          "default": false,
+          "description": "Same as `patex.gb_load_dukes` without `patex.enable`: Great Britain's load scaled to DUKES 'Electricity available' of the weather year.",
           "type": "boolean"
         }
       }

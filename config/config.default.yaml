@@ -1736,6 +1736,13 @@ ev_flexibility:
   bev_energy: 0.06
   v2g: false
 
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_only_cf
+existing_only:
+  enable: false
+  renewable_capacities_file:
+  co2_price:
+  gb_load_dukes: false
+
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#import_limits_cf
 import_limits:
   enable: false

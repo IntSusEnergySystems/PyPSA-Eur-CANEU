@@ -16,7 +16,11 @@ rule build_electricity_demand:
         ),
         gb_dukes=lambda w: (
             "data/dukes_electricity_available.csv"
-            if get_config(w)["patex"]["enable"] and get_config(w)["patex"]["gb_load_dukes"]
+            if (get_config(w)["patex"]["enable"] and get_config(w)["patex"]["gb_load_dukes"])
+            or (
+                get_config(w)["existing_only"]["enable"]
+                and get_config(w)["existing_only"]["gb_load_dukes"]
+            )
             else []
         ),
     output:

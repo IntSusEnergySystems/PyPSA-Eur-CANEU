@@ -1807,6 +1807,10 @@ patex:
   waste_to_energy: false
   non_modelled_emissions: false
   renewable_waste: false
+  shipping_override:
+    enable: false
+    shares: {}
+    source: ""
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#renewable_limits_cf
 renewable_limits:

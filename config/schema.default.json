@@ -3626,6 +3626,56 @@
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
           "type": "boolean"
+        },
+        "shipping_override": {
+          "description": "Fuel mix of international shipping from an external pathway.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+              "type": "boolean"
+            },
+            "shares": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+              "type": "object"
+            },
+            "source": {
+              "default": "",
+              "description": "Source of the shares (documentation only).",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "PatexShippingOverride": {
+      "description": "Fuel mix of international shipping from an external pathway.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+          "type": "boolean"
+        },
+        "shares": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+          "type": "object"
+        },
+        "source": {
+          "default": "",
+          "description": "Source of the shares (documentation only).",
+          "type": "string"
         }
       }
     },
@@ -17467,6 +17517,31 @@
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
           "type": "boolean"
+        },
+        "shipping_override": {
+          "description": "Fuel mix of international shipping from an external pathway.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+              "type": "boolean"
+            },
+            "shares": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+              "type": "object"
+            },
+            "source": {
+              "default": "",
+              "description": "Source of the shares (documentation only).",
+              "type": "string"
+            }
+          }
         }
       }
     },

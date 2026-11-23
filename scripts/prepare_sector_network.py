@@ -5837,7 +5837,17 @@ def add_shipping(
     spatial: SimpleNamespace,
     investment_year: int,
     patex_totals: pd.DataFrame | None = None,
+    shipping_override: dict | None = None,
 ) -> None:
+    """
+    Add shipping loads (hydrogen, methanol, oil).
+
+    PatEx soft-link: ``patex_totals`` sets the country totals and fuel shares.
+    ``shipping_override`` (``patex.shipping_override`` when enabled): the fuel mix of
+    international shipping in the PatEx countries comes from its ``shares`` (final
+    energy, oil the residual) instead of PatEx's, with ammonia (NH3 bus) and gas
+    (gas bus, combustion CO2) loads; PatEx's energy per country is kept.
+    """
     logger.info("Add shipping")
 
     nodes = pop_layout.index
@@ -5913,7 +5923,47 @@ def add_shipping(
         ].values
         conversion.loc[patex_nodes] = 1.0
 
-    if shares["hydrogen"].any():
+    # demand per node and fuel [MW]
+    demand = (shares * conversion).multiply(p_set, axis=0)
+    demand["ammonia"] = 0.0
+    demand["gas"] = 0.0
+    if patex_totals is not None and shipping_override:
+        from scripts._shipping_override import override_shares, shipping_fuel_demand
+
+        intl_shares = override_shares(shipping_override["shares"], investment_year)
+        logger.info(
+            f"patex.shipping_override {investment_year}: international shipping "
+            f"shares {intl_shares.round(4).to_dict()} (PatEx energy per country kept)"
+        )
+        missing = {
+            "hydrogen international navigation",
+            "electricity international navigation",
+        } - set(patex_totals.columns)
+        if missing:
+            raise ValueError(
+                f"patex.shipping_override: bundle without {sorted(missing)}: "
+                "re-export it (patex-pypsa export-coupling)"
+            )
+        if "methanol navigation" in patex_totals:
+            raise ValueError(
+                "patex.shipping_override: the bundle has methanol navigation; "
+                "extend _shipping_override for it"
+            )
+        if intl_shares["ammonia"] > 0 and not options["ammonia"]:
+            raise ValueError("patex.shipping_override: ammonia ships need sector.ammonia")
+        demand.loc[patex_nodes] = (
+            shipping_fuel_demand(
+                domestic_navigation.loc[patex_nodes],
+                international_navigation.loc[patex_nodes],
+                pop_layout.ct,
+                patex_totals,
+                intl_shares,
+            )[demand.columns]
+            * 1e6
+            / nhours
+        )
+
+    if demand["hydrogen"].any():
         oil_efficiency = options.get(
             "shipping_oil_efficiency", options.get("shipping_average_efficiency", 0.4)
         )
@@ -5951,7 +6001,7 @@ def add_shipping(
         efficiency = (
             options["shipping_oil_efficiency"] / costs.at["fuel cell", "efficiency"]
         )
-        p_set_hydrogen = shares["hydrogen"] * p_set * conversion["hydrogen"]
+        p_set_hydrogen = demand["hydrogen"]
 
         n.add(
             "Load",
@@ -5962,10 +6012,10 @@ def add_shipping(
             p_set=p_set_hydrogen,
         )
 
-    if shares["methanol"].any():
-        p_set_methanol_shipping = (
-            shares["methanol"] * p_set * conversion["methanol"]
-        ).rename(lambda x: x + " shipping methanol")
+    if demand["methanol"].any():
+        p_set_methanol_shipping = demand["methanol"].rename(
+            lambda x: x + " shipping methanol"
+        )
 
         if not options["methanol"]["regional_methanol_demand"]:
             p_set_methanol_shipping = p_set_methanol_shipping.sum()
@@ -5997,8 +6047,8 @@ def add_shipping(
             efficiency2=costs.at["methanolisation", "carbondioxide-input"],
         )
 
-    if shares["oil"].any():
-        p_set_oil = (shares["oil"] * p_set).rename(lambda x: x + " shipping oil")
+    if demand["oil"].any():
+        p_set_oil = demand["oil"].rename(lambda x: x + " shipping oil")
 
         if not options["regional_oil_demand"]:
             p_set_oil = p_set_oil.sum()
@@ -6028,6 +6078,60 @@ def add_shipping(
             carrier="shipping oil",
             p_nom_extendable=True,
             efficiency2=costs.at["oil", "CO2 intensity"],
+        )
+
+    # patex.shipping_override: ammonia ships on the NH3 bus (no CO2 at the ship)
+    if demand["ammonia"].any():
+        n.add("Carrier", "shipping ammonia")
+        if options["ammonia"] == "regional":
+            has = demand["ammonia"] > 0
+            n.add(
+                "Load",
+                nodes[has] + " shipping ammonia",
+                bus=nodes[has] + " NH3",
+                carrier="shipping ammonia",
+                p_set=demand.loc[has, "ammonia"].rename(
+                    lambda x: x + " shipping ammonia"
+                ),
+            )
+        else:
+            n.add(
+                "Load",
+                "EU shipping ammonia",
+                bus=spatial.ammonia.nodes[0],
+                carrier="shipping ammonia",
+                p_set=demand["ammonia"].sum(),
+            )
+
+    # patex.shipping_override: gas (LNG) ships, gas from the gas bus (fossil, bio or
+    # synthetic, optimised) with its combustion CO2; liquefaction not modelled
+    if demand["gas"].any():
+        has = demand["gas"] > 0
+        gas_nodes = nodes[has]
+        n.add("Carrier", "shipping gas")
+        n.add(
+            "Bus",
+            gas_nodes + " shipping gas",
+            location=gas_nodes,
+            carrier="shipping gas",
+            unit="MWh_LHV",
+        )
+        n.add(
+            "Load",
+            gas_nodes + " shipping gas",
+            bus=gas_nodes + " shipping gas",
+            carrier="shipping gas",
+            p_set=demand.loc[has, "gas"].rename(lambda x: x + " shipping gas"),
+        )
+        n.add(
+            "Link",
+            gas_nodes + " shipping gas",
+            bus0=spatial.gas.df.loc[gas_nodes, "nodes"].values,
+            bus1=gas_nodes + " shipping gas",
+            bus2="co2 atmosphere",
+            carrier="shipping gas",
+            p_nom_extendable=True,
+            efficiency2=costs.at["gas", "CO2 intensity"],
         )
 
 
@@ -7642,6 +7746,22 @@ def main(
                     "hydrogen rail",
                 ]
             ]
+            if patex["shipping_override"]["enable"]:
+                # patex.shipping_override: the electricity of international bunkers is
+                # in the overridden fuel mix (add_shipping); domestic stays here
+                if "electricity international navigation" not in patex_totals:
+                    raise ValueError(
+                        "patex.shipping_override: bundle without 'electricity "
+                        "international navigation': re-export it"
+                    )
+                elec = patex_totals["electricity navigation"]
+                keep = 1 - patex_totals["electricity international navigation"] / elec.where(
+                    elec > 0
+                )
+                keep = keep.fillna(1.0).clip(0.0, 1.0)
+                patex_transport_loads["electricity navigation"] *= (
+                    pop_layout.ct.loc[e.index].map(keep).fillna(1.0).values
+                )
             patex_cooking_loads = 1e6 * e[
                 [f"{fuel} cooking" for fuel in PATEX_COOKING_FUELS]
             ]
@@ -7906,6 +8026,11 @@ def main(
             spatial=spatial,
             investment_year=current_horizon,
             patex_totals=patex_totals if patex["energy_totals"] else None,
+            shipping_override=(
+                patex["shipping_override"]
+                if patex["enable"] and patex["shipping_override"]["enable"]
+                else None
+            ),
         )
 
     if options["aviation"]:

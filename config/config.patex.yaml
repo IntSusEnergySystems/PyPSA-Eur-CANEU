@@ -41,6 +41,19 @@ patex:
   # industries, fugitive, liming and urea) as fixed emissions, no capture (audit #10,
   # user 2026-11-19)
   non_modelled_emissions: true
+  # International shipping fuel mix (user, 2026-11-23): IEA Net Zero Roadmap 2023 update
+  # (26 Sept 2023), p. 94 milestones, 2050 shares of shipping final energy: ammonia 44 %
+  # + hydrogen 19 % -> ammonia 63 %; fossil fuels ~13 % and electricity ~2 % (chart
+  # reading, not in the table) -> gas 15 %; methanol 3 %; biofuels 19 % -> oil (PyPSA
+  # chooses fossil / bio / synthetic). From PatEx's 2025 mix (all oil): ammonia 0 until
+  # 2030, 12.6 % in 2040; gas and methanol linear 2025 -> 2050. PatEx energy kept.
+  shipping_override:
+    enable: true
+    source: IEA Net Zero Roadmap 2023 update, p. 94
+    shares:
+      ammonia: {2030: 0.0, 2040: 0.126, 2050: 0.63}
+      gas: {2025: 0.0, 2050: 0.15}
+      methanol: {2025: 0.0, 2050: 0.03}
 
 industry:
   waste_to_energy: true   # waste CHPs (needed by patex.waste_to_energy)
@@ -202,6 +215,8 @@ plotting:
     aviation electricity: "#5fa3c7"
     electricity cooling: "#6fc7d9"  # PatEx soft-link: electric space cooling (audit #5b)
     shipping electricity: "#4f7fa8"
+    shipping ammonia: "#46caf0"  # patex.shipping_override
+    shipping gas: "#e05b09"
     H2 for rail: "#8b4f7d"
     gas for cooking: "#c27c4e"  # PatEx soft-link: non-electric cooking (T18)
     oil for cooking: "#8f7a5a"

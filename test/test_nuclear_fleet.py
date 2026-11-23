@@ -41,6 +41,26 @@ def test_fleet_at_horizon(horizon, usable, extension):
     assert sorted(out.index[out.extension]) == sorted(extension)
 
 
+@pytest.mark.parametrize(
+    "horizon, usable, extension",
+    [
+        # min_remaining_years 0 (config.patex.yaml, 2026-11-23): every reactor that
+        # still runs after the horizon year. extended ends 2035: in at 2032 and 2034
+        # (left out with 4 years); old ends 2045 after extension: in at 2042 and 2044.
+        (2032, ["old", "official", "extended", "new", "late"], []),
+        (2035, ["old", "official", "new", "late"], ["old"]),
+        (2044, ["old", "official", "new", "late"], ["old", "official"]),
+        (2045, ["official", "new", "late"], ["official"]),
+    ],
+)
+def test_fleet_at_horizon_without_minimum_remaining(horizon, usable, extension):
+    out = fleet_at_horizon(fleet(), horizon, 50, 10, 0)
+    assert sorted(out.index) == sorted(usable)
+    assert sorted(out.index[out.extension]) == sorted(extension)
+    with_rule = fleet_at_horizon(fleet(), horizon, 50, 10, 4)
+    assert set(with_rule.index) <= set(out.index)
+
+
 def network():
     n = pypsa.Network()
     n.set_snapshots(pd.date_range("2013-01-01", periods=2, freq="h"))

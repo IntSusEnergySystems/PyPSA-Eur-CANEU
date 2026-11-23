@@ -571,8 +571,9 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
 - one extension of `extension_years` (10) after it, unless the official end date is
   already an extension (`end_date_includes_extension`, e.g. Doel 4 / Tihange 3 2035,
   Borssele 2033, Krško 2043, Paks 50 years, the British AGRs, Almaraz 2030);
-- not used at `h` if its retirement year after extension is within `min_remaining_years`
-  (4) after `h`; reactors under construction from their expected grid connection;
+- usable at `h` if its retirement year after extension is more than `min_remaining_years`
+  after `h` (fork default 4; `config.patex.yaml`: 0, i.e. any reactor still running after
+  `h`); reactors under construction from their expected grid connection;
 - in its extension (`optional_extension`): `true` (default) the model decides whether to
   keep it (extendable up to its capacity, never more than it kept at the previous
   horizon); `false` it is kept at full capacity (fixed) to the end of its extension;
@@ -588,16 +589,28 @@ Nuclear scenario S3 (user, 2026-11-19, of four computed outside the model: S1 of
 end dates only, S2 + reactors under construction, S3 + one 10-year extension, S4 +
 planned new build): official end dates, reactors under construction from their expected
 grid connection, one extension, no new build (nuclear is not extendable). This is the
-configuration above, with the 4-year rule.
+configuration above (since 2026-11-23 without the 4-year rule, below).
 
 Why every reactor runs its whole extension, `config.patex.yaml` (audit #11, user
 2026-11-19): with a free choice the LP kept fractions of reactors (2030 NWE run, 31
 French 900 MW units in extension: none kept whole, 25 trimmed by 1–10 % to lower the
 must-run floor, 6 cut deep, e.g. Cruas 3 65 of 915 MW). A unit decision would need
 integers (MILP: no prices without a second solve). Whether reactors get an extension is
-a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons,
-10-year extensions and `min_remaining_years` 4, no reactor is in extension at two
-horizons, so the myopic "cannot come back" rule never binds.
+a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons and
+10-year extensions a reactor is in its extension (retirement year ≤ `h` < retirement
+year + 10, with `min_remaining_years` 0) at one horizon at most, so the myopic "cannot
+come back" rule never binds.
+
+No minimum remaining operation (user, 2026-11-23): until then a reactor was left out of a
+horizon when its extended end fell within 4 years after it (5 until 2026-11-07), e.g. the
+French 900 MW units ending 2041–2044 were absent from 2040 although they run that year.
+`min_remaining_years: 0` in `config.patex.yaml` counts every reactor that still runs after
+the horizon year. Fleet from `data/nuclear_fleet.csv` (net GW, EU28 + CH + NO modelled
+countries), rule 4 → 0: 2030 98.3 → 100.5 (CH, HU, NL units ending 2032–2034), 2040
+54.5 → 79.1 (26 units ending 2041–2044: FR +19.0, SE +2.3, CH +1.2, ES +1.0, SI +0.7, SK
++0.5), 2050 18.4 → 22.4 (FR +3.9, units ending 2051–2053). Each horizon stands for a
+single year in the myopic run, so a reactor running in that year belongs to it; the
+extension investment is still annualised over the whole 10-year extension.
 
 Why 737 EUR/kW_e for one extension: OECD NEA, *Projected Costs of Generating Electricity
 2020 Edition* (IEA/NEA, Dec. 2020), §8.2.2 and Table 8.1: overnight LTO investment of
@@ -624,7 +637,8 @@ Ireland). Sites outside every onshore region (Loviisa, on an island) keep the ne
 bus.
 
 Why: user's rules (2026-11-07): every country can use its installed nuclear, one 10-year
-extension, not used within 4 years of its end (5 until 2026-11-07); default lifetime 50 years where no official
+extension, not used within 4 years of its end (5 until 2026-11-07; rule dropped
+2026-11-23, above); default lifetime 50 years where no official
 end date or lifetime exists (France's regulator allows operation 10 years after each 4th
 periodic review, i.e. to about 50 years for the 900 MW fleet; no country sets a legal
 lifetime); dates that are already an extension get no second one.

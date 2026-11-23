@@ -62,9 +62,12 @@ ev_flexibility:
 # central LTO investment, 737 EUR2025/kW_e (USD2018 700/kW_e, NEA Projected Costs of
 # Generating Electricity 2020, §8.2.2), annualised over the 10 years: reported costs
 # only, the capacity being fixed (docs/energy.md).
+# No "not used within N years of its end" rule (user, 2026-11-23): a reactor counts at a
+# horizon if it still runs after that year (min_remaining_years 0; fork default 4).
 nuclear_fleet:
   enable: true
   default_lifetime: 50
+  min_remaining_years: 0
   optional_extension: false
   extension_investment: 737
   must_run_margin: 0.10

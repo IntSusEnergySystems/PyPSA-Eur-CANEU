@@ -3426,6 +3426,11 @@
           "description": "True: the model decides whether to keep a reactor in its extension (at the fixed O&M cost); false: it is kept.",
           "type": "boolean"
         },
+        "extension_investment": {
+          "default": 0.0,
+          "description": "Investment of one lifetime extension (long-term operation, LTO) [EUR/kW_e net, currency year of the cost data], annualised over `extension_years` at the cost data's nuclear discount rate and added to the fixed O&M of reactors in their extension. With `optional_extension: false` their capacity is fixed, so it changes the reported costs, not the solution.",
+          "type": "number"
+        },
         "must_run_margin": {
           "anyOf": [
             {
@@ -5273,6 +5278,18 @@
           ],
           "default": null,
           "description": "Ground-mounted PV potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_ground_pv_potential.py`): utility and tracking PV (existing and new) capped at `cap_gw` at every horizon. Empty: PyPSA-Eur's per-node potential only."
+        },
+        "onshore_potential_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
         },
         "rooftop_pv_file": {
           "anyOf": [
@@ -17291,6 +17308,11 @@
           "description": "True: the model decides whether to keep a reactor in its extension (at the fixed O&M cost); false: it is kept.",
           "type": "boolean"
         },
+        "extension_investment": {
+          "default": 0.0,
+          "description": "Investment of one lifetime extension (long-term operation, LTO) [EUR/kW_e net, currency year of the cost data], annualised over `extension_years` at the cost data's nuclear discount rate and added to the fixed O&M of reactors in their extension. With `optional_extension: false` their capacity is fixed, so it changes the reported costs, not the solution.",
+          "type": "number"
+        },
         "must_run_margin": {
           "anyOf": [
             {
@@ -17489,6 +17511,18 @@
           ],
           "default": null,
           "description": "Ground-mounted PV potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_ground_pv_potential.py`): utility and tracking PV (existing and new) capped at `cap_gw` at every horizon. Empty: PyPSA-Eur's per-node potential only."
+        },
+        "onshore_potential_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
         },
         "rooftop_pv_file": {
           "anyOf": [

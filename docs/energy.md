@@ -164,7 +164,12 @@ PyPSA-Eur uses one CO2 intensity per carrier; PatEx has one factor per sector an
 (diesel, gasoline, kerosene, marine fuel oil, natural gas, coal…). `patex-pypsa
 export-coupling --dataset ...` reads PatEx's factors from the dataset and weights them by
 PatEx's fossil final energy over the bundle countries, per horizon
-(`patex_co2_intensity_{h}.csv`: `gas`, `oil`, `coal`). `compose_network.py` writes them
+(`patex_co2_intensity_{h}.csv`: `gas`, `oil`, `coal`). The bundle also holds per-country
+weights (`patex_co2_weights_{h}.csv`: fossil TWh and CO2 per carrier, refinery CO2 and
+output); `build_patex_demands` re-weights the intensities, refinery included, over the
+**modelled PatEx countries** of the run (fallback countries left out; a carrier they do
+not use keeps the bundle value). Audit #21, 2026-11-19: until then the 25 countries of
+the PatEx run weighted the factors of an NWE run. `compose_network.py` writes them
 into the cost table, so every PyPSA-Eur link burning these carriers uses them. Bio and
 synthetic fuels are carbon-neutral in both models. Lignite (power only) keeps PyPSA-Eur's
 value: PatEx has no lignite carrier.
@@ -306,6 +311,13 @@ fugitive and other inventory items without a flow: fixed emissions (audit #10, b
 Why: an emissions-per-unit parameter like the fuel CO2 contents (user's decision,
 2026-11-05, option A of three: PatEx intensity on consumed oil; PatEx refinery emissions
 as a fixed amount; PyPSA-Eur's 0.013 tCO2/MWh).
+
+Per MWh of input (audit #14, 2026-11-19): the `oil refining` link emits `efficiency2` per
+MWh of crude and loses the burnt carbon (`efficiency` = 1 − g / ci, ci = oil CO2
+intensity), so per MWh of product it emits g / (1 − g / ci). PatEx's factor f is per MWh
+of output; until then g = f, i.e. refinery CO2 too high by the factor 1 / (1 − f / ci)
+(values in the private notes). Now g = f / (1 + f / ci): exactly f per MWh of product, the
+link's carbon balance unchanged. The ledger compares `efficiency2 / efficiency`.
 
 ## Energy-branch own use and grid losses: not passed (audit #9, user, 2026-11-19)
 
@@ -530,6 +542,12 @@ located per node (`carrier_attribute` "fuel|countries"), else one summed cap;
 gross pipeline inflow (`PIPELINES`). Without non-PatEx countries nothing changes (one
 region).
 
+Oil import cap scope (audit #16, 2026-11-19): PatEx's crude imports include crude refined
+for exported products, while the model's oil demand is domestic use only, so the oil cap
+is looser than PatEx's domestic need (the refinery scope difference of the CO2 target).
+Not binding in the NWE −90 % or EU28 −80 % runs (fossil oil duals ≈ 0): left as is, to
+revisit if it binds.
+
 District heating: the share of heat demand and the network loss rate come from PatEx
 ([buildings.md](buildings.md)).
 
@@ -555,14 +573,49 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
   Borssele 2033, Krško 2043, Paks 50 years, the British AGRs, Almaraz 2030);
 - not used at `h` if its retirement year after extension is within `min_remaining_years`
   (4) after `h`; reactors under construction from their expected grid connection;
-- in its extension, the model decides whether to keep it (extendable up to its capacity,
-  at the cost-data fixed O&M; no specific long-term-operation investment in the data),
-  never more than it kept at the previous horizon;
+- in its extension (`optional_extension`): `true` (default) the model decides whether to
+  keep it (extendable up to its capacity, never more than it kept at the previous
+  horizon); `false` it is kept at full capacity (fixed) to the end of its extension;
+- every reactor pays the cost-data fixed O&M; one in its extension also pays the
+  extension investment `extension_investment` (EUR/kW_e) annualised over
+  `extension_years` at the cost data's nuclear discount rate (7 %); with fixed capacity
+  this changes the reported costs (`n.statistics.capex`, `make_summary`, pypsa2html),
+  not the solution;
 - must-run (`must_run_margin`): `p_min_pu = p_max_pu − margin`, `p_max_pu` = the country
   availability of `conventional.nuclear.p_max_pu` (weather year), as PyPSA-Wal.
 
-No new build (nuclear is not extendable in this configuration; PAC 2.0: to confirm with
-CAN, Q16).
+Nuclear scenario S3 (user, 2026-11-19, of four computed outside the model: S1 official
+end dates only, S2 + reactors under construction, S3 + one 10-year extension, S4 +
+planned new build): official end dates, reactors under construction from their expected
+grid connection, one extension, no new build (nuclear is not extendable). This is the
+configuration above, with the 4-year rule.
+
+Why every reactor runs its whole extension, `config.patex.yaml` (audit #11, user
+2026-11-19): with a free choice the LP kept fractions of reactors (2030 NWE run, 31
+French 900 MW units in extension: none kept whole, 25 trimmed by 1–10 % to lower the
+must-run floor, 6 cut deep, e.g. Cruas 3 65 of 915 MW). A unit decision would need
+integers (MILP: no prices without a second solve). Whether reactors get an extension is
+a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons,
+10-year extensions and `min_remaining_years` 4, no reactor is in extension at two
+horizons, so the myopic "cannot come back" rule never binds.
+
+Why 737 EUR/kW_e for one extension: OECD NEA, *Projected Costs of Generating Electricity
+2020 Edition* (IEA/NEA, Dec. 2020), §8.2.2 and Table 8.1: overnight LTO investment of
+light-water reactors USD 450–950/kW_e (central 700), USD 2018, conservative (all plant
+enhancements counted as LTO, 5 % contingencies), for a 10- or 20-year extension; same
+range in NEA, *Long-Term Operation of Nuclear Power Plants and Decarbonisation
+Strategies* (NEA No. 7524, 2021; Swedish fleet about USD 440/kW_e). Cross-check: IEA,
+*Nuclear Power in a Clean Energy System* (2019), p. 26: USD 0.5–1.1 bn per GW, a survey of
+EU operators about USD 650–700 M per GW, 10–20 years. Conversion: USD 700 / 1.18095 USD
+per EUR (ECB reference rate, 2018 annual average, series EXR.A.USD.EUR.SP00.A) × 128.75 /
+103.56 (Eurostat HICP euro area, annual average index, `prc_hicp_aind`, 2025 / 2018) =
+737 EUR2025/kW_e (range 474–1 000), the cost data's currency year (technology-data
+v0.15.0 nuclear investment: 2025). Annualised over 10 years at 7 %: about 105 EUR/kW_e/a,
+on top of the fixed O&M (137 EUR/kW_e/a, 1.27 % of the new-build investment, Lazard
+2023). Spreading over 10 years an investment that can buy 20 is conservative. Not used:
+the French Grand Carénage (Cour des comptes, *La maintenance du parc électronucléaire
+d'EDF en France*, Nov. 2025: EUR2022 100.8 bn for 2014–2035) mixes LTO with recurrent
+maintenance, post-Fukushima work and uprates over two periodic reviews.
 
 Why the region and not the nearest bus point (2026-11-18): with bidding zones a coastal
 site can be nearer to an island zone's point than to its own mainland zone's (Asco and
@@ -597,7 +650,7 @@ each cap counting existing and new capacity of the group in the country:
 | Horizon | Offshore wind | Onshore wind | Solar (utility, tracking, rooftop together) |
 |---|---|---|---|
 | ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity (IRENA trend where NT+ has none) |
-| later | country goal for 2050, at every horizon | PyPSA-Eur potential | PyPSA-Eur potential |
+| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH: BFE 2022; NO: proxy SE), per-node potentials scaled to it | PyPSA-Eur potential (ground PV: national cap, below) |
 
 No build-rate limit: after 2030 the model invests up to the potentials if it pays.
 
@@ -675,9 +728,23 @@ Why (user's decisions, 2026-11-09):
   one factor is a higher build density on the same sea area (Belgian zones are built
   denser than 2 MW/km²) and keeps the class shares. Wake losses at higher density are
   not modelled (fixed `correction_factor`);
-- onshore wind and solar: PyPSA-Eur's potentials are technical potentials of the right
-  order (BE 15.3, NL 46.9, LU 2.3 GW onshore against ENSPRESO's reference 18, 49, 2 GW),
-  far above any plan; rooftop PV to be reviewed later;
+- solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
+  below;
+- onshore wind after 2030 (audit #15, user 2026-11-19): JRC ENSPRESO "Reference – Large
+  turbines" per country (`data/onshore_wind_potential.csv`, below). Until then
+  PyPSA-Eur's potential (eligible CORINE land × 3 MW/km²), checked only for BE, NL, LU
+  (15.3, 46.9, 2.3 GW against ENSPRESO 18, 49, 2). Over the EU28 the two differ widely
+  (PyPSA-Eur DE 488, DK 80, FI 683, SE 943, PL 419 GW; ENSPRESO 144, 55, 31, 138, 105),
+  and the EU28 −80 % run built more than ENSPRESO's reference in 2040 in DK (69.9 GW), DE
+  (173.8) and AT (17.1). Why ENSPRESO and not national goals: a goal says what a
+  government wants to build, not how much land can take turbines; a cap at the goals
+  would make the results circular (the model is to tell whether plans are enough), and
+  goals are uneven across countries. ENSPRESO's reference applies each country's legal
+  exclusion zones and setback distances (2016) with one method for all, and is the
+  Commission's own dataset. Where its cap is below a national goal (DE: 144 GW against
+  160 GW for 2040, EEG 2023) this is reported as a result, not adjusted (user: no
+  exception). Offshore is different: PyPSA-Eur's potential was physically below what is
+  installed, and the TEN-E goals come from maritime spatial plans;
 - 2030: five years ahead most of what will stand is already decided; capping at the
   planned fleet keeps the optimiser from building a counterfactual 2030;
 - 2030 values are ceilings only, not floors (user, 2026-11-18, audit #8): they are a
@@ -693,12 +760,57 @@ Why (user's decisions, 2026-11-09):
   `2 × IRENA record` rate not ported; T33 closed as not wanted). Report the implied
   yearly additions per country against the historical record.
 
+Norway offshore in 2030 (audit #18, 2026-11-19): National Trends+ gives NO 0 GW of
+offshore wind in 2030 (its NO sheet has onshore wind, 5.2 GW, so a value, not a gap),
+against 3 GW in ENTSO-E's 2030 offshore data (`offshore_wind_goals.csv`). By the 2030
+rule (planned fleet, never national goals; audit #8) the National Trends+ value is kept;
+Norway's 30 GW goal applies from 2040.
+
+Single-axis tracking PV in the ground cap (audit #19, 2026-11-19): the ground-PV cap is
+land converted at fixed-tilt density (1 ha/MW on farmland), so `solar-hsat` counts × the
+land factor of upstream's own solar potential constraint
+(`add_solar_potential_constraints`): `capacity_per_sqkm` of `solar` / of `solar-hsat` =
+5.1 / 4.43 = 1.15, existing and new. The 2030 solar cap (a capacity plan) counts every
+MW once.
+
 Limits: the goals date from January 2023; the Member States updated them on 18 December
 2024 (EU about 88 GW in 2030, about 360 GW in 2050), per-country tables not yet obtained.
 The French Mediterranean and Italian/Maltese South-and-West values are read from a figure.
-PyPSA-Eur's own potentials were compared only for BE, NL, LU (Germany: ENSPRESO's
-reference, 144 GW onshore, is below the national 160 GW target for 2040; to check in a
-full-Europe run).
+
+**Onshore wind potential** (`data/onshore_wind_potential.csv`,
+`scripts/update_onshore_wind_potential.py`): JRC, ENSPRESO – Wind – onshore and offshore
+(EU-28, CC BY 4.0; in line with JRC109698 *Wind potentials for EU and neighbouring
+countries*, 2018; Ruiz et al., Energy Strategy Reviews 26, 2019), file
+`ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX` (JRC open-data FTP), sheet "Wind Potential EU28
+Full": onshore potential capacity of the scenario "Reference – Large turbines" ("current
+legal requirements for exclusion zones and setback distances", 2016 onwards), summed over
+NUTS2 regions and the three capacity-factor classes (CF > 15 %), hub height 100 m;
+United Kingdom → GB. GW: AT 15.0, BE 18.5, BG 155.0, CZ 92.7, DE 144.1, DK 54.7, EE 27.3,
+ES 1098.3, FI 31.3, FR 906.4, GB 230.0, GR 264.2, HR 53.5, HU 132.9, IE 146.5, IT 291.5,
+LT 128.3, LU 1.9, LV 79.5, NL 48.9, PL 105.3, PT 101.8, RO 386.6, SE 137.7, SI 6.7,
+SK 45.2. Every value is above the country's 2030 plan (ENSPRESO warns its reference can be
+below installed capacity in strict regions, e.g. Austrian provinces: not the case at
+country level). Where it is above PyPSA-Eur's own potential (BE, NL) the per-node
+potential binds. Countries outside ENSPRESO (user, 2026-11-19): **CH 16.0 GW** from the
+Swiss Federal Office of Energy, *Windpotenzial Schweiz 2022* (Meteotest, 24 Aug 2022,
+§3.1 and Table 1: 4,439 turbines of 2.3–5.5 MW = 18.8 GW for 34.7 TWh/a; minus 15 % for
+military, aviation and air-traffic constraints = 29.5 TWh/a, i.e. 18.8 × 29.5 / 34.7;
+exclusions as ENSPRESO's reference: 500 m around residential zones, 300 m around
+inhabited hectares, national protection inventories); **NO 115.5 GW**, no official
+potential (NVE's 2019 national framework was withdrawn), proxy Sweden: Sweden's ratio
+ENSPRESO / PyPSA-Eur (137.7 / 942.5) × Norway's PyPSA-Eur potential (790.3 GW). The JRC
+also had no Norwegian setback rule and adopted 500 m from comparable countries
+(JRC109698 Annex 1; Sweden's there is 1,000 m, so the proxy is on the strict side).
+Balkan countries: PyPSA-Eur's potential (logged as "no cap").
+
+**One limit, spread over the nodes** (`scale_onshore_potentials`, user 2026-11-19): after
+2030, where a country's cap is below the sum of its per-node, per-class onshore
+potentials, every one of them is multiplied by cap / sum, before existing capacity is
+subtracted per class, as offshore (audit #3). The national potential is then the
+ENSPRESO value spread over nodes and resource classes in PyPSA-Eur's proportions: with
+only a country cap on top of PyPSA-Eur's potentials the solver could put the whole cap
+in the windiest classes (DK: 54.7 GW on 79.5 GW of potential). The country constraint
+stays as a backstop (existing capacity above a scaled class potential).
 
 ## Cross-border transmission (`interconnection_limits`, T30)
 
@@ -726,6 +838,11 @@ zone). Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 M
 +1 000 in 2030 (ZuidWest380, 2030, in permitting; BRABO III, 2026, already in PyPSA-Eur);
 cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 482 from
 2040 (+300 Bofferdange–Bertrange, 2035).
+
+The base is taken before the brownfield step (audit #20, 2026-11-19): with a transmission
+limit other than `opt` (e.g. `v1.1`), brownfield raises `s_nom` / `p_nom` to the
+previous horizon's optimum, and the base, hence the cap, would ratchet from horizon to
+horizon. Latent with `vopt` (lines keep their original `s_nom`), fixed for any limit.
 
 The cap is a ceiling: projects are allowed, not imposed, and the model builds up to the
 cap only if it pays (TYNDP 2020 DC projects are in the grid as zero-capacity candidates,
@@ -1282,6 +1399,14 @@ ENSPRESO's manure commodity (`MINBIOGAS1`, JRC EUR 27575, Ruiz et al. 2015, Tabl
 PyPSA-Eur takes it; the same commodity also holds dry poultry manure for incineration at
 its heating value (9.44 GJ/t), which PyPSA-Eur counts as biogas too. ENS_Med counts the
 manure of farms above 200 livestock units.
+
+**Imported solid biomass emits no CO2 in the cap** (`sector.solid_biomass_import.
+upstream_emissions_factor: 0` in `config.patex.yaml`, audit #13, 2026-11-19). Upstream
+books 10 % of the imported biomass carbon to `co2 atmosphere` as emissions of harvest
+and transport abroad (12 Mt in the audit's 2040 NWE run). The cap is territorial (1990
+UNFCCC inventory baseline; carbon in products, waste and non-modelled items as in the
+inventory: audits #2, #7, #10): these emissions are in the exporting country's
+inventory. Imports stay capped at PatEx's (`import_limits`).
 
 **`patex.bioenergy: self_sufficient`** (user, 2026-11-17; default `patex_imports`):
 

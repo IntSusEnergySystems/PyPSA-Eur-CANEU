@@ -48,6 +48,15 @@ class RenewableLimitsConfig(BaseModel):
         "(existing and new) capped at `cap_gw` at every horizon. Empty: PyPSA-Eur's "
         "per-node potential only.",
     )
+    onshore_potential_file: str | None = Field(
+        None,
+        description="Onshore wind potential per country [GW] (columns `country`, "
+        "`cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - "
+        "Large turbines'): onshore wind (existing and new) capped at `cap_gw` after "
+        "`planned_until` (up to it: `planned_file`). Countries not in the file keep "
+        "PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after "
+        "`planned_until`.",
+    )
     rooftop_pv_file: str | None = Field(
         None,
         description="Rooftop PV technical potential per country [GW] (columns `country`, "

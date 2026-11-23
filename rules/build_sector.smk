@@ -834,6 +834,7 @@ rule build_energy_totals:
     params:
         countries=config_provider("countries"),
         energy=config_provider("energy"),
+        patex_enable=config_provider("patex", "enable", default=False),
     script:
         scripts("build_energy_totals.py")
 

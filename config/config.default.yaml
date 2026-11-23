@@ -1770,6 +1770,7 @@ nuclear_fleet:
   extension_years: 10
   min_remaining_years: 4
   optional_extension: true
+  extension_investment: 0.0
   must_run_margin:
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#patex_cf
@@ -1814,6 +1815,7 @@ renewable_limits:
   offshore_goal_year: 2050
   planned_file:
   ground_pv_file:
+  onshore_potential_file:
   rooftop_pv_file:
   rooftop_pv_share: 1.0
   existing_rooftop_share_file:

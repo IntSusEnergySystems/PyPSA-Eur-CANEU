@@ -46,10 +46,14 @@ from scripts.prepare_network import (
 )
 from scripts.prepare_network import main as prepare_network_for_solving
 from scripts._nuclear_fleet import apply_nuclear_fleet
-from scripts._interconnection_limits import apply_interconnection_limits
+from scripts._interconnection_limits import (
+    apply_interconnection_limits,
+    base_capacity,
+)
 from scripts._renewable_limits import (
     apply_renewable_limits,
     scale_offshore_potentials,
+    scale_onshore_potentials,
 )
 from scripts.prepare_perfect_foresight import apply_phase_outs
 from scripts.prepare_perfect_foresight import main as prepare_perfect_foresight
@@ -143,6 +147,14 @@ if __name__ == "__main__":
         scale_offshore_potentials(
             n, int(current_horizon), params.renewable_limits, **limits_inputs
         )
+        scale_onshore_potentials(
+            n,
+            int(current_horizon),
+            params.renewable_limits,
+            pd.read_csv(inputs.onshore_potential)
+            if params.renewable_limits.get("onshore_potential_file")
+            else None,
+        )
 
     if foresight != "overnight" and is_first_horizon:
         add_existing_capacities(n, inputs, params, costs)
@@ -152,6 +164,13 @@ if __name__ == "__main__":
             )
 
     prepare_network_for_solving(n, inputs, params, costs, nyears, current_horizon)
+
+    # cross-border base = the grid as built, taken before brownfield: with a non-`opt`
+    # transmission limit brownfield raises s_nom / p_nom to the previous optimum and the
+    # caps would ratchet from horizon to horizon (audit #20)
+    interconnection_base = (
+        base_capacity(n) if params.interconnection_limits["enable"] else None
+    )
 
     if foresight == "myopic" and not is_first_horizon:
         apply_brownfield(
@@ -183,6 +202,9 @@ if __name__ == "__main__":
             ground_pv=pd.read_csv(inputs.ground_pv)
             if params.renewable_limits.get("ground_pv_file")
             else None,
+            onshore=pd.read_csv(inputs.onshore_potential)
+            if params.renewable_limits.get("onshore_potential_file")
+            else None,
         )
 
     # cross-border capacity per border: factor x (grid + TYNDP projects) (T30)
@@ -197,6 +219,7 @@ if __name__ == "__main__":
             pd.read_csv(inputs.interconnection_ntc)
             if params.interconnection_limits["ntc_file"]
             else None,
+            base=interconnection_base,
         )
 
     if foresight == "perfect":

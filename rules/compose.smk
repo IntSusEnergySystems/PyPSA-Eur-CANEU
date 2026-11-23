@@ -84,6 +84,12 @@ def get_compose_inputs(w):
             and cfg["renewable_limits"]["ground_pv_file"]
             else []
         ),
+        onshore_potential=(
+            cfg["renewable_limits"]["onshore_potential_file"]
+            if cfg["renewable_limits"]["enable"]
+            and cfg["renewable_limits"]["onshore_potential_file"]
+            else []
+        ),
         existing_rooftop_share=(
             cfg["renewable_limits"]["existing_rooftop_share_file"]
             if cfg["renewable_limits"]["existing_rooftop_share_file"]

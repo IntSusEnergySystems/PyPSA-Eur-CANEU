@@ -299,6 +299,23 @@ if __name__ == "__main__":
             out.index.name = tables[name].index.name
             out.to_csv(snakemake.output[name], float_format="%.6f")
 
+    if "co2_weights" in snakemake.input.keys():
+        # CO2 intensities over the modelled PatEx countries, not every country of the
+        # PatEx run (audit #21); a carrier they do not use keeps the bundle's value
+        from patex_pypsa.emissions import weighted_co2_intensity
+
+        bundle = pd.read_csv(snakemake.input.co2_intensity, index_col=0)["CO2 intensity"]
+        weights = pd.read_csv(snakemake.input.co2_weights, index_col=0)
+        patex_countries = sorted(modelled - fallback)
+        intensity = weighted_co2_intensity(weights, patex_countries, bundle)
+        logger.info(
+            "CO2 intensity over %s [tCO2/MWh]: %s",
+            patex_countries,
+            ", ".join(f"{c} {bundle[c]:.6f} -> {intensity[c]:.6f}" for c in intensity.index),
+        )
+        intensity.to_csv(snakemake.output.co2_intensity, float_format="%.6f")
+        trend["co2_intensity"] = intensity
+
     for name in (
         "energy_totals",
         "industry",

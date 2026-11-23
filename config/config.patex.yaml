@@ -54,13 +54,19 @@ ev_flexibility:
   enable: true
 
 # Nuclear (T34): one link per reactor from data/nuclear_fleet.csv (official sources),
-# no duplicate generators; one 10-year extension (model's choice, at fixed O&M cost)
-# unless the official end date is already an extension; gone within 4 years of its end;
-# 50 years where no official end date exists (user, 2026-11-07); must-run 0.10 below
-# the country availability.
+# no duplicate generators; one 10-year extension unless the official end date is
+# already an extension; gone within 4 years of its end; 50 years where no official end
+# date exists (user, 2026-11-07); must-run 0.10 below the country availability.
+# Audit #11 (user, 2026-11-19): every reactor runs its whole extension (no partial or
+# declined extension; whether there is one is a scenario choice), and pays the NEA
+# central LTO investment, 737 EUR2025/kW_e (USD2018 700/kW_e, NEA Projected Costs of
+# Generating Electricity 2020, §8.2.2), annualised over the 10 years: reported costs
+# only, the capacity being fixed (docs/energy.md).
 nuclear_fleet:
   enable: true
   default_lifetime: 50
+  optional_extension: false
+  extension_investment: 737
   must_run_margin: 0.10
 
 # Geological CO2 storage (T32): CO2 sequestered per country and year capped at the
@@ -99,6 +105,10 @@ renewable_limits:
   enable: true
   planned_file: data/renewables_planned_2030.csv
   ground_pv_file: data/ground_pv_potential.csv
+  # onshore wind after 2030: JRC ENSPRESO "Reference - Large turbines" per country
+  # (audit #15, user 2026-11-19); CH: BFE 2022, NO: proxy SE; per-node potentials
+  # scaled down to it (docs/energy.md)
+  onshore_potential_file: data/onshore_wind_potential.csv
   rooftop_pv_file: data/rooftop_pv_potential.csv
   rooftop_pv_share: 0.5
   # existing PV: national rooftop shares instead of 50/50 (audit #6, docs/energy.md)
@@ -160,6 +170,10 @@ sector:
     enable: true
   solid_biomass_import:
     enable: true
+    # territorial cap (UNFCCC inventory, as audits #2, #7, #10): emissions abroad of
+    # imported biomass are in the exporter's inventory, not in this cap (audit #13;
+    # upstream default 0.1 x the biomass carbon)
+    upstream_emissions_factor: 0
   # PatEx demands already embed renovation and efficiency: do not let
   # PyPSA-Eur reduce them a second time.
   reduce_space_heat_exogenously: false

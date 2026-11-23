@@ -1453,7 +1453,16 @@ def extra_functionality(
     if n.global_constraints.type.eq(RES_LIMIT).any():
         if n._multi_invest:
             raise NotImplementedError("renewable_limits: not with perfect foresight")
-        add_renewable_limit_constraints(n)
+        # land per MW of single-axis tracking PV relative to fixed tilt, as upstream's
+        # add_solar_potential_constraints (audit #19)
+        renewable = config["renewable"]
+        land_factors = {}
+        if "solar" in renewable and "solar-hsat" in renewable:
+            land_factors["solar-hsat"] = (
+                renewable["solar"]["capacity_per_sqkm"]
+                / renewable["solar-hsat"]["capacity_per_sqkm"]
+            )
+        add_renewable_limit_constraints(n, land_factors)
 
     # carbon in products as in the inventory (patex.inventory_product_carbon, audit #7)
     from scripts._product_carbon import LIMIT_TYPE as PRODUCT_CARBON

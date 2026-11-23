@@ -175,3 +175,75 @@ def test_ground_pv_cap_on_utility_and_tracking_pv():
         assert caps["solar ground"]["BE"] == pytest.approx(38550.0)
         assert caps["solar ground"]["NL"] == pytest.approx(37390.0)
     assert "solar ground" not in country_caps(2050, cfg, goals, None)
+
+
+def test_tracking_pv_counts_its_land_in_the_ground_cap():
+    """In the ground-PV cap (land at fixed-tilt density) single-axis tracking PV counts
+    × land factor (upstream's capacity_per_sqkm ratio), existing and new; the 2030
+    solar group (a capacity plan) stays 1:1 (audit #19)."""
+    n = pypsa.Network()
+    n.set_snapshots(pd.date_range("2013-01-01", periods=2, freq="h"))
+    n.add("Bus", "BE0 0", country="BE")
+    n.add("Load", "load", bus="BE0 0", p_set=1e6)
+    n.add("Generator", "hsat old", bus="BE0 0", carrier="solar-hsat", p_nom=1000.0)
+    n.add("Generator", "hsat", bus="BE0 0", carrier="solar-hsat", p_nom_extendable=True,
+          capital_cost=1.0)
+    n.add("Generator", "back", bus="BE0 0", carrier="gas", p_nom=1e6, marginal_cost=1e3)
+    for group, cap in (("solar ground", 3000.0), ("solar", 3000.0)):
+        n.add("GlobalConstraint", f"renewable limit BE {group}", type="renewable_limit",
+              carrier_attribute=f"BE {group}", sense="<=", constant=cap)
+    n.remove("GlobalConstraint", "renewable limit BE solar")
+    factors = {"solar-hsat": 5.1 / 4.43}
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_renewable_limit_constraints(n, factors))
+    # 1.151 × (1000 + new) ≤ 3000
+    assert n.generators.at["hsat", "p_nom_opt"] == pytest.approx(3000 / (5.1 / 4.43) - 1000, rel=1e-6)
+
+    n.remove("GlobalConstraint", "renewable limit BE solar ground")
+    n.add("GlobalConstraint", "renewable limit BE solar", type="renewable_limit",
+          carrier_attribute="BE solar", sense="<=", constant=3000.0)
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_renewable_limit_constraints(n, factors))
+    assert n.generators.at["hsat", "p_nom_opt"] == pytest.approx(2000.0, rel=1e-6)
+
+
+def test_onshore_cap_after_the_planned_year():
+    """Onshore wind: planned capacity up to planned_until, ENSPRESO reference after;
+    a country missing from the file gets no cap (audit #15)."""
+    onshore = pd.DataFrame({"country": ["BE", "NL"], "cap_gw": [18.467, 48.865]})
+    caps_2030 = country_caps(2030, CFG, goals(), planned(), onshore=onshore)
+    assert caps_2030["onwind"]["BE"] == pytest.approx(8000.0)
+    caps_2040 = country_caps(2040, {**CFG, "offshore_goal_year": 2040}, goals(), planned(),
+                             onshore=onshore)
+    assert caps_2040["onwind"].to_dict() == pytest.approx({"BE": 18467.0, "NL": 48865.0})
+    assert "onwind" not in country_caps(2040, {**CFG, "offshore_goal_year": 2040}, goals(), planned())
+
+
+def test_onshore_file_in_the_repository():
+    df = pd.read_csv(ROOT / "data" / "onshore_wind_potential.csv")
+    assert {"country", "cap_gw", "source"} <= set(df.columns)
+    assert not df.country.duplicated().any()
+    planned = pd.read_csv(ROOT / "data" / "renewables_planned_2030.csv").set_index("country")
+    both = df.set_index("country").cap_gw.to_frame().join(planned.onwind, how="inner")
+    assert (both.cap_gw >= both.onwind).all()  # never below the 2030 plan
+
+
+def test_onshore_potentials_scaled_down_to_the_cap():
+    """After planned_until, per-node onshore potentials scaled by cap / sum where the
+    cap is below their sum (shares kept); above it or before 2030: unchanged."""
+    from scripts._renewable_limits import scale_onshore_potentials
+
+    n = pypsa.Network()
+    for b, ct in (("DK0 0", "DK"), ("BE0 0", "BE")):
+        n.add("Bus", b, country=ct)
+    n.add("Generator", ["DK0 0 onwind-1", "DK0 0 onwind-2"], bus="DK0 0", carrier="onwind",
+          p_nom_extendable=True, p_nom_max=[60000.0, 20000.0])
+    n.add("Generator", "BE0 0 onwind", bus="BE0 0", carrier="onwind",
+          p_nom_extendable=True, p_nom_max=15000.0)
+    onshore = pd.DataFrame({"country": ["DK", "BE"], "cap_gw": [40.0, 18.5]})
+    assert scale_onshore_potentials(n, 2030, CFG, onshore).empty
+    f = scale_onshore_potentials(n, 2040, CFG, onshore)
+    assert f.to_dict() == pytest.approx({"DK": 0.5})
+    assert n.generators.p_nom_max.to_dict() == pytest.approx(
+        {"DK0 0 onwind-1": 30000.0, "DK0 0 onwind-2": 10000.0, "BE0 0 onwind": 15000.0}
+    )

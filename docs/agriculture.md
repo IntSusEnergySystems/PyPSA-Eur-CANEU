@@ -43,6 +43,14 @@ Machinery: PatEx has no lever for machinery electrification. Electric machinery
   not electrify it a second time.
 - **Farm bioenergy.** PatEx agriculture is calibrated on six fossil and electric carriers;
   bio carriers only appear through the fuel switch. Hence the gap to JRC-IDEES (Q9).
+- **Countries without JRC-IDEES (GB, NO, CH…, audit #12).** PyPSA-Eur fills their
+  agriculture total from Eurostat (`FC_OTH_AF_E`) and splits it by use with the IDEES
+  average, but upstream applies the electricity share to all three uses
+  (`build_energy_totals.py`): only ~30 % of the total reached the network (GB 2019:
+  14.1 TWh total, 1.4 TWh per use). With `patex.enable` each use takes its own IDEES
+  share (NWE run: electricity / heat / machinery 10 / 45 / 23 % of the total; GB 1.4 /
+  8.5 / 4.2 TWh), as for the IDEES countries; then the PatEx EU trend applies
+  (`build_patex_demands`).
 
 ## Checks and known gaps
 

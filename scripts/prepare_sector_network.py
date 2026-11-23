@@ -7518,11 +7518,18 @@ def main(
                 f"{inputs.patex_co2_intensity}: no 'oil refining' row (bundle older "
                 "than T26): re-export it"
             )
+        # The refining link emits per MWh of crude input (efficiency2) and loses the
+        # burnt carbon (efficiency = 1 - g / ci): per MWh of output it emits
+        # g / (1 - g / ci). PatEx's factor f is per MWh of output, so the input factor
+        # is g = f / (1 + f / ci): f per output, carbon balance kept (audit #14).
+        per_output = refining["oil refining"]
+        per_input = per_output / (1 + per_output / costs.at["oil", "CO2 intensity"])
         logger.info(
             f"PatEx oil refining emissions [tCO2/MWh]: "
-            f"{cf_industry['oil_refining_emissions']} -> {refining['oil refining']:.4f}"
+            f"{cf_industry['oil_refining_emissions']} -> {per_output:.4f} per MWh of "
+            f"output = {per_input:.4f} per MWh of crude input"
         )
-        cf_industry = {**cf_industry, "oil_refining_emissions": refining["oil refining"]}
+        cf_industry = {**cf_industry, "oil_refining_emissions": per_input}
 
     investment_year = current_horizon
 

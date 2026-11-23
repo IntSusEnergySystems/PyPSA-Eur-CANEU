@@ -28,10 +28,17 @@ def patex_trend_inputs(w):
     }
 
 
+def patex_co2_weights(w):
+    """Per-country CO2 weights of the bundle (audit #21), if the bundle has them."""
+    path = patex_input("patex_co2_weights_{horizon}.csv")(w)
+    return {"co2_weights": path} if Path(path).exists() else {}
+
+
 rule build_patex_demands:
     """Copies one horizon's PatEx inputs into resources/, adding fallback countries on the EU trend."""
     input:
         unpack(patex_trend_inputs),
+        unpack(patex_co2_weights),
         energy_totals=patex_input("patex_energy_totals_{horizon}.csv"),
         industry=patex_input("patex_industry_{horizon}.csv"),
         parameters=patex_input("patex_parameters_{horizon}.csv"),

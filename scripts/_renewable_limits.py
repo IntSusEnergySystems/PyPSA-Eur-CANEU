@@ -20,6 +20,10 @@ Capacity limits per country for wind and solar (``renewable_limits``, T31).
   potential of ``ground_pv_file`` (farmland share from national rules + other eligible
   land; ``scripts/update_ground_pv_potential.py``), on top of PyPSA-Eur's per-node
   potentials.
+- Onshore wind after ``planned_until``: the country potential of
+  ``onshore_potential_file`` (JRC ENSPRESO "Reference - Large turbines"; CH: BFE 2022;
+  NO: proxy SE; audit #15); per-node potentials scaled down to it
+  (``scale_onshore_potentials``); countries not in the file keep PyPSA-Eur's.
 - Other horizons and other resources: PyPSA-Eur's potentials, no build rate.
 
 Each cap counts existing and new capacity of the group in the country. Written as
@@ -34,6 +38,7 @@ import logging
 import numpy as np
 import pandas as pd
 import pypsa
+import xarray as xr
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +54,7 @@ GROUPS = {
 
 def country_caps(
     horizon: int, cfg: dict, goals: pd.DataFrame, planned: pd.DataFrame | None,
-    ground_pv: pd.DataFrame | None = None,
+    ground_pv: pd.DataFrame | None = None, onshore: pd.DataFrame | None = None,
 ) -> dict[str, pd.Series]:
     """Group → cap per country [MW] at ``horizon``."""
     until = cfg.get("planned_until")
@@ -68,6 +73,9 @@ def country_caps(
                 caps[group] = (
                     values.combine_first(caps[group]) if group == "offwind" else values
                 )
+    if not early and onshore is not None:
+        # after the planned year: ENSPRESO reference potential (audit #15)
+        caps["onwind"] = onshore.set_index("country")["cap_gw"].astype(float) * 1e3
     if ground_pv is not None:
         caps["solar ground"] = ground_pv.set_index("country")["cap_gw"].astype(float) * 1e3
     return caps
@@ -111,18 +119,56 @@ def scale_offshore_potentials(
     return factors
 
 
+def scale_onshore_potentials(
+    n: pypsa.Network, horizon: int, cfg: dict, onshore: pd.DataFrame | None,
+) -> pd.Series:
+    """
+    After ``planned_until``, where a country's onshore cap (``onshore_potential_file``,
+    JRC ENSPRESO reference) is below the sum of its per-node, per-class potentials
+    (``p_nom_max`` of the extendable onwind generators of the horizon), multiply each
+    of them by cap / sum (audit #15): the national potential is the cap, spread over
+    the nodes and resource classes in PyPSA-Eur's proportions, so the solver cannot
+    put the whole cap in the best classes. Call before existing capacity is
+    subtracted per class (as ``scale_offshore_potentials``); the country cap stays as
+    a backstop. Returns the factor per scaled country.
+    """
+    until = cfg.get("planned_until")
+    if onshore is None or (until is not None and horizon <= until):
+        return pd.Series(dtype=float)
+    caps = onshore.set_index("country")["cap_gw"].astype(float) * 1e3
+    country = n.generators.bus.map(n.buses.country)
+    ext = (n.generators.carrier == "onwind") & n.generators.p_nom_extendable
+    potential = n.generators.loc[ext, "p_nom_max"].groupby(country[ext]).sum()
+    if not np.isfinite(potential).all():
+        raise ValueError(f"renewable_limits: infinite onshore potential in {potential}")
+    factors = (caps.reindex(potential.index) / potential).where(lambda f: f < 1).dropna()
+    for ct, f in factors.items():
+        n.generators.loc[ext & (country == ct), "p_nom_max"] *= f
+    missing = sorted(set(potential.index) - set(caps.index))
+    logger.info(
+        f"renewable_limits {horizon} onwind: potential [GW] "
+        + ", ".join(f"{c} {v / 1e3:.1f}" for c, v in potential.items())
+        + "; scaled to the cap: "
+        + (", ".join(f"{c} x{f:.3f}" for c, f in factors.items()) or "none")
+        + (f"; no cap (PyPSA-Eur potential kept): {missing}" if missing else "")
+    )
+    return factors
+
+
 def apply_renewable_limits(
     n: pypsa.Network, horizon: int, cfg: dict, goals: pd.DataFrame,
     planned: pd.DataFrame | None, ground_pv: pd.DataFrame | None = None,
+    onshore: pd.DataFrame | None = None,
 ) -> None:
     """Write the caps per country and group (offshore potentials: see
     ``scale_offshore_potentials``, called earlier)."""
     modelled = set(n.buses.country.dropna()) - {""}
-    for group, caps in country_caps(horizon, cfg, goals, planned, ground_pv).items():
+    caps_by_group = country_caps(horizon, cfg, goals, planned, ground_pv, onshore)
+    for group, caps in caps_by_group.items():
         if group != "offwind":
             missing = sorted(modelled - set(caps.index))
             if missing:
-                logger.warning(f"renewable_limits: no planned {group} for {missing}")
+                logger.warning(f"renewable_limits {horizon}: no {group} cap for {missing}")
         for ct, cap in caps.items():
             if ct not in modelled:
                 continue
@@ -140,12 +186,22 @@ def apply_renewable_limits(
         )
 
 
-def add_renewable_limit_constraints(n: pypsa.Network) -> None:
+# groups whose cap is land (converted at fixed-tilt density): carriers weighted by
+# their land per MW (``land_factors``); the other groups are capacity plans (1:1)
+LAND_GROUPS = {"solar ground"}
+
+
+def add_renewable_limit_constraints(
+    n: pypsa.Network, land_factors: dict | None = None
+) -> None:
     """
     Per country and group: new capacity (extendable generators) ≤ cap − existing
     capacity (non-extendable generators still in the network). Existing above the cap
     is logged and allows no new build. Named ``GlobalConstraint-<name>`` (dual in ``mu``).
+    In a land group (``solar ground``) each carrier counts × its ``land_factors``
+    entry (single-axis tracking PV needs more land per MW than fixed tilt; audit #19).
     """
+    land_factors = land_factors or {}
     glcs = n.global_constraints[n.global_constraints.type == LIMIT_TYPE]
     if glcs.empty:
         return
@@ -157,7 +213,11 @@ def add_renewable_limit_constraints(n: pypsa.Network) -> None:
             n.generators.carrier.isin(GROUPS[group]) & (country == ct)
         ]
         ext = gens[n.generators.loc[gens, "p_nom_extendable"]]
-        existing = n.generators.loc[gens.difference(ext), "p_nom"].sum()
+        weight = pd.Series(1.0, index=gens)
+        if group in LAND_GROUPS:
+            weight = n.generators.loc[gens, "carrier"].map(land_factors).fillna(1.0)
+        fixed = gens.difference(ext)
+        existing = (n.generators.loc[fixed, "p_nom"] * weight[fixed]).sum()
         rhs = glc.constant - existing
         if rhs < 0:
             logger.warning(
@@ -168,5 +228,6 @@ def add_renewable_limit_constraints(n: pypsa.Network) -> None:
         if ext.empty:
             continue
         dim = p_nom.dims[0]
-        lhs = p_nom.sel({dim: ext}).sum()
+        coeff = xr.DataArray(weight[ext].to_numpy(), coords={dim: ext})
+        lhs = (coeff * p_nom.sel({dim: ext})).sum()
         n.model.add_constraints(lhs, "<=", rhs, name=f"GlobalConstraint-{name}")

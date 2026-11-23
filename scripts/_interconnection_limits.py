@@ -8,7 +8,9 @@ Everything in usable physical capacity: AC lines × ``s_max_pu`` (0.7) + DC link
 
 - ``base``: usable capacity of the lines and DC links crossing the border in PyPSA-Eur's
   grid (OSM grid + the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing); their
-  ``s_nom`` / ``p_nom`` is the original grid at every horizon.
+  ``s_nom`` / ``p_nom`` is the original grid at every horizon; ``compose_network``
+  takes it before brownfield, which with a non-``opt`` transmission limit raises
+  ``s_nom`` / ``p_nom`` to the previous optimum (audit #20).
 - ``ΔTYNDP``: TYNDP 2024 transfer-capacity increase of each cross-border project with a
   counted status, commissioned after ``in_grid_until`` (already in the OSM grid before)
   and up to ``h``, not already in PyPSA-Eur's TYNDP 2020 AC lines (same project ID).
@@ -107,10 +109,13 @@ def base_capacity(n: pypsa.Network) -> pd.Series:
 def apply_interconnection_limits(
     n: pypsa.Network, horizon: int, cfg: dict, projects: pd.DataFrame,
     ntc: pd.DataFrame | None = None,
+    base: pd.Series | None = None,
 ) -> pd.DataFrame:
-    """Write one cap per border with a line or link; return the table logged."""
+    """Write one cap per border with a line or link; return the table logged.
+    ``base``: the grid as built, computed before brownfield (else from ``n``)."""
     factor = factor_at(cfg["factor"], horizon)
-    base = base_capacity(n)
+    if base is None:
+        base = base_capacity(n)
     increase = project_increase(projects, horizon, cfg)
     modelled = set(n.buses.country.dropna()) - {""}
     unreachable = [

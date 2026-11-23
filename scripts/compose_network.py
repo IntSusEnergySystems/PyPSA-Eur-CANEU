@@ -238,7 +238,11 @@ if __name__ == "__main__":
             raise ValueError("existing_only: myopic foresight with one planning horizon")
         freeze_to_existing(n)
         if params.existing_only["co2_price"] is not None:
-            add_co2_price(n, params.existing_only["co2_price"])
+            add_co2_price(
+                n,
+                params.existing_only["co2_price"],
+                params.existing_only["co2_price_shares"],
+            )
 
     adjustments = params.adjustments
     maybe_adjust_costs_and_potentials(n, adjustments["electricity"], current_horizon)

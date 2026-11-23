@@ -40,28 +40,78 @@ of lossy DC links get the forward capacity; the transmission volume constraint i
 removed.
 
 Kept optimised: fuel supply, SMR, Haber-Bosch, electrolysis, methanolisation and other
-conversions, hydrogen and gas pipelines, the electricity distribution grid. PyPSA-Eur has
+conversions, hydrogen and gas pipelines, the electricity distribution grid, the waste
+CHPs (sized to the waste that must be burned, below). PyPSA-Eur has
 no data on existing capacities for these; freezing them at 0 would make today's ammonia,
 hydrogen and fuel demand infeasible.
 
 Load shedding (`solving.load_shedding`, upstream default cost) on every bus catches any
 demand the frozen stock cannot serve; it is reported, not expected.
 
-## CO2
+## CO2: EU ETS price on the ETS sectors, no cap
 
-No cap (`co2_budget` null). Price **74 EUR/t** on every tonne entering `co2 atmosphere`
-(`existing_only.co2_price`; marginal cost −74 on the atmosphere store, so emitting costs
-and removals earn): the 2025 annual average EUA price, ESMA Market Report "EU carbon
-markets 2026" (ESMA50-481369926-34622, 9 July 2026): "The annual average price of EU
-emission allowances (EUAs) was EUR 74 per tonne of CO2-equivalent emissions in 2025".
-Upstream's `costs.emission_prices` only prices generators, not the sector network's
-links, hence the store. The price applies to every sector (the EU ETS covers power,
-industry, aviation and, from 2024, maritime; ETS2 starts later); `sector.dac: false`.
+No cap (`co2_budget` null): with fixed capacities the run is a dispatch, driven in 2025 by
+the EU ETS price; the observed emissions are an outcome to compare with, not a
+constraint (user, 2026-11-23, rather than a cap at 2025 emissions).
+
+Price **74 EUR/t** (`existing_only.co2_price`): the 2025 annual average EUA price, ESMA
+Market Report "EU carbon markets 2026" (ESMA50-481369926-34622, 9 July 2026): "The annual
+average price of EU emission allowances (EUAs) was EUR 74 per tonne of CO2-equivalent
+emissions in 2025". `add_co2_price` adds price × ETS share × CO2 per MWh (positive ports
+to `co2 atmosphere`) to the marginal cost of every emitting link; removals earn nothing;
+captured CO2 is not priced. Upstream's `costs.emission_prices` only prices generators.
+
+ETS share per carrier (`existing_only.co2_price_shares`, longest prefix; 1 otherwise):
+
+| Carriers | Share | Why |
+|---|---|---|
+| power plants, CHPs, district heating boilers, industry (combustion, process, steam crackers), refineries, SMR | 1 | EU ETS 1 |
+| `residential`, `services`, `rural`, `urban decentral` (building heat), `land transport`, `agriculture` | 0 | not in the ETS in 2025 (ETS2 starts later) |
+| `waste CHP`, `HVC to air` | 0 | municipal waste incineration excluded until 2028 |
+| `kerosene for aviation` | 0.39 | ETS verified aviation CO2 2023 53.0 Mt (EASA, EU ETS page) / EU27 inventory 1.A.3.a + 1.D.1.a 2023 134.8 Mt (EU NID 2025, tables 3.57, 3.3): flights within the EEA and to CH / UK only |
+| `shipping` | 0.45 | 70 % of 2025 emissions to surrender (Commission FAQ maritime ETS, 24 Nov 2025) × 64.7 % of the MRV CO2 in the ETS scope (2024: intra-EEA voyages and in port 29.4 % at 100 %, extra-EEA voyages 70.6 % at 50 %; Commission 7th MRV annual report, Council ST 8722/26 ADD 1, 29 April 2026) |
+
+Approximations: industry counts as fully covered (small installations below 20 MW are
+not); the bio share of the gas and oil pools is priced at combustion like fossil (the
+ETS zero-rates sustainable biofuels; small in 2025); the aviation share uses 2023 on both
+sides; the shipping scope share is the MRV boundary, applied to bunker sales.
+
+## Plastics at end of life: waste burned for energy
+
+Upstream sends the carbon of all plastics made in the year to the air (`HVC to air`);
+the inventory counts only the fossil waste that is burned. As in the PatEx runs
+(`patex.waste_to_energy`, audit #2), without PatEx: `existing_only.waste_to_energy_file`
+(`data/waste_to_energy_2023.csv`, `scripts/build_existing_waste_to_energy.py`) sets
+per country the non-renewable waste the waste CHPs must burn within the year and its
+CO2; the rest of the naphtha carbon stays in products (no `HVC to air`). Waste CHPs keep
+their capacity optimised (sized to that amount). 2023 (demand year), 28 countries:
+138.6 TWh, 47.9 MtCO2.
+
+- EU countries and NO: Eurostat energy balances, transformation input to electricity
+  and heat (`TI_EHG_E`), industrial waste (W6100) at 143 t/TJ and non-renewable
+  municipal waste (W6220) at 91.7 t/TJ (IPCC 2006 Guidelines, Vol. 2, Ch. 2, Table 2.2).
+- GB: DESNZ DUKES 2024, Table 6.1, non-renewable waste, transformation input 2023
+  1924.47 ktoe (22.4 TWh); CH: BFE, Schweizerische Statistik der erneuerbaren Energien,
+  Ausgabe 2023 (18 Sept 2024), 50 % of the waste burned in KVA, 6428 GWh. Both at the
+  municipal factor (composition not published).
+- Renewable (biogenic) waste burned for energy is not modelled in this run.
+
+## Validation (after the solve)
+
+Model emissions by sector against the inventory, in the scope the model covers
+(CRF 1.A without 1.A.1.c, 1.D.1, 2; without 1.B, 3.G/H, 5): power against the 2025
+early estimates (EEA approximated inventory 2025, DESNZ provisional 2025: UK electricity
+supply 36.7 MtCO2, SSB), other sectors against the 2023 final inventories (EEA
+"GovReg: National emissions reported to the UNFCCC", 2026 ver. 2.1). The EEA files are
+hosted on sdi.eea.europa.eu, unreachable from the local machine on 2026-11-23: download
+by hand.
 
 ## Why
 
 - **Official demand**: the run checks the model against today's system; PatEx's 2025
   is a scenario value (user, 2026-11-23).
 - **Freeze scope**: power, grid and heating have official stock data; the others do not.
-- **EU ETS price, no cap**: a dispatch run with fixed capacities reproduces today's
-  merit order (coal vs gas) with the price actually paid; a cap could be infeasible.
+- **EU ETS price on its sectors, no cap**: a dispatch run with fixed capacities
+  reproduces today's merit order with the price actually paid, where it was paid; a cap
+  at the observed total would hit it by construction and its price would absorb every
+  scope error.

@@ -2780,7 +2780,26 @@
             }
           ],
           "default": null,
-          "description": "CO2 price [EUR/t] on every tonne entering `co2 atmosphere` (marginal cost of the atmosphere store), e.g. the EU ETS annual average."
+          "description": "EU ETS price [EUR/t] added to the marginal cost of every link emitting to `co2 atmosphere`, times its `co2_price_shares` share."
+        },
+        "co2_price_shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "{carrier prefix: share of its CO2 under the ETS}; longest prefix wins; emitters not listed: 1 (power, district heat, industry, refineries).",
+          "type": "object"
+        },
+        "waste_to_energy_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, waste to energy fuel [TWh], waste to energy co2 [Mt]`: non-renewable waste burned in power and heat plants, must-burn in waste CHPs (as `patex.waste_to_energy`, without PatEx); the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry.waste_to_energy` and `sector.regional_oil_demand`."
         },
         "gb_load_dukes": {
           "default": false,
@@ -17275,7 +17294,26 @@
             }
           ],
           "default": null,
-          "description": "CO2 price [EUR/t] on every tonne entering `co2 atmosphere` (marginal cost of the atmosphere store), e.g. the EU ETS annual average."
+          "description": "EU ETS price [EUR/t] added to the marginal cost of every link emitting to `co2 atmosphere`, times its `co2_price_shares` share."
+        },
+        "co2_price_shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "{carrier prefix: share of its CO2 under the ETS}; longest prefix wins; emitters not listed: 1 (power, district heat, industry, refineries).",
+          "type": "object"
+        },
+        "waste_to_energy_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, waste to energy fuel [TWh], waste to energy co2 [Mt]`: non-renewable waste burned in power and heat plants, must-burn in waste CHPs (as `patex.waste_to_energy`, without PatEx); the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry.waste_to_energy` and `sector.regional_oil_demand`."
         },
         "gb_load_dukes": {
           "default": false,

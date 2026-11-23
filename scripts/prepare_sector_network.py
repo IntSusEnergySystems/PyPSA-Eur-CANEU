@@ -5430,7 +5430,7 @@ def add_industry(
         ct = pop_layout.ct
         missing = sorted(set(ct) - set(patex_waste_to_energy.index))
         if missing:
-            raise ValueError(f"PatEx waste-to-energy: no value for {missing}")
+            raise ValueError(f"waste-to-energy: no value for {missing}")
         wte = patex_waste_to_energy.reindex(ct.unique())
         pop_share = pop_layout.total / pop_layout.total.groupby(ct).transform("sum")
         # MWh over the modelled period (TWh/a × years modelled)
@@ -5445,11 +5445,11 @@ def add_industry(
         burned_co2 = (HVC_potential * wte_co2_per_mwh).sum()
         if burned_co2 > naphtha_co2:
             raise ValueError(
-                f"PatEx waste-to-energy CO2 {burned_co2 / 1e6:.1f} Mt above the naphtha "
+                f"waste-to-energy CO2 {burned_co2 / 1e6:.1f} Mt above the naphtha "
                 f"carbon {naphtha_co2 / 1e6:.1f} Mt"
             )
         logger.info(
-            f"PatEx waste-to-energy: {HVC_potential.sum() / 1e6:.1f} TWh, "
+            f"waste-to-energy (must burn): {HVC_potential.sum() / 1e6:.1f} TWh, "
             f"{burned_co2 / 1e6:.2f} MtCO2 burned in waste CHPs; "
             f"{(naphtha_co2 - burned_co2) / 1e6:.1f} MtCO2 of naphtha carbon kept in products"
         )
@@ -7652,6 +7652,12 @@ def main(
     # PatEx soft-link: annual totals per country from PatEx, nodal split from
     # PyPSA-Eur. Countries not in the PatEx bundle keep the PyPSA-Eur values.
     patex = params.patex
+    existing_only = getattr(params, "existing_only", None) or {}
+    existing_wte = bool(
+        existing_only.get("enable") and existing_only.get("waste_to_energy_file")
+    )
+    if existing_wte and patex["enable"]:
+        raise ValueError("existing_only.waste_to_energy_file: not with patex.enable")
     patex_totals = None
     patex_land_transport = None
     patex_transport_loads = None
@@ -7986,10 +7992,15 @@ def main(
             spatial=spatial,
             cf_industry=cf_industry,
             investment_year=current_horizon,
-            hvc_to_air_co2=not patex["enable"] or patex["plastics_eol_co2"],
+            hvc_to_air_co2=(not patex["enable"] or patex["plastics_eol_co2"])
+            and not existing_wte,
             patex_waste_to_energy=(
                 pd.read_csv(inputs.patex_parameters, index_col=0)
                 if patex["enable"] and patex["waste_to_energy"]
+                # base-year run (existing_only): Eurostat / national waste burned
+                # for energy, same must-burn rule without PatEx
+                else pd.read_csv(inputs.existing_waste_to_energy, comment="#", index_col=0)
+                if existing_wte
                 else None
             ),
         )

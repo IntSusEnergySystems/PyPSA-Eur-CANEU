@@ -6,7 +6,7 @@ Base-year dispatch run on existing capacities (``existing_only``, user 2026-11-2
   edition) in place of powerplantmatching's IRENASTAT values;
 - ``freeze_to_existing``: no new power, grid, electricity storage or heating
   capacity; other conversions stay optimised;
-- ``add_co2_price``: a CO2 price on every tonne emitted to the atmosphere.
+- ``add_co2_price``: the EU ETS price on the CO2 of the sectors it covers.
 """
 
 import logging
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 ELECTRIC_BUS_CARRIERS = {"AC", "low voltage"}
 #: extendable links kept extendable although their output is electricity or heat
-KEEP_LINKS = {"electricity distribution grid"}
+KEEP_LINKS = {"electricity distribution grid", "waste CHP", "waste CHP CC"}
 #: stores frozen (electricity and thermal storage)
 STORE_KEYWORDS = ("battery", "water tanks", "water pits")
 
@@ -109,14 +109,45 @@ def freeze_to_existing(n: pypsa.Network) -> pd.Series:
     return counts
 
 
-def add_co2_price(n: pypsa.Network, price: float) -> None:
-    """CO2 price [EUR/t] on emissions: marginal cost of the atmosphere store.
+def ets_share(carrier: str, shares: dict[str, float]) -> float:
+    """Share of a carrier's CO2 under the EU ETS: the longest key of ``shares`` that
+    starts the carrier name; 1 for any other emitter."""
+    keys = [k for k in shares if carrier.startswith(k)]
+    return float(shares[max(keys, key=len)]) if keys else 1.0
 
-    A store's dispatch p is negative while it fills, so a marginal cost of
-    -price costs +price per tonne emitted (and credits removals).
+
+def add_co2_price(
+    n: pypsa.Network, price: float, shares: dict[str, float] | None = None
+) -> pd.Series:
+    """EU ETS price [EUR/t] on the CO2 a link emits to ``co2 atmosphere``.
+
+    Each link's positive efficiencies towards ``co2 atmosphere`` (t per MWh of
+    ``p0``) times ``price`` times its ETS share (``ets_share``: 0 for sectors
+    outside the ETS, a fraction for partly covered ones) are added to its marginal
+    cost. Removals (negative ports) earn nothing, as in the ETS. Returns the share
+    applied per carrier of the priced links.
     """
-    atm = n.stores.index[n.stores.bus == "co2 atmosphere"]
-    if atm.empty:
-        raise ValueError("existing_only.co2_price: no store on 'co2 atmosphere'")
-    n.stores.loc[atm, "marginal_cost"] = -float(price)
-    logger.info(f"existing_only: CO2 price {price} EUR/t on {list(atm)}")
+    shares = shares or {}
+    links = n.links
+    co2_per_mwh = pd.Series(0.0, index=links.index)
+    for port in [c[3:] for c in links.columns if c.startswith("bus") and c[3:].isdigit()]:
+        eff = "efficiency" if port == "1" else f"efficiency{port}"
+        if eff not in links:
+            continue
+        on_atm = links[f"bus{port}"] == "co2 atmosphere"
+        if port != "1" and f"{eff}" in n.links_t and not n.links_t[eff].empty:
+            varying = n.links_t[eff].columns.intersection(links.index[on_atm])
+            if len(varying):
+                raise ValueError(
+                    f"existing_only.co2_price: time-varying CO2 port on {list(varying)}"
+                )
+        co2_per_mwh += links[eff].where(on_atm, 0.0).clip(lower=0.0)
+    emitting = co2_per_mwh > 0
+    share = links.loc[emitting, "carrier"].map(lambda c: ets_share(c, shares))
+    n.links.loc[emitting, "marginal_cost"] += float(price) * share * co2_per_mwh[emitting]
+    applied = share.groupby(links.loc[emitting, "carrier"]).first().sort_index()
+    logger.info(
+        f"existing_only: CO2 price {price} EUR/t x ETS share per carrier "
+        f"{applied.round(3).to_dict()}"
+    )
+    return applied

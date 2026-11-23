@@ -1741,6 +1741,8 @@ existing_only:
   enable: false
   renewable_capacities_file:
   co2_price:
+  co2_price_shares: {}
+  waste_to_energy_file:
   gb_load_dukes: false
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#import_limits_cf

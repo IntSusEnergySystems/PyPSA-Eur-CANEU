@@ -105,6 +105,11 @@ def get_compose_inputs(w):
             and horizon == horizons[0]
             else []
         ),
+        existing_waste_to_energy=(
+            cfg["existing_only"]["waste_to_energy_file"]
+            if cfg["existing_only"]["enable"] and cfg["existing_only"]["waste_to_energy_file"]
+            else []
+        ),
         co2_storage_projects=(
             cfg["co2_storage"]["projects_file"] if cfg["co2_storage"]["enable"] else []
         ),

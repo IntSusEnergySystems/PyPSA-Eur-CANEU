@@ -129,7 +129,7 @@ solving:
   options:
     load_shedding:
       enable: true
-  mem_mb: 115000
+  mem_mb: 70000  # first solve: 64.4 GB used
   solver_options:
     gurobi-default:
       threads: 32

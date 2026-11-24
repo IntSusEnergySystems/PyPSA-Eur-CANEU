@@ -13,6 +13,8 @@ load and weather of 2023 (cutout `europe-2023-sarah3-era5`). Great Britain's loa
 scaled to DUKES "Electricity available" 2023 (`existing_only.gb_load_dukes`, as
 `patex.gb_load_dukes`): upstream's NESO National Demand excludes embedded generation.
 Sector shares of the 2025 horizon are upstream's defaults (e.g. land transport, heat).
+No vehicle-to-grid and no smart charging in 2025 (`sector.v2g: false`, `bev_dsm: false`;
+user, 2026-11-24): upstream's defaults would give 82 GW of V2G.
 
 ## Supply: what exists
 

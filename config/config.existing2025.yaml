@@ -98,12 +98,16 @@ renewable_limits:
 
 sector:
   dac: false
+  # no vehicle-to-grid and no smart charging of the EV fleet in 2025 (user, 2026-11-24):
+  # upstream defaults would give 82 GW of V2G
+  v2g: false
+  bev_dsm: false
 
 solving:
   # unmet demand where frozen capacities cannot serve it (reported, not expected)
   load_shedding:
     enable: true
-  mem_mb: 60000
+  mem_mb: 115000
   solver_options:
     gurobi-default:
-      threads: 16
+      threads: 32

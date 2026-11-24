@@ -1,0 +1,120 @@
+# Onshore-wind potential with the pypsa-wal method, on European data
+
+A stand-alone analysis, **not part of the model**: nothing here is read by
+PyPSA-Eur. It answers one question: what would the onshore-wind potential of
+the PatEx countries be if it were computed with the method of pypsa-wal's
+`workflow_onwind_wal` (IntSusEnergySystems/pypsa-wal, commit 32bab4e9) instead
+of taken from JRC ENSPRESO ("Reference – Large turbines", the caps in
+`data/onshore_wind_potential.csv`, audit #15)?
+
+## Method
+
+The Walloon workflow computes the potential of Wallonia from the Region's own
+regulatory maps and places individual machines on the land left. Here the same
+rules are applied, uniformly, in every NUTS2 region of GB IE BE NL LU DE FR DK NO,
+with European datasets standing in for the Walloon ones. It is a **method
+comparison**, not a potential under each country's own law (national setbacks
+differ: 400 m in Wallonia, 1 000 m in parts of Germany, 2 km in Scotland...).
+
+1. Grid EPSG:3035 at 100 m, region bounding box + 2.5 km.
+2. Land cover (CORINE, PyPSA-Eur's raster) under one of three variants:
+   - `walloon`: the Walloon zoning law everywhere: farmland only within 1.5 km of a
+     main communication infrastructure (PIC: motorways, dual carriageways, railways,
+     navigable waterways) or of an economic zone; conifers within 750 m of a PIC;
+     industrial / extraction / leisure land; no broad-leaved or mixed forest, no
+     natural land.
+   - `generic`: the rules that transfer: farmland, conifers and open natural land
+     (grassland, moors, shrub, sparse vegetation) everywhere; no broad-leaved/mixed
+     forest.
+   - `generic_nolandscape`: `generic` without the landscape family.
+3. Setbacks of the Walloon Cadre de référence 2024 for the reference turbine
+   (NREL 4 MW, hub 110 m, rotor 150 m, tip 185 m): residential zones 500 + H/2 =
+   592.5 m, dwellings 400 m, roads 1.5 × D/2, railways 50 m (high-speed 190 m),
+   HV lines 1.5 × D.
+4. Nature (Natura 2000 + national designations), landscape (IUCN V, AONB, National
+   Scenic Areas, Heritage Coasts, biosphere reserves), flood RP100, slope, airports,
+   weather radars.
+5. Machines placed with pypsa-wal's `placement_lib.place_parks` (copied unchanged):
+   5 D between machines, parks of >= 4 machines within 1.5 km, then smaller groups,
+   130° of open horizon within 4 km of every village (>= 10 ha).
+6. Walloon residual allowance for families without geometry (ornithology 10 %,
+   partial constraints 15 %): net = gross × 0.765.
+
+Also reported per region: area × 5 MW/km² (ENSPRESO's density) and PyPSA-Eur's
+default eligibility × 3 MW/km².
+
+## Data (`data/*/README.txt`: editions, URLs, licences)
+
+| Layer | Dataset | Walloon original |
+|---|---|---|
+| land cover | CORINE (PyPSA-Eur raster, CLC 2006, 250 m) | plan de secteur |
+| dwellings, residential zones, villages | JRC GHSL GHS-BUILT-S R2023A 2020, 100 m, residential = total − non-residential (CC BY 4.0) | ICAR address points, plan-de-secteur habitat zones |
+| roads, railways, waterways, HV lines | OpenStreetMap, Geofabrik extracts 2026-11 (ODbL) | plan-de-secteur roads, Infrabel, Elia |
+| nature | PyPSA-Eur Natura 2000 raster + WDPA national designations (Protected Planet, Nov 2026; EEA CDDA server unreachable) | Natura 2000, reserves, wetlands, caves |
+| landscape | WDPA IUCN V and landscape designations | PIP / ADESA |
+| flood risk | JRC river flood hazard RP100 v3.1.1 | flood, karst, landslide, catchments |
+| slope | Copernicus DEM GLO-90 | ERRUISSOL 10 m slope classes |
+| aviation | OurAirports large/medium airports (public domain) | DGTA obstacle map, inner rings |
+| radar | EUMETNET OPERA radar database, operational | 3 reconstructed circles |
+
+WDPA terms: no redistribution of the data; cite "UNEP-WCMC and IUCN (2026),
+Protected Planet: WDPA/WD-OECM, November 2026, www.protectedplanet.net".
+
+## Calibration on Wallonia (`scripts/calibrate.py`)
+
+Proxy thresholds fitted against the Walloon workflow's own numbers
+(T185_NREL4 unless stated):
+
+| Proxy | Calibrated | Walloon target | Result |
+|---|---|---|---|
+| dwelling cell | GHSL residential >= 375 m² / 100 m cell | 400 m setback = 26.49 % of the envelope | 26.5 % |
+| residential zone | >= 1 000 m², gaps closed 200 m | 568 m setback (T136) 10 232 km² | 10 195 km² |
+| setback roads | OSM motorway, trunk, primary | infrastructure family (T136) 1 867 km² | 1 690 km² |
+| airports | 9.25 km radius | inner DGTA rings 1 267 km² | 1 279 km² |
+| slope | >= 7.5 % on GLO-90 | 7 % on 10 m removes 20.6 % of S5 | 21.4 % |
+| nature | (none) | 2 240 km² | 2 441 km² |
+
+Validation, Wallonia, variant `walloon` (WDPA has no landscape site in Wallonia, so
+the like-for-like Walloon case is `no_landscape`):
+
+| | Walloon workflow | this workflow |
+|---|---|---|
+| eligible after all exclusions | 507 km² (reference with landscape: 418) | 420 km² |
+| gross, machines placed | 9 356 MW (reference: 8 172) | 7 932 MW |
+| net (allowance) | (reference: 6 252) | 6 068 MW |
+
+The 15 % gap comes from step 1: CORINE at 250 m admits less land than the plan de
+secteur (4 919 vs 6 266 km²).
+
+## Results (2026-11-24, `results/nwe9/comparison/`)
+
+Country totals and their reading are in the fork's `docs/energy.md` ("Cross-check with
+the pypsa-wal method"). Run: 140 regions (139 NUTS2 + Wallonia), 21 min on 6 local
+processes, <= 5 GB and 100 s per region. Check: PyPSA-Eur's default eligibility rebuilt on
+this grid gives 92-100 % of the model's own onshore potential per country.
+ENSPRESO is matched per country (its NUTS2 codes are NUTS 2013: FR, GB, IE regions
+differ from NUTS 2021).
+
+## Running
+
+```bash
+cd workflow_onwind_eu
+PY=../.pixi/envs/default/bin/python
+$PY -I scripts/build_regions.py --nuts3 ../resources/<run>/nuts3_shapes.geojson
+$PY -I scripts/prepare_wdpa.py
+scripts/prepare_osm.sh                      # or scripts/cluster/osm_extract_job.sh on nic6
+$PY -I scripts/osm_to_gpkg.py
+$PY -I scripts/calibrate.py                 # tables for the thresholds in config.yaml
+scripts/run_all.sh results/nwe9 6           # every region, then scripts/compare.py
+```
+
+`data/`, `resources/`, `results/` are not committed.
+
+## Caveats
+
+- One rule set everywhere: the Walloon zoning variant is extreme outside Wallonia
+  (farmland only near motorways and railways); the generic variant opens moorland and
+  tundra, where only slope limits the land (Norway, Scotland).
+- No capacity-factor screen (ENSPRESO keeps CF > 15 % only).
+- CORINE is the 2006 edition used by PyPSA-Eur.
+- Luxembourg has no WDPA country file (Natura 2000 only).

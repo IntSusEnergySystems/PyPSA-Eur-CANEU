@@ -1,0 +1,424 @@
+# SPDX-License-Identifier: MIT
+"""
+Onshore-wind potential of one region with the pypsa-wal (workflow_onwind_wal)
+method on European datasets.
+
+Steps, all on one EPSG:3035 grid at ``res`` metres covering the region's bounding
+box plus ``margin_m`` (so that settlements, roads and corridors across the
+border are seen):
+
+1. land cover (CORINE) under the variant's zoning rule;
+2. setbacks: residential zones (GHSL clusters, 500 + H/2), dwellings (GHSL cells
+   with residential built-up surface, 400 m), roads, railways, HV lines;
+3. nature (Natura 2000 + nationally designated areas, CDDA), landscape (CDDA
+   IUCN category V), flood risk (JRC RP100), slope (GLO-90), airports, weather
+   radars;
+4. machines and parks placed on the surviving cells with pypsa-wal's
+   ``placement_lib.place_parks`` (5 D, parks of >= 4 then smaller groups,
+   130 deg open horizon within 4 km of every village);
+5. Walloon residual allowance for the families without geometry.
+
+Distances are exact Euclidean distance transforms between cell centres, the way
+the Walloon workflow treats its dwelling setback. Also computed, for reference:
+PyPSA-Eur's default eligibility (CORINE codes, 1 km from codes 1-6, Natura) on
+the same grid.
+
+Usage: python -I region_potential.py --config ../config.yaml --region <id>
+       [--variant walloon|generic] [--override key=value ...] --out <dir>
+"""
+
+import argparse
+import json
+import logging
+import math
+import sys
+import time
+from pathlib import Path
+
+import rasterio  # before geopandas (GDAL/PROJ init order)
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import yaml
+from rasterio.enums import Resampling
+from rasterio.features import rasterize
+from rasterio.merge import merge
+from rasterio.transform import from_origin
+from rasterio.warp import reproject, transform_bounds
+from rasterio.windows import from_bounds
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+sys.path.insert(0, str(Path(__file__).parent))
+from placement_lib import Horizon, check_layout, min_group, place_parks, seed_scores  # noqa: E402
+
+logger = logging.getLogger("region_potential")
+logging.getLogger("rasterio").setLevel(logging.WARNING)
+ROOT = Path(__file__).resolve().parents[1]
+
+
+# --------------------------------------------------------------------------- grid
+
+
+class Grid:
+    def __init__(self, geom, res, margin):
+        minx, miny, maxx, maxy = geom.bounds
+        minx = math.floor((minx - margin) / res) * res
+        miny = math.floor((miny - margin) / res) * res
+        maxx = math.ceil((maxx + margin) / res) * res
+        maxy = math.ceil((maxy + margin) / res) * res
+        self.res = res
+        self.bounds = (minx, miny, maxx, maxy)
+        self.shape = (int(round((maxy - miny) / res)), int(round((maxx - minx) / res)))
+        self.transform = from_origin(minx, maxy, res, res)
+        self.crs = "EPSG:3035"
+
+    def xy(self, rows, cols):
+        t = self.transform
+        return t.c + (cols + 0.5) * t.a, t.f + (rows + 0.5) * t.e
+
+    def burn(self, geoms, all_touched=False):
+        geoms = [g for g in geoms if g is not None and not g.is_empty]
+        if not geoms:
+            return np.zeros(self.shape, dtype=bool)
+        return rasterize(
+            ((g, 1) for g in geoms), out_shape=self.shape, transform=self.transform,
+            fill=0, all_touched=all_touched, dtype="uint8",
+        ).astype(bool)
+
+    def dist(self, mask):
+        """Distance (m) from every cell centre to the nearest True cell centre."""
+        if not mask.any():
+            return np.full(self.shape, np.inf, dtype=np.float32)
+        return ndimage.distance_transform_edt(~mask, sampling=self.res).astype(np.float32)
+
+    def warp(self, path, resampling=Resampling.nearest, dtype="float32", nodata_fill=0,
+             src_crs=None):
+        """Read the part of a raster covering the grid and reproject it onto the grid.
+
+        ``src_crs`` overrides a broken CRS in the file (PyPSA-Eur's CORINE raster,
+        which atlite also reads with crs=3035)."""
+        out = np.full(self.shape, nodata_fill, dtype=dtype)
+        with rasterio.open(path) as src:
+            scrs = src_crs or src.crs
+            b = transform_bounds(self.crs, scrs, *self.bounds, densify_pts=21)
+            pad = 4 * max(abs(src.transform.a), abs(src.transform.e))
+            win = from_bounds(b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad, src.transform)
+            win = win.round_offsets().round_lengths().intersection(
+                rasterio.windows.Window(0, 0, src.width, src.height))
+            data = src.read(1, window=win)
+            reproject(
+                data, out, src_transform=src.window_transform(win), src_crs=scrs,
+                src_nodata=src.nodata, dst_transform=self.transform, dst_crs=self.crs,
+                dst_nodata=nodata_fill, resampling=resampling,
+            )
+        return out
+
+
+def disk(radius_cells):
+    r = int(math.ceil(radius_cells))
+    y, x = np.ogrid[-r:r + 1, -r:r + 1]
+    return x * x + y * y <= radius_cells * radius_cells
+
+
+# ------------------------------------------------------------------------ readers
+
+
+def read_vector(path, grid, layer=None, where=None, columns=None):
+    """Features of a vector file intersecting the grid, in EPSG:3035."""
+    import pyogrio
+
+    info = pyogrio.read_info(path, layer=layer)
+    src_crs = info["crs"] or "EPSG:4326"
+    bbox = transform_bounds(grid.crs, src_crs, *grid.bounds, densify_pts=21)
+    gdf = gpd.read_file(path, layer=layer, bbox=bbox, where=where, columns=columns)
+    if gdf.crs is None:
+        gdf = gdf.set_crs(src_crs)
+    return gdf.to_crs(grid.crs)
+
+
+def glo90_slope_pct(grid, tiles_dir):
+    """Slope (%) on the grid from Copernicus GLO-90 (bilinear to the grid, then gradient)."""
+    w, s, e, n = transform_bounds(grid.crs, "EPSG:4326", *grid.bounds, densify_pts=21)
+    files = []
+    for lat in range(math.floor(s) - 1, math.ceil(n) + 1):
+        for lon in range(math.floor(w) - 1, math.ceil(e) + 1):
+            ns, ew = ("N" if lat >= 0 else "S"), ("E" if lon >= 0 else "W")
+            name = f"Copernicus_DSM_COG_30_{ns}{abs(lat):02d}_00_{ew}{abs(lon):03d}_00_DEM.tif"
+            if (Path(tiles_dir) / name).exists():
+                files.append(Path(tiles_dir) / name)
+    if not files:
+        logger.warning("no GLO-90 tile for the grid: slope set to 0")
+        return np.zeros(grid.shape, dtype=np.float32)
+    srcs = [rasterio.open(f) for f in files]
+    try:
+        mosaic, mtrans = merge(srcs, bounds=(w - 0.05, s - 0.05, e + 0.05, n + 0.05))
+        crs = srcs[0].crs
+    finally:
+        for s_ in srcs:
+            s_.close()
+    dem = np.full(grid.shape, np.nan, dtype=np.float32)
+    reproject(mosaic[0].astype(np.float32), dem, src_transform=mtrans, src_crs=crs,
+              dst_transform=grid.transform, dst_crs=grid.crs, dst_nodata=np.nan,
+              resampling=Resampling.bilinear)
+    dem = np.where(np.isfinite(dem), dem, 0.0)
+    gy, gx = np.gradient(dem, grid.res)
+    return (100.0 * np.hypot(gx, gy)).astype(np.float32)
+
+
+def circles(points_xy, radius):
+    from shapely.geometry import Point
+    return [Point(x, y).buffer(radius, 32) for x, y in points_xy]
+
+
+# ------------------------------------------------------------------------- layers
+
+
+def build_layers(cfg, region_geom, grid, variant=None):
+    """Variant-independent layers; ``set_variant`` adds land cover and landscape."""
+    src = cfg["sources"]
+    sb = cfg["setbacks"]
+    cc = cfg["corine"]
+    st = cfg["settlements"]
+    L = {}
+    t0 = time.time()
+
+    inside = grid.burn([region_geom])
+    L["inside"] = inside
+
+    clc = grid.warp(ROOT / src["corine"], Resampling.nearest, dtype="int16", src_crs="EPSG:3035")
+    natura = grid.warp(ROOT / src["natura"], Resampling.nearest, dtype="uint8") > 0
+    L["natura"] = natura
+
+    # PyPSA-Eur default eligibility (S0), for reference.
+    s0 = np.isin(clc, [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+                       29, 31, 32])
+    s0 &= grid.dist(np.isin(clc, [1, 2, 3, 4, 5, 6])) > 1000
+    s0 &= ~natura
+    L["s0"] = s0
+
+    # Settlements (GHSL residential built-up surface, m2 per cell).
+    tot = grid.warp(ROOT / src["ghsl_total"], Resampling.average, nodata_fill=0)
+    nres = grid.warp(ROOT / src["ghsl_nres"], Resampling.average, nodata_fill=0)
+    resid = np.clip(tot - nres, 0, None)
+    econ = np.isin(clc, cc["economic"])
+    L["_resid"], L["_econ"], L["_clc"] = resid, econ, clc
+    dwell = (resid >= st["dwelling_min_m2"]) & ~econ
+    core = resid >= st["habitat_min_m2"]
+    rc = st["habitat_closing_m"] / grid.res
+    habitat = ndimage.binary_closing(core, structure=disk(rc)) if rc >= 1 else core
+    habitat = ndimage.binary_fill_holes(habitat)
+    L["habitat_zone"] = habitat
+    L["habitat_setback"] = grid.dist(habitat) <= sb["habitat_zone_m"]
+    L["dwelling_setback"] = grid.dist(dwell) <= sb["dwelling_m"]
+
+    lab, n = ndimage.label(habitat)
+    sizes = np.bincount(lab.ravel()) * grid.res ** 2 / 1e4
+    big = np.nonzero(sizes >= st["village_min_ha"])[0]
+    big = big[big > 0]
+    if len(big):
+        cy = ndimage.mean(np.indices(grid.shape)[0], lab, big)
+        cx = ndimage.mean(np.indices(grid.shape)[1], lab, big)
+        vx, vy = grid.xy(np.asarray(cy), np.asarray(cx))
+        L["villages"] = np.c_[vx, vy]
+    else:
+        L["villages"] = np.zeros((0, 2))
+    logger.info("settlements: %d habitat clusters, %d villages >= %s ha (%.0f s)",
+                n, len(L["villages"]), st["village_min_ha"], time.time() - t0)
+
+    # Transport and power lines.
+    osm = ROOT / src["osm_lines"]
+    roads, pic_roads, rail, rail_hs, ww, lines = (
+        read_vector(osm, grid, layer=k)
+        for k in ["roads", "pic_roads", "railways", "railways_hs", "waterways", "hv_lines"])
+    # Exact setbacks from the line geometry (cell centre within the buffer), as
+    # atlite burns buffered geometries; a distance transform from burnt cells would
+    # add up to ~70 m on each side, a lot next to setbacks of 50-225 m.
+    L["infrastructure_setback"] = (
+        grid.burn(roads[roads["highway"].str.replace("_link", "").isin(sb["road_classes"])]
+                  .geometry.buffer(sb["road_m"], 8))
+        | grid.burn(rail.geometry.buffer(sb["railway_m"], 8))
+        | grid.burn(rail_hs.geometry.buffer(sb["railway_high_speed_m"], 8))
+        | grid.burn(lines.geometry.buffer(sb["hv_line_m"], 8))
+    )
+    pic = grid.burn(list(pic_roads.geometry) + list(rail.geometry) + list(ww.geometry),
+                    all_touched=True)
+    logger.info("lines: %d roads (%d PIC), %d railways, %d waterways, %d HV lines (%.0f s)",
+                len(roads), len(pic_roads), len(rail), len(ww), len(lines), time.time() - t0)
+
+    L["_dist_pic"] = grid.dist(pic)
+    L["_dist_econ"] = grid.dist(econ)
+
+    # Protected areas.
+    pr = src["protected"]
+    if pr["path"]:
+        pa = read_vector(ROOT / pr["path"], grid, columns=["IUCN_CAT", "DESIG_ENG"])
+        land = pa["IUCN_CAT"].isin(pr["landscape_iucn"]) | pa["DESIG_ENG"].isin(pr["landscape_designations"])
+        L["nature"] = natura | grid.burn(pa.geometry[~land])
+        L["_landscape"] = grid.burn(pa.geometry[land])
+    else:
+        logger.warning("no national protected areas: nature = Natura 2000 only, no landscape layer")
+        L["nature"] = natura
+        L["_landscape"] = np.zeros(grid.shape, bool)
+
+    # Risk, slope, aviation, radar.
+    L["risk"] = grid.warp(ROOT / src["flood_rp100"], Resampling.nearest, nodata_fill=0) > 0
+    L["_slope_pct"] = glo90_slope_pct(grid, ROOT / src["glo90_dir"])
+    L["slope"] = L["_slope_pct"] >= cfg["slope"]["threshold_pct_glo90"]
+    ap = pd.read_csv(ROOT / src["airports"], usecols=["type", "latitude_deg", "longitude_deg"])
+    ap = ap[ap["type"].isin(cfg["aviation"]["airport_types"])]
+    ap = gpd.GeoDataFrame(geometry=gpd.points_from_xy(ap.longitude_deg, ap.latitude_deg), crs=4326)
+    ap = ap.to_crs(grid.crs).cx[grid.bounds[0] - 2e4:grid.bounds[2] + 2e4,
+                                grid.bounds[1] - 2e4:grid.bounds[3] + 2e4]
+    L["_airports_xy"] = np.c_[ap.geometry.x, ap.geometry.y]
+    L["aviation"] = grid.burn(circles(np.c_[ap.geometry.x, ap.geometry.y], cfg["aviation"]["radius_m"]))
+    rd = pd.read_csv(ROOT / src["radars"])
+    rd = gpd.GeoDataFrame(geometry=gpd.points_from_xy(rd.longitude, rd.latitude), crs=4326).to_crs(grid.crs)
+    L["radar"] = grid.burn(circles(np.c_[rd.geometry.x, rd.geometry.y], cfg["radar"]["radius_m"]))
+    logger.info("layers built (%.0f s)", time.time() - t0)
+    if variant:
+        set_variant(cfg, L, variant)
+    return L
+
+
+def set_variant(cfg, L, variant):
+    """Land cover under the variant's zoning rule, and the landscape family."""
+    cc = cfg["corine"]
+    v = cfg["variants"][variant]
+    clc = L["_clc"]
+    ok = np.isin(clc, cc["unconditional"])
+    agri = np.isin(clc, cc["agriculture"])
+    conif = np.isin(clc, cc["conifer"])
+    if v["agri_corridor_m"]:
+        agri &= (L["_dist_pic"] <= v["agri_corridor_m"]) | (L["_dist_econ"] <= v["agri_corridor_m"])
+    if v["conifer_corridor_m"]:
+        conif &= L["_dist_pic"] <= v["conifer_corridor_m"]
+    ok |= agri | conif
+    if v["natural_open"]:
+        ok |= np.isin(clc, cc["natural_open"])
+    L["landcover_ok"] = ok
+    L["landscape"] = L["_landscape"] if v["landscape"] else np.zeros_like(ok)
+
+
+LADDER = [
+    ("S1_landcover", ["landcover_ok"]),
+    ("S2_setbacks", ["habitat_setback", "dwelling_setback", "infrastructure_setback"]),
+    ("S3_nature", ["nature"]),
+    ("S4_landscape", ["landscape"]),
+    ("S5_risk", ["risk"]),
+    ("S6_servitudes", ["aviation", "slope", "radar"]),
+]
+
+
+def ladder(L, cell_km2):
+    elig = L["inside"] & L["landcover_ok"]
+    out = {"S1_landcover": float(elig.sum() * cell_km2)}
+    for name, keys in LADDER[1:]:
+        for k in keys:
+            elig = elig & ~L[k]
+        out[name] = float(elig.sum() * cell_km2)
+    family = {k: float((L[k] & L["inside"]).sum() * cell_km2) for k in
+              ["habitat_setback", "dwelling_setback", "infrastructure_setback", "nature",
+               "landscape", "risk", "aviation", "slope", "radar"]}
+    return elig, out, family
+
+
+def place(cfg, grid, elig, villages):
+    p = cfg["placement"]
+    t = cfg["turbine"]
+    D = float(t["rotor_diameter_m"])
+    rows, cols = np.nonzero(elig)
+    if len(rows) == 0:
+        return {"n_turbines": 0, "n_parks": 0, "check_ok": True}
+    xs, ys = grid.xy(rows, cols)
+    score = seed_scores(elig, rows, cols, grid.res, float(p["seed_radius_m"]))
+    hz = Horizon(villages, D, p["horizon_radius_m"], p["min_free_azimuth_deg"])
+    spacing = p["spacing_rotor_diameters"] * D
+    tree = cKDTree(np.c_[xs, ys])
+    idx, pid, refused = place_parks(xs, ys, score, spacing, link=p["link_m"],
+                                    n_min=p["min_turbines"], small_groups=p["small_groups"],
+                                    horizon=hz, tree=tree)
+    chk = check_layout(xs[idx], ys[idx], pid, spacing,
+                       n_min=min_group(p["min_turbines"], p["small_groups"]),
+                       villages=villages, rotor_diameter=D, radius=p["horizon_radius_m"],
+                       min_free_deg=p["min_free_azimuth_deg"])
+    if not chk["ok"]:
+        raise RuntimeError(f"layout breaks its own rules: {chk}")
+    return {"n_turbines": int(len(idx)), "n_parks": int(len(np.unique(pid))) if len(pid) else 0,
+            "refused_by_horizon": int(refused), "check_ok": chk["ok"],
+            "xy": np.c_[xs[idx], ys[idx]]}
+
+
+def set_override(cfg, item):
+    key, value = item.split("=", 1)
+    d = cfg
+    parts = key.split(".")
+    for k in parts[:-1]:
+        d = d[k]
+    d[parts[-1]] = yaml.safe_load(value)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=str(ROOT / "config.yaml"))
+    ap.add_argument("--regions", default=str(ROOT / "resources" / "regions.gpkg"))
+    ap.add_argument("--region", required=True)
+    ap.add_argument("--variant", nargs="+", default=["walloon", "generic", "generic_nolandscape"])
+    ap.add_argument("--override", nargs="*", default=[])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--save-raster", action="store_true")
+    ap.add_argument("--no-placement", action="store_true")
+    a = ap.parse_args()
+
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[logging.FileHandler(out / f"{a.region}.log", "w"),
+                                  logging.StreamHandler()])
+    cfg = yaml.safe_load(open(a.config))
+    for item in a.override:
+        set_override(cfg, item)
+
+    regions = gpd.read_file(a.regions).set_index("region").to_crs(3035)
+    geom = regions.loc[a.region, "geometry"]
+    grid = Grid(geom, cfg["res"], cfg["margin_m"])
+    cell_km2 = grid.res ** 2 / 1e6
+    logger.info("region %s: %.0f km2, grid %s", a.region, geom.area / 1e6, grid.shape)
+
+    result = {"region": a.region, "country": regions.loc[a.region, "country"],
+              "area_km2": round(geom.area / 1e6, 1), "overrides": a.override, "variants": {}}
+    p_nom = cfg["turbine"]["p_nom_mw"]
+    allow = (1 - cfg["residual_allowance"]["ornithology"]) * (1 - cfg["residual_allowance"]["partial_constraints"])
+    L = build_layers(cfg, geom, grid)
+    for variant in a.variant:
+        t0 = time.time()
+        set_variant(cfg, L, variant)
+        result["s0_pypsa_eur_km2"] = round(float((L["s0"] & L["inside"]).sum() * cell_km2), 1)
+        elig, lad, fam = ladder(L, cell_km2)
+        r = {"ladder_km2": {k: round(v, 1) for k, v in lad.items()},
+             "family_km2": {k: round(v, 1) for k, v in fam.items()},
+             "n_villages": int(len(L["villages"]))}
+        area = lad["S6_servitudes"]
+        r["area_x_density_mw"] = {k: round(area * d, 0) for k, d in cfg["densities_mw_km2"].items()}
+        if not a.no_placement:
+            pl = place(cfg, grid, elig, L["villages"])
+            xy = pl.pop("xy", None)
+            r["placement"] = pl
+            r["gross_mw"] = round(pl["n_turbines"] * p_nom, 0)
+            r["net_mw"] = round(pl["n_turbines"] * p_nom * allow, 0)
+            if xy is not None and len(xy):
+                pd.DataFrame(xy, columns=["x", "y"]).to_csv(out / f"{a.region}_{variant}_turbines.csv",
+                                                            index=False, float_format="%.0f")
+        if a.save_raster:
+            with rasterio.open(out / f"{a.region}_{variant}_eligible.tif", "w", driver="GTiff",
+                               height=grid.shape[0], width=grid.shape[1], count=1, dtype="uint8",
+                               crs=grid.crs, transform=grid.transform, compress="deflate") as dst:
+                dst.write(elig.astype(np.uint8), 1)
+        r["seconds"] = round(time.time() - t0)
+        result["variants"][variant] = r
+        logger.info("%s %s: %s", a.region, variant, json.dumps(r))
+    (out / f"{a.region}.json").write_text(json.dumps(result, indent=1))
+
+
+if __name__ == "__main__":
+    main()

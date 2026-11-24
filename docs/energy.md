@@ -817,6 +817,45 @@ also had no Norwegian setback rule and adopted 500 m from comparable countries
 (JRC109698 Annex 1; Sweden's there is 1,000 m, so the proxy is on the strict side).
 Balkan countries: PyPSA-Eur's potential (logged as "no cap").
 
+**Cross-check with the pypsa-wal method** (user, 2026-11-23; `workflow_onwind_eu/`, not
+read by the model): pypsa-wal's `workflow_onwind_wal` (Walloon Cadre de référence 2024
+setbacks for a 4 MW / 185 m turbine, nature, landscape, flood, slope, aviation, radar;
+machines placed 5 D apart in parks with the 130° open-horizon rule; 25 % allowance for
+unmapped constraints) transposed to European data (GHSL R2023A, OSM, WDPA Nov 2026,
+GLO-90, JRC flood RP100, OurAirports, OPERA), proxies calibrated on Wallonia (within
+15 % of the Walloon workflow's own result there; method, data, calibration in
+`workflow_onwind_eu/README.md`). Net GW, the same rules in every country; `walloon` =
+Walloon zoning everywhere (farmland only near motorways / railways / waterways, no
+natural land), `generic` = farmland, conifers and open natural land everywhere,
+`no landscape` = generic without IUCN V / AONB / NSA areas:
+
+| GW | walloon | generic | no landscape | ENSPRESO high restr. / reference / low restr. |
+|---|---|---|---|---|
+| BE | 8.5 | 17.1 | 17.1 | 1.0 / 18.5 / 24.1 |
+| DE | 130.3 | 279.2 | 366.1 | 86.1 / 144.1 / 462.5 |
+| DK | 21.9 | 64.8 | 65.0 | 12.6 / 54.7 / 83.0 |
+| FR | 137.7 | 440.4 | 540.0 | 296.0 / 906.4 / 1051.2 |
+| GB | 67.8 | 256.6 | 329.4 | 165.9 / 230.0 / 436.4 |
+| IE | 16.9 | 99.6 | 99.6 | 70.9 / 146.5 / 163.5 |
+| LU | 1.0 | 2.1 | 2.1 | 0.2 / 1.9 / 2.4 |
+| NL | 13.3 | 16.6 | 16.6 | 3.9 / 48.9 / 48.9 |
+| NO | 26.6 | 595.0 | 621.9 | (model cap: proxy SE, 115.5) |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 636.5 / 1550.8 / 2272.0 |
+
+Wallonia alone: 6.1 (walloon) and 13.2 (generic) against ENSPRESO 14.6 and the Walloon
+workflow's 6.25. Reading: the method agrees with ENSPRESO's reference where its generic
+rules match ENSPRESO's land classes (BE, DK, GB, IE between generic and reference), the
+Walloon zoning law cuts every country to a quarter of ENSPRESO, and three countries
+stand apart: FR (ENSPRESO 906 vs at most 540, with a similar 500 m setback: ENSPRESO
+keeps more land, the reason is not traced), NL (16.6 vs 48.9 with the same 400 m: ENSPRESO
+measures it from settlements, the Walloon rule from every dwelling, farms included, and
+the Dutch countryside is dotted with them), DE (generic 279-366 vs reference 144:
+ENSPRESO's German setbacks for large turbines are 1 000 m in most Länder, 700-1 250 m
+elsewhere, JRC109698 Table 2, against 400 m from dwellings here). The
+placed-machine density (net 11 MW/km² of eligible land in DE) is about twice ENSPRESO's
+5 MW/km². PyPSA-Eur's default eligibility rebuilt on the same grid matches the model's
+own potential within 1-8 %.
+
 **One limit, spread over the nodes** (`scale_onshore_potentials`, user 2026-11-19): after
 2030, where a country's cap is below the sum of its per-node, per-class onshore
 potentials, every one of them is multiplied by cap / sum, before existing capacity is

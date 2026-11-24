@@ -1,0 +1,5 @@
+data/
+resources/
+results/
+logs/
+*.log

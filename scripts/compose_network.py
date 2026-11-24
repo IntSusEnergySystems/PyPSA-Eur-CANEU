@@ -232,11 +232,16 @@ if __name__ == "__main__":
 
     # base-year dispatch on existing capacities (existing_only, user 2026-11-23)
     if params.existing_only["enable"]:
-        from scripts._existing_only import add_co2_price, freeze_to_existing
+        from scripts._existing_only import (
+            add_co2_price,
+            add_fuel_price_by_country,
+            freeze_to_existing,
+        )
 
         if foresight != "myopic" or len(horizons) != 1:
             raise ValueError("existing_only: myopic foresight with one planning horizon")
         freeze_to_existing(n)
+        add_fuel_price_by_country(n, params.existing_only["fuel_prices_by_country"])
         if params.existing_only["co2_price"] is not None:
             add_co2_price(
                 n,

@@ -70,6 +70,19 @@ def build_existing_heating():
 
     existing_heating.index = cc.convert(existing_heating.index, to="iso2")
 
+    # PyPSA-Eur-CANEU `existing_only.existing_heating_file`: whole-country rows (GW of
+    # heat output) replacing the study's values, e.g. CH and NO, which it lacks
+    override_fn = snakemake.input.get("existing_heating_override")
+    if override_fn:
+        from scripts._existing_only import replace_heating_rows
+
+        override = pd.read_csv(override_fn, comment="#", index_col=0)
+        existing_heating = replace_heating_rows(existing_heating, override * 1e3)
+        logger.info(
+            f"existing heating replaced for {list(override.index)} [MW]:\n"
+            f"{existing_heating.loc[override.index]}"
+        )
+
     # coal and oil boilers are assimilated to oil boilers
     existing_heating["oil boiler"] = (
         existing_heating["oil boiler"] + existing_heating["coal boiler"]

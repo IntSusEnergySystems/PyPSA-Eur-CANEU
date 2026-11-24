@@ -177,3 +177,59 @@ def test_waste_to_energy_file():
     factor = (d["waste to energy co2"] / d["waste to energy fuel"]).dropna()
     # between the municipal (91.7 t/TJ) and industrial (143 t/TJ) IPCC factors
     assert factor.between(0.329, 0.517).all()  # rounding of small values
+
+
+def test_replace_heating_rows():
+    from scripts._existing_only import replace_heating_rows
+
+    existing = pd.DataFrame(
+        {"gas boiler": [10.0, 0.0], "air heat pump": [1.0, 2.0]}, index=["DE", "NO"]
+    )
+    out = replace_heating_rows(existing, pd.DataFrame({"gas boiler": [0.5]}, index=["NO"]))
+    assert out.loc["NO"].tolist() == [0.5, 0.0]
+    assert out.loc["DE"].tolist() == [10.0, 1.0]
+    out = replace_heating_rows(existing, pd.DataFrame({"x": [1.0]}, index=["CH"]).iloc[:, :0])
+    assert out.loc["CH"].tolist() == [0.0, 0.0]  # new country
+    with pytest.raises(ValueError):
+        replace_heating_rows(existing, pd.DataFrame({"heat": [1.0]}, index=["NO"]))
+
+
+def test_plant_efficiencies():
+    from scripts._existing_only import plant_efficiencies
+
+    df = pd.DataFrame(
+        {
+            "Fueltype": ["lignite", "lignite", "lignite", "coal", "nuclear"],
+            "Capacity": [1000.0, 500.0, 300.0, 200.0, 1000.0],
+            "Efficiency": [0.43, None, 0.35, None, 0.33],
+            "grouping_year": [2020, 2020, 2020, 2020, 2020],
+            "resource_class": [0, 0, 0, 0, 0],
+            "bus": ["DE0", "DE0", "PL0", "DE0", "DE0"],
+        }
+    )
+    eff = plant_efficiencies(df, pd.Series({"lignite": 0.33, "coal": 0.356}))
+    assert eff.loc[(2020, "lignite", 0), "DE0"] == pytest.approx((430 + 165) / 1500)
+    assert eff.loc[(2020, "lignite", 0), "PL0"] == pytest.approx(0.35)
+    assert eff.loc[(2020, "coal", 0), "DE0"] == pytest.approx(0.356)
+    assert "nuclear" not in eff.index.get_level_values("Fueltype")
+
+
+def test_fuel_price_by_country():
+    from scripts._existing_only import add_fuel_price_by_country
+
+    n = pypsa.Network()
+    n.set_snapshots([0])
+    n.add("Bus", "EU lignite", carrier="lignite")
+    n.add("Bus", "DE0", carrier="AC", country="DE")
+    n.add("Bus", "CZ0", carrier="AC", country="CZ")
+    n.add("Generator", "EU lignite", bus="EU lignite", carrier="lignite",
+          marginal_cost=8.6)
+    n.add("Link", "DE lig", bus0="EU lignite", bus1="DE0", carrier="lignite",
+          marginal_cost=1.0)
+    n.add("Link", "CZ lig", bus0="EU lignite", bus1="CZ0", carrier="lignite",
+          marginal_cost=1.0)
+    add_fuel_price_by_country(n, {"lignite": {"CZ": 6.7}})
+    assert n.links.at["CZ lig", "marginal_cost"] == pytest.approx(1.0 - 1.9)
+    assert n.links.at["DE lig", "marginal_cost"] == 1.0
+    with pytest.raises(ValueError):
+        add_fuel_price_by_country(n, {"coal": {"PL": 12.0}})

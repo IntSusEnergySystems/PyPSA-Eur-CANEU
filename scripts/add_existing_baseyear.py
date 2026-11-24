@@ -182,9 +182,14 @@ def add_power_capacities_installed_before_baseyear(
     spatial: SimpleNamespace,
     solar_rooftop_ratio: float | pd.Series = 0.5,
     capacity_overrides: pd.DataFrame | None = None,
+    use_plant_efficiencies: bool = False,
 ) -> None:
     """
     Add power generation capacities installed before base year.
+
+    ``use_plant_efficiencies`` (``existing_only.plant_efficiencies``): fossil plants
+    take the capacity-weighted efficiency of their plants (powerplantmatching) per
+    node and vintage instead of the cost data's single value.
 
     Parameters
     ----------
@@ -335,6 +340,23 @@ def add_power_capacities_installed_before_baseyear(
         aggfunc="mean",  # currently taken mean for clustering lifetimes
     )
 
+    plant_eff = None
+    if use_plant_efficiencies:
+        from scripts._existing_only import PLANT_EFFICIENCY_CARRIERS, plant_efficiencies
+
+        default = pd.Series(
+            {c: costs.at[c, "efficiency"] for c in PLANT_EFFICIENCY_CARRIERS}
+        )
+        plant_eff = plant_efficiencies(df_agg, default)
+        summary = (
+            plant_eff.stack()
+            .groupby(level="Fueltype")
+            .describe()[["mean", "min", "max"]]
+            .round(3)
+        )
+        logger.info(f"existing_only: plant efficiencies by carrier\n{summary}\n"
+                    f"cost data: {default.round(3).to_dict()}")
+
     carrier = {
         "OCGT": "gas",
         "CCGT": "gas",
@@ -440,6 +462,15 @@ def add_power_capacities_installed_before_baseyear(
                 new_capacity = capacity.loc[new_build.str.replace(name_suffix, "")]
 
                 if generator != "urban central solid biomass CHP":
+                    eff = costs.at[generator, "efficiency"]
+                    if plant_eff is not None and (
+                        (grouping_year, generator, resource_class) in plant_eff.index
+                    ):
+                        eff = (
+                            plant_eff.loc[(grouping_year, generator, resource_class)]
+                            .reindex(new_capacity.index)
+                            .fillna(eff)
+                        )
                     n.add(
                         "Link",
                         new_capacity.index,
@@ -448,14 +479,14 @@ def add_power_capacities_installed_before_baseyear(
                         bus1=new_capacity.index,
                         bus2="co2 atmosphere",
                         carrier=generator,
-                        marginal_cost=costs.at[generator, "efficiency"]
+                        marginal_cost=eff
                         * costs.at[generator, "VOM"],  # NB: VOM is per MWel
-                        capital_cost=costs.at[generator, "efficiency"]
+                        capital_cost=eff
                         * costs.at[
                             generator, "capital_cost"
                         ],  # NB: fixed cost is per MWel
-                        p_nom=new_capacity / costs.at[generator, "efficiency"],
-                        efficiency=costs.at[generator, "efficiency"],
+                        p_nom=new_capacity / eff,
+                        efficiency=eff,
                         efficiency2=costs.at[carrier[generator], "CO2 intensity"],
                         build_year=grouping_year,
                         lifetime=lifetime_assets.loc[new_capacity.index],
@@ -898,6 +929,10 @@ def main(
             read_capacity_overrides(inputs.renewable_capacities)
             if getattr(inputs, "renewable_capacities", None)
             else None
+        ),
+        use_plant_efficiencies=bool(
+            (getattr(params, "existing_only", None) or {}).get("enable")
+            and params.existing_only.get("plant_efficiencies")
         ),
     )
 

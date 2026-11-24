@@ -151,3 +151,58 @@ def add_co2_price(
         f"{applied.round(3).to_dict()}"
     )
     return applied
+
+
+def replace_heating_rows(existing: pd.DataFrame, override: pd.DataFrame) -> pd.DataFrame:
+    """Replace whole countries (rows) of the building heating stock; technologies
+    missing from ``override`` are set to 0, countries not listed are kept."""
+    unknown = override.columns.difference(existing.columns)
+    if len(unknown):
+        raise ValueError(f"existing_heating_file: unknown technologies {list(unknown)}")
+    out = existing.copy()
+    for c in override.index:
+        out.loc[c] = override.loc[c].reindex(existing.columns).fillna(0.0)
+    return out
+
+
+PLANT_EFFICIENCY_CARRIERS = ("coal", "lignite", "CCGT", "OCGT", "oil")
+
+
+def plant_efficiencies(
+    df_agg: pd.DataFrame, default: pd.Series, carriers=PLANT_EFFICIENCY_CARRIERS
+) -> pd.DataFrame:
+    """Capacity-weighted electrical efficiency per (grouping_year, Fueltype,
+    resource_class) x bus, from the plants' own efficiency (powerplantmatching
+    ``Efficiency``); plants without one count at ``default[Fueltype]`` (the cost
+    data). Only ``carriers``; other fuel types are absent from the result."""
+    d = df_agg[df_agg.Fueltype.isin(carriers)].copy()
+    eff = d.Efficiency.where(d.Efficiency > 0).fillna(d.Fueltype.map(default))
+    d["weighted"] = eff * d.Capacity
+    keys = ["grouping_year", "Fueltype", "resource_class"]
+    num = d.pivot_table(index=keys, columns="bus", values="weighted", aggfunc="sum")
+    den = d.pivot_table(index=keys, columns="bus", values="Capacity", aggfunc="sum")
+    return num / den
+
+
+def add_fuel_price_by_country(n: pypsa.Network, prices: dict) -> pd.Series:
+    """``prices`` = {carrier: {country: EUR/MWh_th}}. The links of that carrier
+    (power plants) in a listed country pay the difference between the country's
+    price and the fuel generator's (the network's single price for that fuel) on
+    each MWh of fuel. Returns the adjustment per link."""
+    out = []
+    for carrier, by_country in (prices or {}).items():
+        gens = n.generators[n.generators.carrier == carrier]
+        if gens.empty:
+            raise ValueError(f"fuel_prices_by_country: no '{carrier}' fuel generator")
+        base = gens.groupby("bus").marginal_cost.mean()
+        links = n.links[(n.links.carrier == carrier) & n.links.bus0.isin(base.index)]
+        country = links.bus1.map(n.buses.country).fillna(links.bus1.str[:2])
+        price = country.map(pd.Series(by_country, dtype=float))
+        delta = (price - links.bus0.map(base)).dropna()
+        n.links.loc[delta.index, "marginal_cost"] += delta
+        logger.info(
+            f"existing_only: {carrier} price by country (EUR/MWh_th, base "
+            f"{base.round(2).to_dict()}): {by_country}"
+        )
+        out.append(delta)
+    return pd.concat(out) if out else pd.Series(dtype=float)

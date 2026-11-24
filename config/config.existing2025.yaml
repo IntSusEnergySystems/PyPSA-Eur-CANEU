@@ -72,6 +72,27 @@ existing_only:
   # must-burn in waste CHPs, the rest of the plastics carbon stays in products
   waste_to_energy_file: data/waste_to_energy_2023.csv
   gb_load_dukes: true
+  # CH and NO lack boilers and direct electric heaters in upstream's stock (EC study,
+  # EU28, 2012): BFE 2024 (CH), NVE/Energifakta 2024 + SSB 2023 (NO), sized like the
+  # other countries (scripts/build_existing_heating_ch_no.py) (user, 2026-11-24)
+  existing_heating_file: data/existing_heating_2025_ch_no.csv
+  # fossil plants at their own efficiency (powerplantmatching) (user, 2026-11-24)
+  plant_efficiencies: true
+  # lignite by ENTSO-E ERAA 2025 price group (EUR2024/GJ x 3.6; group 2 = the
+  # network price, data/custom_costs_existing2025.csv)
+  fuel_prices_by_country:
+    lignite:
+      BG: 6.70  # group 1, 1.86 EUR/GJ
+      CZ: 6.70
+      SI: 11.34  # group 3, 3.15 EUR/GJ
+      RO: 11.34
+      HU: 11.34
+      GR: 14.83  # group 4, 4.12 EUR/GJ
+
+# 2025 fuel prices: coal (EC, CIF ARA), gas (EC, TTF), oil (World Bank Brent), lignite
+# (ERAA 2025 group 2) instead of technology-data's TYNDP 2024 projections
+costs:
+  custom_cost_fn: data/custom_costs_existing2025.csv
 
 industry:
   waste_to_energy: true

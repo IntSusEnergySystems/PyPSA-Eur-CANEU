@@ -1742,7 +1742,10 @@ existing_only:
   renewable_capacities_file:
   co2_price:
   co2_price_shares: {}
+  fuel_prices_by_country: {}
   waste_to_energy_file:
+  existing_heating_file:
+  plant_efficiencies: false
   gb_load_dukes: false
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#import_limits_cf

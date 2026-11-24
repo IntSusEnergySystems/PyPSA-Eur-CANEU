@@ -27,8 +27,53 @@ user, 2026-11-24): upstream's defaults would give 82 GW of V2G.
 - **Conventional plants, hydro, pumped storage**: powerplantmatching (data archive
   0.8.1), lifetimes as upstream; nuclear from `data/nuclear_fleet.csv` (official per
   reactor, `nuclear_fleet`, as in the PatEx runs).
+- **Plant efficiencies** (`existing_only.plant_efficiencies`): upstream gives every
+  existing coal, lignite, CCGT, OCGT and oil plant technology-data's single efficiency
+  (lignite 0.33, coal 0.356). In a dispatch run that makes each fleet one price step:
+  with these values lignite came out dearer than hard coal everywhere at 74 EUR/t (first
+  solve, 2026-11-24). Each node and vintage now takes the capacity-weighted efficiency
+  of its plants (powerplantmatching `Efficiency`, net; plants without one count at
+  technology-data's value), `plant_efficiencies` in `scripts/_existing_only.py`.
+- **Fuel prices 2025** (`costs.custom_cost_fn: data/custom_costs_existing2025.csv`,
+  replacing technology-data's TYNDP 2024 projections for 2025):
+  | Fuel | EUR/MWh_th | Source |
+  |---|---|---|
+  | Gas | 36.0 | European Commission DG ENER, Quarterly Report on European Gas Markets Q4 2025: 2025 average TTF day-ahead (World Bank Pink Sheet: 36.1) |
+  | Hard coal | 12.47 | DG ENER, Quarterly Report on European Electricity Markets Q4 2025: 2025 spot CIF ARA 87 EUR/t, at 25.12 GJ/t (6000 kcal/kg NAR) |
+  | Oil | 36.18 | World Bank Pink Sheet (annual, 6 January 2026): Brent 69.04 USD/bbl, ECB 2025 average 1.1300 USD/EUR, technology-data's conversion (0.564 bbl/MWh, +5 % heavy oil) |
+  | Lignite | 6.70 / 8.60 / 11.34 / 14.83 | ENTSO-E ERAA 2025, Annex 1, Table 8 (ACER Decision 06/2026, Annex Ib): groups 1 (BG, CZ), 2 (DE, PL, SK, IE; the network price), 3 (SI, RO, HU), 4 (GR), 1.86 / 2.39 / 3.15 / 4.12 EUR2024/GJ, constant 2028–2035; no earlier year is published, so the 2028 value is used |
+
+  Lignite has one EU supply bus: the other groups pay the difference on their plants'
+  marginal cost (`existing_only.fuel_prices_by_country`, `add_fuel_price_by_country`).
 - **Building and district heating**: upstream's existing heating stock
-  (`build_existing_heating_distribution`).
+  (`build_existing_heating_distribution`; EC study "Mapping and analyses of the current
+  and future heating/cooling fuel deployment", 2016, stock of 2012, EU28). It has no
+  boilers or direct electric heaters for CH and NO: in the first solve their heat went
+  unserved (33 TWh CH, 8 TWh NO). `existing_only.existing_heating_file`
+  (`data/existing_heating_2025_ch_no.csv`, built by
+  `scripts/build_existing_heating_ch_no.py`) replaces their rows: capacity per
+  technology = m × peak × share, with
+  - share = heat delivered per technology in buildings (district heat and solar
+    thermal excluded), fuel use × technology-data boiler efficiencies:
+    - CH: **BFE, Analyse des schweizerischen Energieverbrauchs 2000–2024 nach
+      Verwendungszwecken (Prognos/TEP/Infras, October 2025)**, 2024, households by
+      heating system (Tab. 20, 22) and all buildings (Tab. 45, 46); the rest of the
+      buildings (services, industry buildings) has no split by system and takes the
+      households' heat-pump ratio of ambient heat to electricity. Air / ground split:
+      upstream's CH proportion;
+    - NO: heat pumps 21.9 TWh heat from 9.5 TWh electricity in 2024 (**NVE estimate,
+      Energifakta Norge "Varmeforsyning", Ministry of Energy, updated 16.09.2025**);
+      direct electric heating = the run's electricity for space heating and hot water
+      (`energy_totals.csv`) minus those 9.5 TWh; fuels from **SSB table 11561 (energy
+      balance), 2023**, households and services; air / ground split from installed
+      capacity in **NVE Rapport 60/2016**;
+  - peak = the country's peak decentral heat load in the run (weather 2023);
+  - m = 1.65, the median ratio of upstream's stock to that peak over the 26 countries
+    the EC study covers (most lie between 1.2 and 2.1).
+
+  Check: CH heat pumps 5.4 GW against 6.68 GW of installed heating power (BFE,
+  Schweizerische Gesamtenergiestatistik 2024, Tab. 35). The other countries keep the
+  2012 stock; their heat shedding in the first solve was ≤ 1 TWh each.
 - **Grid**: as built (`electricity.transmission_limit: v1.0`).
 
 ## Freeze (`existing_only.enable`, `freeze_to_existing` in `compose_network`)

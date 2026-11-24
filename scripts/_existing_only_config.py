@@ -36,6 +36,13 @@ class ExistingOnlyConfig(BaseModel):
         description="{carrier prefix: share of its CO2 under the ETS}; longest prefix "
         "wins; emitters not listed: 1 (power, district heat, industry, refineries).",
     )
+    fuel_prices_by_country: dict[str, dict[str, float]] = Field(
+        default_factory=dict,
+        description="{fuel carrier: {country: EUR/MWh_th}}: the power plants of that "
+        "carrier in those countries pay this fuel price instead of the network's "
+        "single one (difference added to the link marginal cost), e.g. lignite "
+        "price groups.",
+    )
     waste_to_energy_file: str | None = Field(
         None,
         description="CSV `country, waste to energy fuel [TWh], waste to energy co2 "
@@ -43,6 +50,21 @@ class ExistingOnlyConfig(BaseModel):
         "waste CHPs (as `patex.waste_to_energy`, without PatEx); the rest of the "
         "naphtha carbon stays in products (no `HVC to air`). Needs "
         "`industry.waste_to_energy` and `sector.regional_oil_demand`.",
+    )
+    existing_heating_file: str | None = Field(
+        None,
+        description="CSV `country, gas boiler, coal boiler, oil boiler, resistive "
+        "heater, air heat pump, ground heat pump, biomass boiler` [GW heat output]: "
+        "replaces those countries' rows of upstream's building heating stock "
+        "(`existing_heating_raw.csv`, EC study, 2012) in "
+        "`build_existing_heating_distribution`.",
+    )
+    plant_efficiencies: bool = Field(
+        False,
+        description="Existing coal, lignite, CCGT, OCGT and oil plants take the "
+        "capacity-weighted efficiency of their plants (powerplantmatching "
+        "`Efficiency`) per node and vintage instead of the cost data's single "
+        "value; plants without one count at the cost data's value.",
     )
     gb_load_dukes: bool = Field(
         False,

@@ -72,8 +72,38 @@ user, 2026-11-24): upstream's defaults would give 82 GW of V2G.
     the EC study covers (most lie between 1.2 and 2.1).
 
   Check: CH heat pumps 5.4 GW against 6.68 GW of installed heating power (BFE,
-  Schweizerische Gesamtenergiestatistik 2024, Tab. 35). The other countries keep the
-  2012 stock; their heat shedding in the first solve was ≤ 1 TWh each.
+  Schweizerische Gesamtenergiestatistik 2024, Tab. 35).
+
+  **Since `heating_stock` (all countries, 2026-11-24).** With the CH/NO rows alone,
+  2.8 TWh of heat stayed unserved at peak hours (PL 1.0, CZ 0.4, SK 0.2 TWh, then
+  IT, SE, LU, NL, IE...), almost all on rural buses, for two reasons: upstream splits
+  the country stock between rural and urban decentral heat by the urban population
+  share without removing the district-heated part of the towns (PL at peak: rural
+  short by 7.3 GW, urban decentral 8.1 GW spare; NL 1.6 / 24.6 GW), and some 2012
+  totals are below today's peak (CZ, SK, IE, LU). The 2012 mix is also out of date
+  (JRC-IDEES, PL households: coal 5.4 → 3.1 million, heat pumps 0.15 → 0.96 million
+  from 2012 to 2023), and upstream merges coal boilers into oil boilers.
+  `heating_stock` (`scripts/_heating_stock.py`, in `add_existing_baseyear`) now
+  sizes every residential / services rural and urban decentral heat bus at
+  `peak_multiplier` (1.65, the m above) × its own peak heat load, split by its
+  country's shares of useful heat (`data/heating_stock_shares_2023.csv`, built by
+  `scripts/build_heating_stock_shares.py`):
+  - EU27: **JRC-IDEES 2023 (v2023-1.00, JRC, CC BY 4.0)**, year 2023, thermal energy
+    service of space and water heating, households (`RES_hh_tes`) + services
+    (`SER_hh_tes`); district heat and solar excluded. Solids → coal boiler (efficiency
+    = useful / final energy of solids, same sheets); LPG, diesel oil → oil boiler;
+    natural gas (incl. gas heat pumps) → gas boiler; biomass → biomass boiler;
+    geothermal → ground heat pump; advanced electric heating → heat pumps, split air /
+    ground with the country's 2012 proportion (EC study; JRC-IDEES does not split);
+    conventional electric heating and electric water heating → resistive heater;
+  - CH, NO: the rows above, normalised; GB: EC study 2012, normalised.
+
+  Heat pumps of urban decentral buses are air-sourced (upstream's sources); a
+  country's ground heat pumps go to its rural buses. Solid-fuel boilers are coal
+  boilers on the `EU coal` bus (coal CO2; decentral oil boiler costs and lifetime,
+  technology-data has no coal boiler); `heating_stock.coal_boilers: false` merges
+  them into oil as upstream. The capacity equals each technology's share of heat,
+  i.e. the same full-load hours for all of them.
 - **Grid**: as built (`electricity.transmission_limit: v1.0`).
 
 ## Freeze (`existing_only.enable`, `freeze_to_existing` in `compose_network`)

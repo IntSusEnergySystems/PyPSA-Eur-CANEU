@@ -27,6 +27,10 @@ differ: 400 m in Wallonia, 1 000 m in parts of Germany, 2 km in Scotland...).
      (grassland, moors, shrub, sparse vegetation) everywhere; no broad-leaved/mixed
      forest.
    - `generic_nolandscape`: `generic` without the landscape family.
+   - `national`: each jurisdiction's own rules (`national_rules` in `config.yaml`,
+     sources in `rules_research/`): distances from settlements and isolated
+     dwellings, admitted forest, Natura 2000 and landscape areas; Wallonia keeps its
+     zoning law; JRC ENSPRESO distances where the law sets none.
 3. Setbacks of the Walloon Cadre de référence 2024 for the reference turbine
    (NREL 4 MW, hub 110 m, rotor 150 m, tip 185 m): residential zones 500 + H/2 =
    592.5 m, dwellings 400 m, roads 1.5 × D/2, railways 50 m (high-speed 190 m),
@@ -86,10 +90,10 @@ the like-for-like Walloon case is `no_landscape`):
 The 15 % gap comes from step 1: CORINE at 250 m admits less land than the plan de
 secteur (4 919 vs 6 266 km²).
 
-## Results (2026-11-24, `results/nwe9/comparison/`)
+## Results (2026-11-24, `results/nwe9_v2/comparison/`, four variants)
 
 Country totals and their reading are in the fork's `docs/energy.md` ("Cross-check with
-the pypsa-wal method"). Run: 140 regions (139 NUTS2 + Wallonia), 21 min on 6 local
+the pypsa-wal method"). Run: 140 regions (139 NUTS2 + Wallonia), 24 min on 6 local
 processes, <= 5 GB and 100 s per region. Check: PyPSA-Eur's default eligibility rebuilt on
 this grid gives 92-100 % of the model's own onshore potential per country.
 ENSPRESO is matched per country (its NUTS2 codes are NUTS 2013: FR, GB, IE regions

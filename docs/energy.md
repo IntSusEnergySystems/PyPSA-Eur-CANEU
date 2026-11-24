@@ -827,20 +827,33 @@ GLO-90, JRC flood RP100, OurAirports, OPERA), proxies calibrated on Wallonia (wi
 `workflow_onwind_eu/README.md`). Net GW, the same rules in every country; `walloon` =
 Walloon zoning everywhere (farmland only near motorways / railways / waterways, no
 natural land), `generic` = farmland, conifers and open natural land everywhere,
-`no landscape` = generic without IUCN V / AONB / NSA areas:
+`no landscape` = generic without IUCN V / AONB / NSA areas, `national` = each
+jurisdiction's own rules (German Land, UK nation, Belgian region, else country; user
+2026-11-24): distances from settlements and from isolated dwellings, admitted forest,
+landscape areas, per `national_rules` in `workflow_onwind_eu/config.yaml` with their
+sources (research notes in `workflow_onwind_eu/rules_research/`). Where the law sets no
+distance (noise limits or local planning: NL, Flanders, LU, IE, England, Wales,
+Scotland, NO) the JRC ENSPRESO value is used; Bavaria 1 000 m instead of 10 H; forest
+outside Germany conifers only; Natura 2000 excluded (user's choices):
 
-| GW | walloon | generic | no landscape | ENSPRESO high restr. / reference / low restr. |
-|---|---|---|---|---|
-| BE | 8.5 | 17.1 | 17.1 | 1.0 / 18.5 / 24.1 |
-| DE | 130.3 | 279.2 | 366.1 | 86.1 / 144.1 / 462.5 |
-| DK | 21.9 | 64.8 | 65.0 | 12.6 / 54.7 / 83.0 |
-| FR | 137.7 | 440.4 | 540.0 | 296.0 / 906.4 / 1051.2 |
-| GB | 67.8 | 256.6 | 329.4 | 165.9 / 230.0 / 436.4 |
-| IE | 16.9 | 99.6 | 99.6 | 70.9 / 146.5 / 163.5 |
-| LU | 1.0 | 2.1 | 2.1 | 0.2 / 1.9 / 2.4 |
-| NL | 13.3 | 16.6 | 16.6 | 3.9 / 48.9 / 48.9 |
-| NO | 26.6 | 595.0 | 621.9 | (model cap: proxy SE, 115.5) |
-| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 636.5 / 1550.8 / 2272.0 |
+| GW | walloon | generic | no landscape | national | ENSPRESO high restr. / reference / low restr. |
+|---|---|---|---|---|---|
+| BE | 8.5 | 17.1 | 17.1 | 7.7 | 1.0 / 18.5 / 24.1 |
+| DE | 130.3 | 279.2 | 366.1 | 313.3 | 86.1 / 144.1 / 462.5 |
+| DK | 21.9 | 64.8 | 65.0 | 24.3 | 12.6 / 54.7 / 83.0 |
+| FR | 137.7 | 440.4 | 540.0 | 481.1 | 296.0 / 906.4 / 1051.2 |
+| GB | 67.8 | 256.6 | 329.4 | 72.3 | 165.9 / 230.0 / 436.4 |
+| IE | 16.9 | 99.6 | 99.6 | 73.3 | 70.9 / 146.5 / 163.5 |
+| LU | 1.0 | 2.1 | 2.1 | 2.0 | 0.2 / 1.9 / 2.4 |
+| NL | 13.3 | 16.6 | 16.6 | 22.8 | 3.9 / 48.9 / 48.9 |
+| NO | 26.6 | 595.0 | 621.9 | 590.6 | (model cap: proxy SE, 115.5) |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 996.8 | 636.5 / 1550.8 / 2272.0 |
+
+National variant per jurisdiction: Flanders 1.5 and Northern Ireland 0.4 GW (600 m and
+1 500 m applied to every dwelling) are about at or below what is already built there,
+so these distances are stricter than practice; GB-SCT 22.8 GW rests on the JRC's 2 km
+(local recommendations, not in NPF4). DK 24.3 (740 m = 4 x total height from every
+neighbouring dwelling) is less than half of ENSPRESO's 54.7 (600 m from settlements).
 
 Wallonia alone: 6.1 (walloon) and 13.2 (generic) against ENSPRESO 14.6 and the Walloon
 workflow's 6.25. Reading: the method agrees with ENSPRESO's reference where its generic

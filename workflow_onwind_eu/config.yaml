@@ -71,6 +71,12 @@ variants:
     conifer_corridor_m: null
     natural_open: true
     landscape: false
+  national:              # each jurisdiction's own rules (national_rules below), generic land otherwise
+    rules: national
+    agri_corridor_m: null
+    conifer_corridor_m: null
+    natural_open: true
+    landscape: true        # overridden per jurisdiction
 
 # Settlement proxies from JRC GHSL built-up surface (R2023A, 2020, 100 m),
 # residential = total - non-residential, m2 of built surface per 100 m cell.
@@ -124,6 +130,53 @@ sources:
   glo90_dir: data/glo90/tiles
   airports: data/airports/airports.csv
   radars: resources/radars.csv                              # OPERA, status 1 (operational)
+
+# ---------------------------------------------------------------------------
+# National-law variant (user, 2026-11-24). Per jurisdiction (German Land, UK nation,
+# Belgian region, else country): distance from settlements (our GHSL residential
+# zones) and from isolated dwellings (GHSL dwelling cells), admitted forest
+# (none / conifer / all, CORINE 24 / 23-25), Natura 2000 and landscape areas
+# (exclude / allow). Rules researched 2026-11-24 (Haiku subagents; primary text
+# read where "read" is noted, else secondary). User's choices: where the law sets no
+# distance (noise or local planning only) the JRC ENSPRESO value (JRC109698 Table 2,
+# large turbines) is used for both; Bavaria 1 000 m (BauGB 249(9) cap, Bavaria's own
+# exemptions) instead of 10 H; forest outside Germany: conifers only; Natura 2000
+# excluded everywhere. Germany: BauGB 249(10) 2 x total height (370 m for 185 m) is
+# the floor to any dwelling (read); LSG open to wind until the WindBG targets are met,
+# BNatSchG 26(3) (read); forest per FA Wind "Windenergienutzung im Wald", 3rd ed.
+# Sept 2025 (zulaessig -> all, eingeschraenkt -> conifer, unzulaessig -> none).
+# Not law, kept as in the other variants: slope, airports, radars, flood, the Walloon
+# residual allowance.
+national_rules:
+  DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}       # no statute; planning orientation 700 m
+  DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
+  DE-BE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}       # no Land distance; 2 H
+  DE-BB: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # BbgWEAAbG 2022, s. 1
+  DE-HB: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: allow}
+  DE-HH: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: allow}
+  DE-HE: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # LEP Ziel (4th amendment 2021)
+  DE-MV: {settlement_m: 1000, dwelling_m: 800, forest: conifer, natura: exclude, landscape: allow}  # LPlG s. 9a(5)
+  DE-NI: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}   # Windenergieerlass 2021: 2 H
+  DE-NW: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}   # 1 000 m rule abolished 2023
+  DE-RP: {settlement_m: 900, dwelling_m: 500, forest: all, natura: exclude, landscape: allow}       # LEP IV 2023
+  DE-SL: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}
+  DE-SN: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}  # SaechsBO s. 84 (>= 5 dwellings)
+  DE-ST: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}
+  DE-SH: {settlement_m: 800, dwelling_m: 400, forest: none, natura: exclude, landscape: allow}      # LEP wind 2026 (press; 1 000 m towns)
+  DE-TH: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}  # ThuerBO 2022
+  FR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # C. env. L.515-44: 500 m from habitations
+  DK: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}      # 4 x total height to dwellings
+  BE-WAL: {settlement_m: 592.5, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude, zoning: walloon}  # Cadre 2024 + CoDT zoning
+  BE-VLG: {settlement_m: 600, dwelling_m: 600, forest: conifer, natura: exclude, landscape: allow}  # noise only; JRC 600 m
+  BE-BRU: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude}  # JRC: not allowed (radar)
+  NL: {settlement_m: 400, dwelling_m: 400, forest: conifer, natura: exclude, landscape: allow}      # noise only; JRC 400 m
+  LU: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
+  IE: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # 2019 draft not adopted; JRC 500 m
+  GB-ENG: {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude} # local plans; JRC 800 m; NP/AONB major development refused
+  GB-WLS: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 500 m; NP/AONB
+  GB-SCT: {settlement_m: 2000, dwelling_m: 2000, forest: conifer, natura: exclude, landscape: exclude} # JRC 2 000 m; NPF4 Policy 11: no wind in NP / NSA
+  GB-NIR: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude} # SPPS / PPS 18: 10 x rotor, >= 500 m
+  "NO": {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # no rule; JRC 500 m; landskapsvernomraade (unverified)
 
 # Walloon residual allowance (families without public geometry), multiplicative.
 residual_allowance:

@@ -209,8 +209,8 @@ def build_layers(cfg, region_geom, grid, variant=None):
     habitat = ndimage.binary_closing(core, structure=disk(rc)) if rc >= 1 else core
     habitat = ndimage.binary_fill_holes(habitat)
     L["habitat_zone"] = habitat
-    L["habitat_setback"] = grid.dist(habitat) <= sb["habitat_zone_m"]
-    L["dwelling_setback"] = grid.dist(dwell) <= sb["dwelling_m"]
+    L["_d_habitat"] = grid.dist(habitat)
+    L["_d_dwelling"] = grid.dist(dwell)
 
     lab, n = ndimage.label(habitat)
     sizes = np.bincount(lab.ravel()) * grid.res ** 2 / 1e4
@@ -254,11 +254,11 @@ def build_layers(cfg, region_geom, grid, variant=None):
     if pr["path"]:
         pa = read_vector(ROOT / pr["path"], grid, columns=["IUCN_CAT", "DESIG_ENG"])
         land = pa["IUCN_CAT"].isin(pr["landscape_iucn"]) | pa["DESIG_ENG"].isin(pr["landscape_designations"])
-        L["nature"] = natura | grid.burn(pa.geometry[~land])
+        L["_pa_nature"] = grid.burn(pa.geometry[~land])
         L["_landscape"] = grid.burn(pa.geometry[land])
     else:
         logger.warning("no national protected areas: nature = Natura 2000 only, no landscape layer")
-        L["nature"] = natura
+        L["_pa_nature"] = np.zeros(grid.shape, bool)
         L["_landscape"] = np.zeros(grid.shape, bool)
 
     # Risk, slope, aviation, radar.
@@ -281,11 +281,50 @@ def build_layers(cfg, region_geom, grid, variant=None):
     return L
 
 
-def set_variant(cfg, L, variant):
-    """Land cover under the variant's zoning rule, and the landscape family."""
+def jurisdiction(region):
+    """Rule-making level of a NUTS2 region: German Land, UK nation, Belgian region, else country."""
+    c = region[:2]
+    if c == "DE":
+        return "DE-" + {"1": "BW", "2": "BY", "3": "BE", "4": "BB", "5": "HB", "6": "HH",
+                        "7": "HE", "8": "MV", "9": "NI", "A": "NW", "B": "RP", "C": "SL",
+                        "D": "SN", "E": "ST", "F": "SH", "G": "TH"}[region[2]]
+    if c == "GB":
+        return {"L": "GB-WLS", "M": "GB-SCT", "N": "GB-NIR"}.get(region[2], "GB-ENG")
+    if c == "BE":
+        return {"1": "BE-BRU", "2": "BE-VLG", "3": "BE-WAL"}[region[2]]
+    return c
+
+
+FOREST_CODES = {"none": [], "conifer": [24], "all": [23, 24, 25]}
+
+
+def set_variant(cfg, L, variant, region=None):
+    """Land cover, setbacks, nature and landscape under the variant's rules.
+
+    Variants with ``rules: national`` take the settlement / dwelling distances, the
+    admitted forest types and the Natura 2000 / landscape treatment of the region's
+    jurisdiction from ``national_rules``; the others the Walloon values."""
     cc = cfg["corine"]
     v = cfg["variants"][variant]
     clc = L["_clc"]
+    sb = cfg["setbacks"]
+    if v.get("rules") == "national":
+        r = cfg["national_rules"][jurisdiction(region)]
+        settlement_m, dwelling_m = r["settlement_m"], r["dwelling_m"]
+        forest = FOREST_CODES[r["forest"]]
+        natura, landscape = r["natura"] == "exclude", r["landscape"] == "exclude"
+        L["_rule"] = {"jurisdiction": jurisdiction(region), **{k: r[k] for k in
+                      ["settlement_m", "dwelling_m", "forest", "natura", "landscape"]}}
+        if r.get("zoning"):   # the jurisdiction's own zoning law (Wallonia: CoDT corridors)
+            v = {**v, **{k: cfg["variants"][r["zoning"]][k]
+                         for k in ["agri_corridor_m", "conifer_corridor_m", "natural_open"]}}
+            L["_rule"]["zoning"] = r["zoning"]
+    else:
+        settlement_m, dwelling_m = sb["habitat_zone_m"], sb["dwelling_m"]
+        forest, natura, landscape = [], True, v["landscape"]
+        L["_rule"] = None
+    L["habitat_setback"] = L["_d_habitat"] <= settlement_m
+    L["dwelling_setback"] = L["_d_dwelling"] <= dwelling_m
     ok = np.isin(clc, cc["unconditional"])
     agri = np.isin(clc, cc["agriculture"])
     conif = np.isin(clc, cc["conifer"])
@@ -293,11 +332,12 @@ def set_variant(cfg, L, variant):
         agri &= (L["_dist_pic"] <= v["agri_corridor_m"]) | (L["_dist_econ"] <= v["agri_corridor_m"])
     if v["conifer_corridor_m"]:
         conif &= L["_dist_pic"] <= v["conifer_corridor_m"]
-    ok |= agri | conif
+    ok |= agri | conif | np.isin(clc, forest)
     if v["natural_open"]:
         ok |= np.isin(clc, cc["natural_open"])
     L["landcover_ok"] = ok
-    L["landscape"] = L["_landscape"] if v["landscape"] else np.zeros_like(ok)
+    L["nature"] = L["_pa_nature"] | (L["natura"] if natura else False)
+    L["landscape"] = L["_landscape"] if landscape else np.zeros_like(ok)
 
 
 LADDER = [
@@ -363,7 +403,7 @@ def main():
     ap.add_argument("--config", default=str(ROOT / "config.yaml"))
     ap.add_argument("--regions", default=str(ROOT / "resources" / "regions.gpkg"))
     ap.add_argument("--region", required=True)
-    ap.add_argument("--variant", nargs="+", default=["walloon", "generic", "generic_nolandscape"])
+    ap.add_argument("--variant", nargs="+", default=["walloon", "generic", "generic_nolandscape", "national"])
     ap.add_argument("--override", nargs="*", default=[])
     ap.add_argument("--out", required=True)
     ap.add_argument("--save-raster", action="store_true")
@@ -392,12 +432,12 @@ def main():
     L = build_layers(cfg, geom, grid)
     for variant in a.variant:
         t0 = time.time()
-        set_variant(cfg, L, variant)
+        set_variant(cfg, L, variant, a.region)
         result["s0_pypsa_eur_km2"] = round(float((L["s0"] & L["inside"]).sum() * cell_km2), 1)
         elig, lad, fam = ladder(L, cell_km2)
         r = {"ladder_km2": {k: round(v, 1) for k, v in lad.items()},
              "family_km2": {k: round(v, 1) for k, v in fam.items()},
-             "n_villages": int(len(L["villages"]))}
+             "n_villages": int(len(L["villages"])), "rule": L["_rule"]}
         area = lad["S6_servitudes"]
         r["area_x_density_mw"] = {k: round(area * d, 0) for k, d in cfg["densities_mw_km2"].items()}
         if not a.no_placement:

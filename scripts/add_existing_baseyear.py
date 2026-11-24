@@ -532,6 +532,9 @@ def add_power_capacities_installed_before_baseyear(
             ]
 
 
+HEATING_STOCK_THRESHOLD = 0.1  # MW, heating_stock
+
+
 def get_efficiency(
     heat_system: HeatSystem,
     carrier: str,
@@ -1005,7 +1008,13 @@ def main(
             heat_pump_source_types=params.heat_pump_sources,
             efficiency_file=inputs.heating_efficiencies,
             energy_totals_year=params["energy_totals_year"],
-            capacity_threshold=params.existing_capacities["threshold_capacity"],
+            # heating_stock: keep small buses whole (the 10 MW threshold applies per
+            # technology and vintage and emptied island / sparse buses)
+            capacity_threshold=(
+                HEATING_STOCK_THRESHOLD
+                if stock_cfg.get("enable")
+                else params.existing_capacities["threshold_capacity"]
+            ),
             use_electricity_distribution_grid=options["electricity_distribution_grid"],
             spatial=spatial,
             coal_boiler_efficiency=coal_boiler_efficiency,

@@ -143,15 +143,39 @@ their capacity optimised (sized to that amount). 2023 (demand year), 28 countrie
   municipal factor (composition not published).
 - Renewable (biogenic) waste burned for energy is not modelled in this run.
 
-## Validation (after the solve)
+## Validation
 
-Model emissions by sector against the inventory, in the scope the model covers
-(CRF 1.A without 1.A.1.c, 1.D.1, 2; without 1.B, 3.G/H, 5): power against the 2025
-early estimates (EEA approximated inventory 2025, DESNZ provisional 2025: UK electricity
-supply 36.7 MtCO2, SSB), other sectors against the 2023 final inventories (EEA
-"GovReg: National emissions reported to the UNFCCC", 2026 ver. 2.1). The EEA files are
-hosted on sdi.eea.europa.eu, unreachable from the local machine on 2026-11-23: download
-by hand.
+CO2 by sector, model (re-solve of 2026-11-24, fork `eea192e4`) against the 2024
+inventory, the latest year published: **Eurostat `env_air_gge`** (EU UNFCCC submission,
+updated 2 June 2026) for the 25 EU countries, CH and NO, and **DESNZ, Final UK greenhouse
+gas emissions statistics 1990–2024** (5 February 2026, UNFCCC basis; international
+bunkers from the UK basis). The EEA files (sdi.eea.europa.eu) could not be downloaded.
+
+| Sector (CRF) | Model, Mt | Inventory 2024, Mt | |
+|---|---|---|---|
+| Public electricity and heat (1A1A) | 502 | 551 | −9 % |
+| Refining (1A1B) + industry fuels (1A2) + processes (2) + SMR | 686 | 703 | −2 % |
+| Road (1A3B) | 783 | 875 | −10 % |
+| Aviation, domestic + international (1A3A, 1D1A) | 179 | 186 | −4 % |
+| Navigation, domestic + international (1A3D, 1D1B) | 135 | 148 | −8 % |
+| Buildings + agriculture (1A4) | 475 | 503 | −6 % |
+| Total, with bio credits (−88) | 2673 | 2967 | −10 % |
+
+- Power, 2025: the EU ETS power and heat emissions fell 1.7 % in 2025 (European
+  Commission, report on the functioning of the carbon market in 2025, COM(2026)596, 9
+  November 2026), UK ETS power rose 1.6 % (DESNZ, Functioning of the UK carbon market
+  2025): about 543 Mt for these countries, the model 8 % below.
+- The model's SMR is spread in the inventory over refining, industry and ammonia (2B1),
+  and agricultural heat sits in the model's building heat: those sectors are compared
+  together.
+- Not modelled: other energy industries (1A1C), pipelines and other transport (1A3C/E),
+  fugitive emissions (1B).
+- Road is 10 % low with the 2023 energy totals (the bioliquid credit sits in the oil
+  bus); buildings are 8 % high without agriculture.
+- Load shedding: heat 2.8 TWh (PL, CZ, IT; the 2012 stock), nothing else.
+- Coal / lignite: Germany still burns more hard coal than lignite (82 / 38 TWh), the
+  reverse of 2025. The LP has no must-run, minimum load or start-up costs, and ERAA's
+  lignite price is a full cost rather than the mines' short-run cost.
 
 ## Why
 

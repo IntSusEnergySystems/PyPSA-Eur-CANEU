@@ -1748,6 +1748,13 @@ existing_only:
   plant_efficiencies: false
   gb_load_dukes: false
 
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#heating_stock_cf
+heating_stock:
+  enable: false
+  shares_file: data/heating_stock_shares_2023.csv
+  peak_multiplier: 1.65
+  coal_boilers: true
+
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#import_limits_cf
 import_limits:
   enable: false

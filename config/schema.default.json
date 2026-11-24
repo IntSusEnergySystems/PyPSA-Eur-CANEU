@@ -2845,6 +2845,31 @@
       ],
       "type": "string"
     },
+    "HeatingStockConfig": {
+      "description": "Existing decentral heating stock of the first horizon (user, 2026-11-24).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace upstream's existing building heating stock (EC study, 2012, distributed by population) in `add_existing_baseyear`: each residential / services rural and urban decentral heat bus gets `peak_multiplier` x its peak heat load, split by its country's technology shares (`shares_file`); ground heat pumps go to rural buses first, urban decentral heat pumps are air-sourced. Urban central (district heating) is unchanged (none, as upstream). `scripts/_heating_stock.py`.",
+          "type": "boolean"
+        },
+        "shares_file": {
+          "default": "data/heating_stock_shares_2023.csv",
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler, coal boiler efficiency`: share of useful heat by technology (built by `scripts/build_heating_stock_shares.py`, JRC-IDEES 2023).",
+          "type": "string"
+        },
+        "peak_multiplier": {
+          "default": 1.65,
+          "description": "Installed heat output / peak heat load of the bus. 1.65: median ratio of upstream's 2012 stock to the peak decentral heat load over the 26 countries of the EC study (`scripts/build_existing_heating_ch_no.py`).",
+          "type": "number"
+        },
+        "coal_boilers": {
+          "default": true,
+          "description": "Keep solid-fuel boilers as coal boilers (`EU coal` bus, coal CO2, efficiency from `shares_file`, decentral oil boiler costs and lifetime); false: merged into oil boilers as upstream.",
+          "type": "boolean"
+        }
+      }
+    },
     "ImportLimitsConfig": {
       "description": "Caps on gross imports per fuel, summed over all modelled countries.",
       "properties": {
@@ -17372,6 +17397,31 @@
         "gb_load_dukes": {
           "default": false,
           "description": "Same as `patex.gb_load_dukes` without `patex.enable`: Great Britain's load scaled to DUKES 'Electricity available' of the weather year.",
+          "type": "boolean"
+        }
+      }
+    },
+    "heating_stock": {
+      "description": "Existing decentral heating stock of the first horizon (user, 2026-11-24).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace upstream's existing building heating stock (EC study, 2012, distributed by population) in `add_existing_baseyear`: each residential / services rural and urban decentral heat bus gets `peak_multiplier` x its peak heat load, split by its country's technology shares (`shares_file`); ground heat pumps go to rural buses first, urban decentral heat pumps are air-sourced. Urban central (district heating) is unchanged (none, as upstream). `scripts/_heating_stock.py`.",
+          "type": "boolean"
+        },
+        "shares_file": {
+          "default": "data/heating_stock_shares_2023.csv",
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler, coal boiler efficiency`: share of useful heat by technology (built by `scripts/build_heating_stock_shares.py`, JRC-IDEES 2023).",
+          "type": "string"
+        },
+        "peak_multiplier": {
+          "default": 1.65,
+          "description": "Installed heat output / peak heat load of the bus. 1.65: median ratio of upstream's 2012 stock to the peak decentral heat load over the 26 countries of the EC study (`scripts/build_existing_heating_ch_no.py`).",
+          "type": "number"
+        },
+        "coal_boilers": {
+          "default": true,
+          "description": "Keep solid-fuel boilers as coal boilers (`EU coal` bus, coal CO2, efficiency from `shares_file`, decentral oil boiler costs and lifetime); false: merged into oil boilers as upstream.",
           "type": "boolean"
         }
       }

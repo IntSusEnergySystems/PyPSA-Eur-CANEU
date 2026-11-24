@@ -43,6 +43,11 @@ renewable:
   solar-hsat:
     resource_classes: 4
 
+# existing building heating: peak_multiplier x peak heat load per decentral heat bus,
+# JRC-IDEES 2023 technology shares, coal boilers kept (scripts/_heating_stock.py)
+heating_stock:
+  enable: true
+
 existing_only:
   enable: true
   # IRENA Renewable Energy Statistics 2026 (July 2026): end-2024 and end-2025 MW

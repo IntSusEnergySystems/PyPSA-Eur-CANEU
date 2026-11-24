@@ -130,6 +130,11 @@ renewable_limits:
   # existing PV: national rooftop shares instead of 50/50 (audit #6, docs/energy.md)
   existing_rooftop_share_file: data/existing_rooftop_share.csv
 
+# existing building heating: peak_multiplier x peak heat load per decentral heat bus,
+# JRC-IDEES 2023 technology shares, coal boilers kept (scripts/_heating_stock.py)
+heating_stock:
+  enable: true
+
 # Gross imports per fuel capped at PatEx's, summed over the modelled countries
 # (patex.import_limits); biogas and bioliquids imports added for that.
 import_limits:

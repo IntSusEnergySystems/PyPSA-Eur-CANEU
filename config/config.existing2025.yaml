@@ -105,8 +105,9 @@ sector:
 
 solving:
   # unmet demand where frozen capacities cannot serve it (reported, not expected)
-  load_shedding:
-    enable: true
+  options:
+    load_shedding:
+      enable: true
   mem_mb: 115000
   solver_options:
     gurobi-default:

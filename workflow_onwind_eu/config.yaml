@@ -112,7 +112,8 @@ variants:
     # open-horizon rule, then occupying the villages' horizon for new parks
     existing_sites_m: 300
     dwelling_registers: true   # sources.dwelling_points where available
-    navaid_radius_m: 3000      # CALIBRATION PENDING on the existing turbines
+    # VOR beacons: large turbines within 3 km: 0.1 %, 5 km: 0.3 %, 10 km: 2.5 % (turbines_v5)
+    navaid_radius_m: 3000
     agri_corridor_m: null
     conifer_corridor_m: null
     natural_open: true

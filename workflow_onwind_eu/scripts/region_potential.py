@@ -219,7 +219,9 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
         cover, pts = register_layers(cfg, grid)
         L["_reg_cover"], L["_reg_points"] = cover, pts
         for t in reg_t:
-            L["_d_dwelling_by_t"][("reg", t)] = grid.dist(((resid >= t) & ~econ & ~cover) | pts)
+            # register points in economic zones (CORINE industry, extraction, dumps) are
+            # business addresses, not dwellings: excluded as in the GHSL proxy
+            L["_d_dwelling_by_t"][("reg", t)] = grid.dist(((resid >= t) & ~econ & ~cover) | (pts & ~econ))
     core = resid >= st["habitat_min_m2"]
     rc = st["habitat_closing_m"] / grid.res
     habitat = ndimage.binary_closing(core, structure=disk(rc)) if rc >= 1 else core

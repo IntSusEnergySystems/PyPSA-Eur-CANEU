@@ -12,6 +12,11 @@ columns x, y (EPSG:3035), one row per distinct position (rounded to 1 m).
                                the ICAR address points of the Walloon workflow).
   osm <file.geojsonseq> <key>  OpenStreetMap objects with addr:housenumber (osmium export,
                                points and polygons; polygon centroids).
+  filter <key> <ISO2>          drop the points within --radius m (default 30) of an existing
+                               wind turbine (data/wind_turbines/<ISO2>.csv): address
+                               registers give turbines their own address (Denmark: 60 % of the
+                               turbines have an address point within 30 m, median 8 m;
+                               NL, Flanders, LU: 0-1 %).
 
 Usage: prepare_dwellings.py <kind> <input> [key] [--out resources/dwellings] [--procs N]"""
 import argparse
@@ -112,21 +117,34 @@ def osm(path, key, out):
     save(xs, ys, 4326, key, out)
 
 
+def drop_near_turbines(key, iso, radius, out):
+    from scipy.spatial import cKDTree
+    d = pd.read_parquet(out / f"{key}.parquet")
+    t = pd.read_csv(ROOT / "data" / "wind_turbines" / f"{iso}.csv")
+    x, y = Transformer.from_crs(4326, 3035, always_xy=True).transform(t["::lon"].to_numpy(), t["::lat"].to_numpy())
+    near = cKDTree(np.c_[x, y]).query(d[["x", "y"]].to_numpy(), distance_upper_bound=radius)[0] <= radius
+    d[~near].to_parquet(out / f"{key}.parquet", index=False)
+    print(f"{key}: {int(near.sum())} points within {radius:.0f} m of a turbine dropped, {int((~near).sum())} kept")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["nl", "vlg", "osm"])
+    ap.add_argument("kind", choices=["nl", "vlg", "osm", "filter"])
     ap.add_argument("input")
     ap.add_argument("key", nargs="?")
     ap.add_argument("--out", default=str(ROOT / "resources" / "dwellings"))
     ap.add_argument("--procs", type=int, default=4)
+    ap.add_argument("--radius", type=float, default=30.0)
     a = ap.parse_args()
     out = Path(a.out)
     if a.kind == "nl":
         nl(a.input, out, a.procs)
     elif a.kind == "vlg":
         vlg(a.input, out)
-    else:
+    elif a.kind == "osm":
         osm(a.input, a.key, out)
+    else:
+        drop_near_turbines(a.input, a.key, a.radius, out)
 
 
 if __name__ == "__main__":

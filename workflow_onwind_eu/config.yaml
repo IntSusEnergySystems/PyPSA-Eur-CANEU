@@ -111,6 +111,8 @@ variants:
     # rules (repowering), radius around each turbine; repowered first, exempt from the
     # open-horizon rule, then occupying the villages' horizon for new parks
     existing_sites_m: 300
+    dwelling_registers: true   # sources.dwelling_points where available
+    navaid_radius_m: 3000      # CALIBRATION PENDING on the existing turbines
     agri_corridor_m: null
     conifer_corridor_m: null
     natural_open: true
@@ -150,6 +152,9 @@ aviation:
 radar:
   radius_m: 5000               # Walloon value (RMI Wideumont)
 
+navaids:
+  types: [VOR, VOR-DME, VORTAC]   # VHF omnidirectional ranges (wind turbines disturb them)
+
 # Inputs (relative to workflow_onwind_eu/; data/*/README.txt give editions and licences).
 sources:
   corine: ../data/corine/archive/v18_5/corine.tif           # PyPSA-Eur's CORINE (CLC 2006, 250 m)
@@ -177,6 +182,14 @@ sources:
   gwa: data/gwa/{iso3}_capacity-factor_IEC3.tif   # Global Wind Atlas 3, CF IEC class III (gross)
   airports: data/airports/airports.csv
   radars: resources/radars.csv                              # OPERA, status 1 (operational)
+  navaids: data/navaids/navaids.csv                         # OurAirports navaids (public domain)
+  # dwelling points from national registers (scripts/prepare_dwellings.py), per
+  # jurisdiction; used by variants with dwelling_registers: true
+  dwelling_points:
+    NL: resources/dwellings/NL.parquet          # Kadaster BAG, woonfunctie in gebruik
+    BE-VLG: resources/dwellings/BE-VLG.parquet  # Digitaal Vlaanderen GRAR, addresses in use
+    DK: resources/dwellings/DK.parquet          # OSM addresses (imported from DAR)
+    LU: resources/dwellings/LU.parquet          # OSM addresses (imported from the national register)
 
 # ---------------------------------------------------------------------------
 # National-law variant (user, 2026-11-24). Per jurisdiction (German Land, UK nation,

@@ -65,7 +65,12 @@ def main():
     from scipy.spatial import cKDTree
     axy = L["_airports_xy"]
     s["d_airport_m"] = cKDTree(axy).query(np.c_[t.geometry.x, t.geometry.y])[0] if len(axy) else np.inf
+    nxy = L["_navaids_xy"]
+    s["d_navaid_m"] = cKDTree(nxy).query(np.c_[t.geometry.x, t.geometry.y])[0] if len(nxy) else np.inf
     tn = cfg["variants"]["national"].get("dwelling_min_m2")
+    if ("reg", tn) in L["_d_dwelling_by_t"]:
+        s["d_dwelling_reg_m"] = L["_d_dwelling_by_t"][("reg", tn)][r, c]
+        s["reg_cover"] = L["_reg_cover"][r, c]
     if tn:
         s["d_dwelling_nat_m"] = L["_d_dwelling_by_t"][tn][r, c]
     s["max_resid_500m"] = ndimage.maximum_filter(resid, footprint=rp.disk(rad))[r, c]

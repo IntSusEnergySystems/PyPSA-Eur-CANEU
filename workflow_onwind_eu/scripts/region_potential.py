@@ -210,6 +210,16 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
     thresholds = {st["dwelling_min_m2"]} | {v["dwelling_min_m2"] for v in cfg["variants"].values()
                                              if "dwelling_min_m2" in v}
     L["_d_dwelling_by_t"] = {t: grid.dist((resid >= t) & ~econ) for t in thresholds}
+    # dwelling points from national registers (sources.dwelling_points, per jurisdiction):
+    # inside a register's jurisdiction its points replace the GHSL proxy; outside (across
+    # borders within the margin) the GHSL proxy stays. Variant key dwelling_registers.
+    reg_t = {v.get("dwelling_min_m2", st["dwelling_min_m2"]) for v in cfg["variants"].values()
+             if v.get("dwelling_registers")}
+    if reg_t:
+        cover, pts = register_layers(cfg, grid)
+        L["_reg_cover"], L["_reg_points"] = cover, pts
+        for t in reg_t:
+            L["_d_dwelling_by_t"][("reg", t)] = grid.dist(((resid >= t) & ~econ & ~cover) | pts)
     core = resid >= st["habitat_min_m2"]
     rc = st["habitat_closing_m"] / grid.res
     habitat = ndimage.binary_closing(core, structure=disk(rc)) if rc >= 1 else core
@@ -311,6 +321,19 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
     rd = pd.read_csv(ROOT / src["radars"])
     rd = gpd.GeoDataFrame(geometry=gpd.points_from_xy(rd.longitude, rd.latitude), crs=4326).to_crs(grid.crs)
     L["radar"] = grid.burn(circles(np.c_[rd.geometry.x, rd.geometry.y], cfg["radar"]["radius_m"]))
+    # radio navigation aids (OurAirports navaids, VOR types): variant key navaid_radius_m
+    nv = cfg.get("navaids")
+    if nv and (ROOT / src["navaids"]).exists():
+        na = pd.read_csv(ROOT / src["navaids"], usecols=["type", "latitude_deg", "longitude_deg"])
+        na = na[na["type"].isin(nv["types"])]
+        na = gpd.GeoDataFrame(geometry=gpd.points_from_xy(na.longitude_deg, na.latitude_deg), crs=4326)
+        na = na.to_crs(grid.crs).cx[grid.bounds[0] - 2e4:grid.bounds[2] + 2e4,
+                                    grid.bounds[1] - 2e4:grid.bounds[3] + 2e4]
+        L["_navaids_xy"] = np.c_[na.geometry.x, na.geometry.y]
+    else:
+        L["_navaids_xy"] = np.zeros((0, 2))
+    L["_navaid_by_r"] = {rad: grid.burn(circles(L["_navaids_xy"], rad)) for rad in
+                         {v["navaid_radius_m"] for v in cfg["variants"].values() if v.get("navaid_radius_m")}}
     logger.info("layers built (%.0f s)", time.time() - t0)
     if variant:
         set_variant(cfg, L, variant)
@@ -329,6 +352,47 @@ def jurisdiction(region):
     if c == "BE":
         return {"1": "BE-BRU", "2": "BE-VLG", "3": "BE-WAL"}[region[2]]
     return c
+
+
+_COVER = {}
+
+
+def register_layers(cfg, grid):
+    """(coverage mask, dwelling-point mask) of the registers whose jurisdiction meets the grid."""
+    cover = np.zeros(grid.shape, bool)
+    pts = np.zeros(grid.shape, bool)
+    regs = cfg["sources"].get("dwelling_points") or {}
+    if not regs:
+        return cover, pts
+    if "regions" not in _COVER:
+        r = gpd.read_file(ROOT / "resources" / "regions.gpkg").to_crs(grid.crs)
+        r["jur"] = [jurisdiction(x) for x in r["region"]]
+        r = r[r["region"] != "BE3"]            # whole-Wallonia calibration region
+        _COVER["regions"] = r.dissolve("jur")
+    shapes = _COVER["regions"]
+    x0, y0, x1, y1 = grid.bounds
+    for key, path in regs.items():
+        if key not in shapes.index or not (ROOT / path).exists():
+            continue
+        g = shapes.loc[key, "geometry"]
+        gb = g.bounds
+        if gb[2] < x0 or gb[0] > x1 or gb[3] < y0 or gb[1] > y1:
+            continue
+        c = grid.burn([g])
+        if not c.any():
+            continue
+        d = pd.read_parquet(ROOT / path)
+        d = d[(d.x >= x0) & (d.x <= x1) & (d.y >= y0) & (d.y <= y1)]
+        tr = grid.transform
+        rr = ((d.y.to_numpy() - tr.f) / tr.e).astype(int)
+        cc = ((d.x.to_numpy() - tr.c) / tr.a).astype(int)
+        ok = (rr >= 0) & (rr < grid.shape[0]) & (cc >= 0) & (cc < grid.shape[1])
+        m = np.zeros(grid.shape, bool)
+        m[rr[ok], cc[ok]] = True
+        cover |= c
+        pts |= m & c
+        logger.info("dwelling register %s: %d points on the grid", key, int(ok.sum()))
+    return cover, pts
 
 
 FOREST_CODES = {"none": [], "conifer": [24], "all": [23, 24, 25]}
@@ -368,11 +432,14 @@ def set_variant(cfg, L, variant, region=None):
         else np.zeros_like(L["slope"])
     L["habitat_setback"] = L["_d_habitat_by_ha"][v.get("settlement_min_ha") or 0] <= settlement_m
     L["aviation"] = L["_aviation_by_r"][v.get("airport_radius_m", cfg["aviation"]["radius_m"])]
+    L["navaid"] = L["_navaid_by_r"][v["navaid_radius_m"]] if v.get("navaid_radius_m") \
+        else np.zeros_like(L["inside"])
     # existing wind-farm sites (repowering): eligible whatever the rules, variant key
     # existing_sites_m = radius around each existing turbine
     em = v.get("existing_sites_m")
     L["existing_site"] = L["_existing_by_m"][em] if em else np.zeros_like(L["inside"])
-    d_dw = L["_d_dwelling_by_t"][v.get("dwelling_min_m2", cfg["settlements"]["dwelling_min_m2"])]
+    t_dw = v.get("dwelling_min_m2", cfg["settlements"]["dwelling_min_m2"])
+    d_dw = L["_d_dwelling_by_t"][("reg", t_dw) if v.get("dwelling_registers") else t_dw]
     L["dwelling_setback"] = d_dw <= dwelling_m
     ok = np.isin(clc, cc["unconditional"])
     agri = np.isin(clc, cc["agriculture"])
@@ -401,7 +468,7 @@ LADDER = [
     ("S3_nature", ["nature"]),
     ("S4_landscape", ["landscape"]),
     ("S5_risk", ["risk"]),
-    ("S6_servitudes", ["aviation", "slope", "radar", "altitude"]),
+    ("S6_servitudes", ["aviation", "navaid", "slope", "radar", "altitude"]),
     ("S7_wind", ["low_wind"]),
 ]
 # S8_existing: existing wind-farm sites added back (variant key existing_sites_m)
@@ -418,7 +485,8 @@ def ladder(L, cell_km2):
     out["S8_existing"] = float(elig.sum() * cell_km2)
     family = {k: float((L[k] & L["inside"]).sum() * cell_km2) for k in
               ["habitat_setback", "dwelling_setback", "infrastructure_setback", "nature",
-               "landscape", "risk", "aviation", "slope", "radar", "altitude", "low_wind", "existing_site"]}
+               "landscape", "risk", "aviation", "navaid", "slope", "radar", "altitude", "low_wind",
+               "existing_site"]}
     return elig, out, family
 
 

@@ -10,6 +10,10 @@ columns x, y (EPSG:3035), one row per distinct position (rounded to 1 m).
   vlg <GRAR.zip>               Digitaal Vlaanderen GRAR: every address with status
                                InGebruik (no use class in the register: every address, as
                                the ICAR address points of the Walloon workflow).
+  wal <icar_adpt_csv.zip>      SPW ICAR address points (CC BY 4.0): every address with
+                               coordinates, validated or not (ADR_VALIDE O / N), as the
+                               ICAR layer pypsa-wal's workflow_onwind_wal uses (1.52 M
+                               distinct positions).
   osm <file.geojsonseq> <key>  OpenStreetMap objects with addr:housenumber (osmium export,
                                points and polygons; polygon centroids).
   filter <key> <ISO2>          drop the points within --radius m (default 30) of an existing
@@ -98,6 +102,16 @@ def vlg(path, out):
     save(df.geometry.x, df.geometry.y, df.crs, "BE-VLG", out)
 
 
+def wal(path, out):
+    with zipfile.ZipFile(path) as z:
+        name = next(n for n in z.namelist() if n.endswith(".csv"))
+        d = pd.read_csv(z.open(name), sep=";", usecols=["X", "Y"], dtype=str)
+    x = pd.to_numeric(d.X.str.replace(",", "."), errors="coerce")
+    y = pd.to_numeric(d.Y.str.replace(",", "."), errors="coerce")
+    ok = x.notna() & y.notna()
+    save(x[ok], y[ok], 31370, "BE-WAL", out)
+
+
 def osm(path, key, out):
     from shapely.geometry import shape
     xs, ys = [], []
@@ -129,7 +143,7 @@ def drop_near_turbines(key, iso, radius, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["nl", "vlg", "osm", "filter"])
+    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "filter"])
     ap.add_argument("input")
     ap.add_argument("key", nargs="?")
     ap.add_argument("--out", default=str(ROOT / "resources" / "dwellings"))
@@ -141,6 +155,8 @@ def main():
         nl(a.input, out, a.procs)
     elif a.kind == "vlg":
         vlg(a.input, out)
+    elif a.kind == "wal":
+        wal(a.input, out)
     elif a.kind == "osm":
         osm(a.input, a.key, out)
     else:

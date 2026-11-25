@@ -189,7 +189,10 @@ sources:
   dwelling_points:
     NL: resources/dwellings/NL.parquet          # Kadaster BAG, woonfunctie in gebruik
     BE-VLG: resources/dwellings/BE-VLG.parquet  # Digitaal Vlaanderen GRAR, addresses in use
-    DK: resources/dwellings/DK.parquet          # OSM addresses (imported from DAR)
+    # DK not used: OSM addresses (imported from DAR, every address incl. farm buildings and
+    # turbine sites) put 66 % of the large turbines within 4 x their own height (statutory
+    # minimum to dwellings), the GHSL proxy 12 %: the BBR register (use classes, MitID
+    # login) would be needed. DK.parquet is built but not read.
     LU: resources/dwellings/LU.parquet          # OSM addresses (imported from the national register)
 
 # ---------------------------------------------------------------------------

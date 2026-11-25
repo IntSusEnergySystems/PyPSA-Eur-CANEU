@@ -47,6 +47,20 @@ differ: 400 m in Wallonia, 1 000 m in parts of Germany, 2 km in Scotland...).
 Also reported per region: area × 5 MW/km² (ENSPRESO's density) and PyPSA-Eur's
 default eligibility × 3 MW/km².
 
+### Calibration on existing turbines (variant `national`, v7, 2026-11-25)
+
+The national variant's proxies are calibrated on the large existing turbines
+(OpenStreetMap, `data/wind_turbines/<ISO2>.csv`; height >= 100 m or rotor >= 80 m):
+`scripts/sample_all.sh` samples every layer at each turbine (`sample_turbines.py`),
+`summarize_turbines.py` gives percentiles, `dwelling_threshold.py` the GHSL dwelling
+threshold (French law: no turbine within 500 m of a habitation), `turbines_on_eligible.py`
+the share of turbines on eligible land per jurisdiction and per criterion. Values and
+evidence are in the comments of `config.yaml` (`variants.national`, `national_rules`):
+slope 15 %, altitude 1 500 m, wind screen CF 0.20, dwelling threshold 1 000 m2,
+settlements >= 5 ha, airports 6 km, flood areas admitted, distances not set by law fitted
+on the turbines with a 500 m floor to dwellings, existing sites (300 m) repowered first
+(two-pass placement in `region_potential.place`, horizon-exempt, `check_layout(horizon_exempt=)`).
+
 ## Data (`data/*/README.txt`: editions, URLs, licences)
 
 | Layer | Dataset | Walloon original |
@@ -110,6 +124,7 @@ scripts/prepare_osm.sh                      # or scripts/cluster/osm_extract_job
 $PY -I scripts/osm_to_gpkg.py
 $PY -I scripts/calibrate.py                 # tables for the thresholds in config.yaml
 scripts/run_all.sh results/nwe9 6           # every region, then scripts/compare.py
+scripts/sample_all.sh results/turbines 6    # layers at the existing turbines (calibration)
 ```
 
 `data/`, `resources/`, `results/` are not committed.
@@ -119,6 +134,9 @@ scripts/run_all.sh results/nwe9 6           # every region, then scripts/compare
 - One rule set everywhere: the Walloon zoning variant is extreme outside Wallonia
   (farmland only near motorways and railways); the generic variant opens moorland and
   tundra, where only slope limits the land (Norway, Scotland).
-- No capacity-factor screen (ENSPRESO keeps CF > 15 % only).
+- Capacity-factor screen (CF >= 0.20, GWA 3) only in the national variant.
+- The national variant's proxies are calibrated on Europe's turbines; in Wallonia they
+  are less accurate than the Walloon-calibrated ones (9.9 vs 6.25 GW). National
+  building registers (NL BAG, Flanders, DK BBR) are the next step.
 - CORINE is the 2006 edition used by PyPSA-Eur.
 - Luxembourg has no WDPA country file (Natura 2000 only).

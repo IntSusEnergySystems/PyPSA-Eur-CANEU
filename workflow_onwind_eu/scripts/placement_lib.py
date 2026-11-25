@@ -241,7 +241,7 @@ def grow_parks(xs, ys, score, spacing, link=1500.0, n_min=4, horizon=None,
 
 
 def place_parks(xs, ys, score, spacing, link=1500.0, n_min=4, small_groups="after", horizon=None,
-                interdistance=0.0, along_motorway=None, tree=None):
+                interdistance=0.0, along_motorway=None, tree=None, preplaced=None):
     """
     The park rule of the Cadre 2024, §3.1: a park is at least ``n_min``
     machines, and the minimum may be reduced for machines above 3.2 MW "pour
@@ -253,13 +253,18 @@ def place_parks(xs, ys, score, spacing, link=1500.0, n_min=4, small_groups="afte
     horizon (the same ``horizon`` object, so the first pass's arcs stand) and
     inter-distance.  ``"none"`` is the minimum without its exceptions.
 
+    ``preplaced`` -- (x, y, along_motorway) of machines already standing, as in
+    ``grow_parks`` (both passes).
+
     Returns (turbine cell indices, park id of each, placements the open-horizon
     rule refused), like ``grow_parks``.
     """
     tree = tree if tree is not None else cKDTree(np.c_[xs, ys])
     kw = dict(link=link, horizon=horizon, interdistance=interdistance,
               along_motorway=along_motorway, tree=tree)
-    idx, pid, refused = grow_parks(xs, ys, score, spacing, n_min=n_min, **kw)
+    pre = preplaced if preplaced is not None else (np.zeros(0), np.zeros(0), np.zeros(0, bool))
+    idx, pid, refused = grow_parks(xs, ys, score, spacing, n_min=n_min,
+                                   preplaced=preplaced, **kw)
     if small_groups == "none":
         return idx, pid, refused
     if small_groups != "after":
@@ -273,7 +278,8 @@ def place_parks(xs, ys, score, spacing, link=1500.0, n_min=4, small_groups="afte
             excluded[nbrs] = True
     amw = along_motorway if along_motorway is not None else np.zeros(len(xs), dtype=bool)
     i2, p2, r2 = grow_parks(xs, ys, score, spacing, n_min=1, excluded=excluded,
-                            preplaced=(xs[idx], ys[idx], amw[idx]), **kw)
+                            preplaced=(np.r_[pre[0], xs[idx]], np.r_[pre[1], ys[idx]],
+                                       np.r_[np.asarray(pre[2], bool), amw[idx]]), **kw)
     offset = int(pid.max()) + 1 if len(pid) else 0
     return np.r_[idx, i2].astype(np.int64), np.r_[pid, p2 + offset].astype(np.int64), refused + r2
 
@@ -314,8 +320,13 @@ def largest_free_arc_deg(vx, vy, tx, ty, rotor_radius, radius):
 
 
 def check_layout(tx, ty, park, spacing, n_min=1, villages=None, rotor_diameter=None,
-                 radius=4000.0, min_free_deg=130.0, interdistance=0.0, along_motorway=None):
-    """Measure a layout against its rules.  Returns a dict; `ok` is the verdict."""
+                 radius=4000.0, min_free_deg=130.0, interdistance=0.0, along_motorway=None,
+                 horizon_exempt=None):
+    """Measure a layout against its rules.  Returns a dict; `ok` is the verdict.
+
+    ``horizon_exempt`` -- boolean mask of machines exempt from the open-horizon rule
+    (repowered existing sites): a village below the threshold is a violation only if
+    the other machines narrowed its free arc further."""
     out = {"n": int(len(tx))}
     if len(tx) == 0:
         out["ok"] = True
@@ -342,7 +353,15 @@ def check_layout(tx, ty, park, spacing, n_min=1, villages=None, rotor_diameter=N
         gaps = [largest_free_arc_deg(villages[v, 0], villages[v, 1], tx, ty,
                                      rotor_diameter / 2.0, radius) for v in near]
         out["worst_free_arc_deg"] = round(min(gaps), 1) if gaps else 360.0
-        out["villages_below_threshold"] = int(sum(g < min_free_deg - 1e-6 for g in gaps))
+        if horizon_exempt is not None and np.any(horizon_exempt):
+            ex = np.asarray(horizon_exempt, bool)
+            g_ex = [largest_free_arc_deg(villages[v, 0], villages[v, 1], tx[ex], ty[ex],
+                                         rotor_diameter / 2.0, radius) for v in near]
+            out["villages_below_threshold_exempt"] = int(sum(g < min_free_deg - 1e-6 for g in g_ex))
+            bad = [g < min_free_deg - 1e-6 and g < ge - 1e-6 for g, ge in zip(gaps, g_ex)]
+        else:
+            bad = [g < min_free_deg - 1e-6 for g in gaps]
+        out["villages_below_threshold"] = int(sum(bad))
         ok &= out["villages_below_threshold"] == 0
     out["ok"] = bool(ok)
     return out

@@ -73,6 +73,44 @@ variants:
     landscape: false
   national:              # each jurisdiction's own rules (national_rules below), generic land otherwise
     rules: national
+    # forest: conifer -> conifers only within this distance of a motorway / trunk /
+    # primary road (pypsa-wal keeps conifers near main infrastructure; 3 km ~ median
+    # distance of the large turbines in German conifer forest, 2.0 km, and FR 3.8 km)
+    conifer_mainroad_m: 3000
+    # technical slope limit instead of the Walloon 7.5 % (user, 2026-11-25): ~95th
+    # percentile of the large existing turbines on GLO-90 (DE 12.9, GB 14.8, IE 17.5 %);
+    # share on steeper cells DE 3.0, FR 1.3, GB 4.9, IE 10.3 %; access roads and crane
+    # pads. 20 / 15 / 10 %: NWE9 2 553 / 2 458 / 2 307 GW net (results/nwe9_v7_s*)
+    slope_pct_glo90: 15
+    # altitude limit (GLO-90): highest large existing turbines FR 1 486 m, DE 1 171,
+    # NO 802, GB 599 m; none above 1 500 m (icing, access, cranes) (user, 2026-11-25)
+    elevation_max_m: 1500
+    wind_screen: true      # wind_screen.cf_min below
+    # flood-risk areas (JRC RP100) admitted (user, 2026-11-25): many existing turbines
+    # stand in them (share of large turbines: NL 39 %, GB-ENG 55 %, DE-SH 34 %)
+    flood: false
+    # GHSL dwelling proxy threshold (m2 residential built-up per 100 m cell) instead of
+    # settlements.dwelling_min_m2 (375, calibrated on Walloon address points), calibrated
+    # on French law (no turbine within 500 m of a habitation, C. env. L.515-44): share of
+    # the large French turbines within 500 m of a "dwelling" 375 m2: 34 %, 750: 11 %,
+    # 1000: 6 %, 1250: 4 % (scripts/dwelling_threshold.py, 2026-11-25). At 375 m2 the
+    # proxy flags farm buildings and sheds; at 1000 m2 it marks small groups of houses.
+    dwelling_min_m2: 1000
+    # settlement distance only from built-up clusters (GHSL habitat zones) of at least
+    # this area; smaller clusters keep the dwelling distance. Calibrated on the large
+    # turbines (results/turbines_v4, 2026-11-25): share within the settlement distance,
+    # 1 ha / 5 ha / 20 ha: GB-SCT 26 / 1 / 0 %, DE-SH 34 / 4 / 0, DE-BW 10 / 2 / 2,
+    # DE-HE 22 / 10 / 7, DE-BB 28 / 14 / 8 %: the curves flatten from 5 ha (Saxony and
+    # Bavaria stay high: their 1 000 m / 10 H rules post-date most of their turbines)
+    settlement_min_ha: 5
+    # instead of aviation.radius_m (9.25 km, Walloon civil-aviation zones): ICAO obstacle
+    # limitation surfaces (inner horizontal 4 km + conical) end ~6 km from the runway;
+    # large turbines within 6 km of a large/medium airport: 0.3 % (9.25 km: 2.4 %)
+    airport_radius_m: 6000
+    # existing wind-farm sites (OpenStreetMap turbines, any size) eligible whatever the
+    # rules (repowering), radius around each turbine; repowered first, exempt from the
+    # open-horizon rule, then occupying the villages' horizon for new parks
+    existing_sites_m: 300
     agri_corridor_m: null
     conifer_corridor_m: null
     natural_open: true
@@ -88,6 +126,14 @@ settlements:
   habitat_min_m2: 1000
   habitat_closing_m: 200       # gaps closed inside a residential zone (setback area insensitive)
   village_min_ha: 10           # open-horizon "village" (Walloon config)
+
+# ISO2 -> ISO3 (Global Wind Atlas country files).
+iso3: {BE: BEL, DE: DEU, DK: DNK, FR: FRA, GB: GBR, IE: IRL, LU: LUX, NL: NLD, "NO": NOR}
+
+# Wind-resource screen (ENSPRESO keeps CF > 15 %): cells with a GWA IEC III capacity
+# factor below cf_min are excluded, in the variants with wind_screen: true.
+wind_screen:
+  cf_min: 0.20   # ~1st percentile of the large turbines in DE-BY / DE-BW (lowest observed)
 
 slope:
   threshold_pct: 7             # Walloon threshold (10 m grid); calibrated value for GLO-90 below
@@ -128,6 +174,7 @@ sources:
       - biosphere reserve - transition area
   flood_rp100: data/jrc_flood/Europe_RP100_filled_depth.tif
   glo90_dir: data/glo90/tiles
+  gwa: data/gwa/{iso3}_capacity-factor_IEC3.tif   # Global Wind Atlas 3, CF IEC class III (gross)
   airports: data/airports/airports.csv
   radars: resources/radars.csv                              # OPERA, status 1 (operational)
 
@@ -145,8 +192,20 @@ sources:
 # the floor to any dwelling (read); LSG open to wind until the WindBG targets are met,
 # BNatSchG 26(3) (read); forest per FA Wind "Windenergienutzung im Wald", 3rd ed.
 # Sept 2025 (zulaessig -> all, eingeschraenkt -> conifer, unzulaessig -> none).
-# Not law, kept as in the other variants: slope, airports, radars, flood, the Walloon
-# residual allowance.
+# Not law, kept as in the other variants: airports, radars, the Walloon residual
+# allowance (slope, wind screen and flood: see the variant above).
+# Observed distances (2026-11-24, scripts/sample_turbines.py + summarize_turbines.py
+# results/turbines large): where the value is not statutory (JRC/ENSPRESO fallback,
+# planning guidance), settlement / dwelling distance = 25th percentile of the distance
+# of the large existing turbines (height >= 100 m or rotor >= 80 m, OpenStreetMap
+# 2026-11) to our GHSL residential zones / dwelling cells, rounded to 50 m, floor
+# 500 m (user, 2026-11-25; was 200 m: GHSL's dwelling proxy flags farm buildings, so
+# low percentiles are not a residential distance), never above the previous value. GB-NIR (no turbine data): Ireland's values.
+# Statutory distances (DE Laender, FR, DK, BE-WAL) and those below the observed ones
+# (LU, NO) are kept. Values with the 200 m floor (2026-11-24): BE-VLG 200/200,
+# NL 350/200, IE 500/200, GB-ENG 600/200, GB-WLS 500/200, GB-SCT 1250/350, GB-NIR 500/200.
+# Previous values: BE-VLG 600/600, NL 400/400, IE 500/500,
+# GB-ENG 800/800, GB-WLS 500/500, GB-SCT 2000/2000, GB-NIR 1500/1500.
 national_rules:
   DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}       # no statute; planning orientation 700 m
   DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
@@ -167,15 +226,15 @@ national_rules:
   FR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # C. env. L.515-44: 500 m from habitations
   DK: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}      # 4 x total height to dwellings
   BE-WAL: {settlement_m: 592.5, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude, zoning: walloon}  # Cadre 2024 + CoDT zoning
-  BE-VLG: {settlement_m: 600, dwelling_m: 600, forest: conifer, natura: exclude, landscape: allow}  # noise only; JRC 600 m
+  BE-VLG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # noise only; JRC 600 m
   BE-BRU: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude}  # JRC: not allowed (radar)
   NL: {settlement_m: 400, dwelling_m: 400, forest: conifer, natura: exclude, landscape: allow}      # noise only; JRC 400 m
   LU: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   IE: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # 2019 draft not adopted; JRC 500 m
-  GB-ENG: {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude} # local plans; JRC 800 m; NP/AONB major development refused
+  GB-ENG: {settlement_m: 600, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # local plans; JRC 800 m; NP/AONB major development refused
   GB-WLS: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 500 m; NP/AONB
-  GB-SCT: {settlement_m: 2000, dwelling_m: 2000, forest: conifer, natura: exclude, landscape: exclude} # JRC 2 000 m; NPF4 Policy 11: no wind in NP / NSA
-  GB-NIR: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude} # SPPS / PPS 18: 10 x rotor, >= 500 m
+  GB-SCT: {settlement_m: 1250, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 2 000 m; NPF4 Policy 11: no wind in NP / NSA
+  GB-NIR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # SPPS / PPS 18: 10 x rotor, >= 500 m
   "NO": {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # no rule; JRC 500 m; landskapsvernomraade (unverified)
 
 # Walloon residual allowance (families without public geometry), multiplicative.

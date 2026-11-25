@@ -137,8 +137,9 @@ def read_vector(path, grid, layer=None, where=None, columns=None):
     return gdf.to_crs(grid.crs)
 
 
-def glo90_slope_pct(grid, tiles_dir):
-    """Slope (%) on the grid from Copernicus GLO-90 (bilinear to the grid, then gradient)."""
+def glo90_slope_pct(grid, tiles_dir, return_dem=False):
+    """Slope (%) on the grid from Copernicus GLO-90 (bilinear to the grid, then gradient);
+    with ``return_dem``, (slope, elevation m)."""
     w, s, e, n = transform_bounds(grid.crs, "EPSG:4326", *grid.bounds, densify_pts=21)
     files = []
     for lat in range(math.floor(s) - 1, math.ceil(n) + 1):
@@ -148,8 +149,9 @@ def glo90_slope_pct(grid, tiles_dir):
             if (Path(tiles_dir) / name).exists():
                 files.append(Path(tiles_dir) / name)
     if not files:
-        logger.warning("no GLO-90 tile for the grid: slope set to 0")
-        return np.zeros(grid.shape, dtype=np.float32)
+        logger.warning("no GLO-90 tile for the grid: slope and elevation set to 0")
+        z = np.zeros(grid.shape, dtype=np.float32)
+        return (z, z) if return_dem else z
     srcs = [rasterio.open(f) for f in files]
     try:
         mosaic, mtrans = merge(srcs, bounds=(w - 0.05, s - 0.05, e + 0.05, n + 0.05))
@@ -163,7 +165,8 @@ def glo90_slope_pct(grid, tiles_dir):
               resampling=Resampling.bilinear)
     dem = np.where(np.isfinite(dem), dem, 0.0)
     gy, gx = np.gradient(dem, grid.res)
-    return (100.0 * np.hypot(gx, gy)).astype(np.float32)
+    slope = (100.0 * np.hypot(gx, gy)).astype(np.float32)
+    return (slope, dem.astype(np.float32)) if return_dem else slope
 
 
 def circles(points_xy, radius):
@@ -174,13 +177,13 @@ def circles(points_xy, radius):
 # ------------------------------------------------------------------------- layers
 
 
-def build_layers(cfg, region_geom, grid, variant=None):
+def build_layers(cfg, region_geom, grid, variant=None, country=None):
     """Variant-independent layers; ``set_variant`` adds land cover and landscape."""
     src = cfg["sources"]
     sb = cfg["setbacks"]
     cc = cfg["corine"]
     st = cfg["settlements"]
-    L = {}
+    L = {"_country": country}
     t0 = time.time()
 
     inside = grid.burn([region_geom])
@@ -203,14 +206,24 @@ def build_layers(cfg, region_geom, grid, variant=None):
     resid = np.clip(tot - nres, 0, None)
     econ = np.isin(clc, cc["economic"])
     L["_resid"], L["_econ"], L["_clc"] = resid, econ, clc
-    dwell = (resid >= st["dwelling_min_m2"]) & ~econ
+    # dwelling distance per threshold: settlements.dwelling_min_m2, or a variant's own
+    thresholds = {st["dwelling_min_m2"]} | {v["dwelling_min_m2"] for v in cfg["variants"].values()
+                                             if "dwelling_min_m2" in v}
+    L["_d_dwelling_by_t"] = {t: grid.dist((resid >= t) & ~econ) for t in thresholds}
     core = resid >= st["habitat_min_m2"]
     rc = st["habitat_closing_m"] / grid.res
     habitat = ndimage.binary_closing(core, structure=disk(rc)) if rc >= 1 else core
     habitat = ndimage.binary_fill_holes(habitat)
     L["habitat_zone"] = habitat
     L["_d_habitat"] = grid.dist(habitat)
-    L["_d_dwelling"] = grid.dist(dwell)
+    # settlement distance per minimum cluster size (variant key settlement_min_ha):
+    # smaller clusters keep only the dwelling distance
+    lab_h, _ = ndimage.label(habitat)
+    ha = np.bincount(lab_h.ravel()) * grid.res ** 2 / 1e4
+    L["_d_habitat_by_ha"] = {0: L["_d_habitat"]}
+    for x in {v["settlement_min_ha"] for v in cfg["variants"].values() if v.get("settlement_min_ha")}:
+        L["_d_habitat_by_ha"][x] = grid.dist((ha >= x)[lab_h] & (lab_h > 0))
+    L["_d_dwelling"] = L["_d_dwelling_by_t"][st["dwelling_min_m2"]]
 
     lab, n = ndimage.label(habitat)
     sizes = np.bincount(lab.ravel()) * grid.res ** 2 / 1e4
@@ -247,6 +260,9 @@ def build_layers(cfg, region_geom, grid, variant=None):
                 len(roads), len(pic_roads), len(rail), len(ww), len(lines), time.time() - t0)
 
     L["_dist_pic"] = grid.dist(pic)
+    L["_dist_mainroad"] = grid.dist(grid.burn(
+        roads[roads["highway"].str.replace("_link", "").isin(sb["road_classes"])].geometry,
+        all_touched=True))
     L["_dist_econ"] = grid.dist(econ)
 
     # Protected areas.
@@ -262,9 +278,15 @@ def build_layers(cfg, region_geom, grid, variant=None):
         L["_landscape"] = np.zeros(grid.shape, bool)
 
     # Risk, slope, aviation, radar.
-    L["risk"] = grid.warp(ROOT / src["flood_rp100"], Resampling.nearest, nodata_fill=0) > 0
-    L["_slope_pct"] = glo90_slope_pct(grid, ROOT / src["glo90_dir"])
-    L["slope"] = L["_slope_pct"] >= cfg["slope"]["threshold_pct_glo90"]
+    L["_flood"] = grid.warp(ROOT / src["flood_rp100"], Resampling.nearest, nodata_fill=0) > 0
+    L["risk"] = L["_flood"]
+    L["_slope_pct"], L["_elev"] = glo90_slope_pct(grid, ROOT / src["glo90_dir"], return_dem=True)
+    # Wind resource: Global Wind Atlas 3 capacity factor (IEC class III, gross), the
+    # file of the region's country; NaN (other countries, sea) never screens.
+    iso3 = cfg["iso3"][L["_country"]]
+    L["_cf"] = grid.warp(ROOT / src["gwa"].format(iso3=iso3), Resampling.bilinear,
+                         nodata_fill=np.nan)
+
     ap = pd.read_csv(ROOT / src["airports"], usecols=["type", "latitude_deg", "longitude_deg"])
     ap = ap[ap["type"].isin(cfg["aviation"]["airport_types"])]
     ap = gpd.GeoDataFrame(geometry=gpd.points_from_xy(ap.longitude_deg, ap.latitude_deg), crs=4326)
@@ -272,6 +294,20 @@ def build_layers(cfg, region_geom, grid, variant=None):
                                 grid.bounds[1] - 2e4:grid.bounds[3] + 2e4]
     L["_airports_xy"] = np.c_[ap.geometry.x, ap.geometry.y]
     L["aviation"] = grid.burn(circles(np.c_[ap.geometry.x, ap.geometry.y], cfg["aviation"]["radius_m"]))
+    L["_aviation_by_r"] = {cfg["aviation"]["radius_m"]: L["aviation"]}
+    for rad in {v["airport_radius_m"] for v in cfg["variants"].values() if v.get("airport_radius_m")}:
+        L["_aviation_by_r"][rad] = grid.burn(circles(L["_airports_xy"], rad))
+    # existing wind turbines (OpenStreetMap, data/wind_turbines/<ISO2>.csv), any size
+    f = ROOT / "data" / "wind_turbines" / f"{L['_country']}.csv"
+    if f.exists():
+        wt = pd.read_csv(f, usecols=["::lat", "::lon"])
+        wt = gpd.GeoDataFrame(geometry=gpd.points_from_xy(wt["::lon"], wt["::lat"]), crs=4326)
+        wt = wt.to_crs(grid.crs).cx[grid.bounds[0]:grid.bounds[2], grid.bounds[1]:grid.bounds[3]]
+        L["_existing_xy"] = np.c_[wt.geometry.x, wt.geometry.y]
+    else:
+        L["_existing_xy"] = np.zeros((0, 2))
+    L["_existing_by_m"] = {m: grid.burn(circles(L["_existing_xy"], m)) for m in
+                           {v["existing_sites_m"] for v in cfg["variants"].values() if v.get("existing_sites_m")}}
     rd = pd.read_csv(ROOT / src["radars"])
     rd = gpd.GeoDataFrame(geometry=gpd.points_from_xy(rd.longitude, rd.latitude), crs=4326).to_crs(grid.crs)
     L["radar"] = grid.burn(circles(np.c_[rd.geometry.x, rd.geometry.y], cfg["radar"]["radius_m"]))
@@ -323,8 +359,21 @@ def set_variant(cfg, L, variant, region=None):
         settlement_m, dwelling_m = sb["habitat_zone_m"], sb["dwelling_m"]
         forest, natura, landscape = [], True, v["landscape"]
         L["_rule"] = None
-    L["habitat_setback"] = L["_d_habitat"] <= settlement_m
-    L["dwelling_setback"] = L["_d_dwelling"] <= dwelling_m
+    L["slope"] = L["_slope_pct"] >= v.get("slope_pct_glo90", cfg["slope"]["threshold_pct_glo90"])
+    L["altitude"] = (L["_elev"] > v["elevation_max_m"]) if v.get("elevation_max_m") \
+        else np.zeros_like(L["slope"])
+    # flood: false -> flood-risk areas (JRC RP100) admitted (variant national)
+    L["risk"] = L["_flood"] if v.get("flood", True) else np.zeros_like(L["_flood"])
+    L["low_wind"] = (L["_cf"] < cfg["wind_screen"]["cf_min"]) if v.get("wind_screen") \
+        else np.zeros_like(L["slope"])
+    L["habitat_setback"] = L["_d_habitat_by_ha"][v.get("settlement_min_ha") or 0] <= settlement_m
+    L["aviation"] = L["_aviation_by_r"][v.get("airport_radius_m", cfg["aviation"]["radius_m"])]
+    # existing wind-farm sites (repowering): eligible whatever the rules, variant key
+    # existing_sites_m = radius around each existing turbine
+    em = v.get("existing_sites_m")
+    L["existing_site"] = L["_existing_by_m"][em] if em else np.zeros_like(L["inside"])
+    d_dw = L["_d_dwelling_by_t"][v.get("dwelling_min_m2", cfg["settlements"]["dwelling_min_m2"])]
+    L["dwelling_setback"] = d_dw <= dwelling_m
     ok = np.isin(clc, cc["unconditional"])
     agri = np.isin(clc, cc["agriculture"])
     conif = np.isin(clc, cc["conifer"])
@@ -332,6 +381,12 @@ def set_variant(cfg, L, variant, region=None):
         agri &= (L["_dist_pic"] <= v["agri_corridor_m"]) | (L["_dist_econ"] <= v["agri_corridor_m"])
     if v["conifer_corridor_m"]:
         conif &= L["_dist_pic"] <= v["conifer_corridor_m"]
+    if v.get("rules") == "national" and not r.get("zoning"):
+        # the rule decides on forest: none -> no conifers either; conifer -> only near
+        # a main road; all -> every forest type (added below)
+        conif &= (r["forest"] == "conifer") & (L["_dist_mainroad"] <= v["conifer_mainroad_m"])
+        L["_rule"]["conifer_mainroad_m"] = v["conifer_mainroad_m"]
+        forest = [c for c in forest if r["forest"] == "all"]
     ok |= agri | conif | np.isin(clc, forest)
     if v["natural_open"]:
         ok |= np.isin(clc, cc["natural_open"])
@@ -346,8 +401,10 @@ LADDER = [
     ("S3_nature", ["nature"]),
     ("S4_landscape", ["landscape"]),
     ("S5_risk", ["risk"]),
-    ("S6_servitudes", ["aviation", "slope", "radar"]),
+    ("S6_servitudes", ["aviation", "slope", "radar", "altitude"]),
+    ("S7_wind", ["low_wind"]),
 ]
+# S8_existing: existing wind-farm sites added back (variant key existing_sites_m)
 
 
 def ladder(L, cell_km2):
@@ -357,13 +414,19 @@ def ladder(L, cell_km2):
         for k in keys:
             elig = elig & ~L[k]
         out[name] = float(elig.sum() * cell_km2)
+    elig = elig | (L["inside"] & L["existing_site"])
+    out["S8_existing"] = float(elig.sum() * cell_km2)
     family = {k: float((L[k] & L["inside"]).sum() * cell_km2) for k in
               ["habitat_setback", "dwelling_setback", "infrastructure_setback", "nature",
-               "landscape", "risk", "aviation", "slope", "radar"]}
+               "landscape", "risk", "aviation", "slope", "radar", "altitude", "low_wind", "existing_site"]}
     return elig, out, family
 
 
-def place(cfg, grid, elig, villages):
+def place(cfg, grid, elig, villages, existing=None):
+    """Turbine layout on the eligible cells. With ``existing`` (existing wind-farm
+    sites), a first pass repowers those sites, exempt from the open-horizon rule (the
+    parks already stand); their machines then occupy the villages' horizon, and the
+    second pass places new parks on the other cells under the rule."""
     p = cfg["placement"]
     t = cfg["turbine"]
     D = float(t["rotor_diameter_m"])
@@ -371,21 +434,39 @@ def place(cfg, grid, elig, villages):
     if len(rows) == 0:
         return {"n_turbines": 0, "n_parks": 0, "check_ok": True}
     xs, ys = grid.xy(rows, cols)
-    score = seed_scores(elig, rows, cols, grid.res, float(p["seed_radius_m"]))
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
     hz = Horizon(villages, D, p["horizon_radius_m"], p["min_free_azimuth_deg"])
     spacing = p["spacing_rotor_diameters"] * D
-    tree = cKDTree(np.c_[xs, ys])
-    idx, pid, refused = place_parks(xs, ys, score, spacing, link=p["link_m"],
-                                    n_min=p["min_turbines"], small_groups=p["small_groups"],
-                                    horizon=hz, tree=tree)
+    kw = dict(link=p["link_m"], n_min=p["min_turbines"], small_groups=p["small_groups"])
+    ex = existing[rows, cols] if existing is not None else np.zeros(len(xs), bool)
+    idx1 = pid1 = np.zeros(0, np.int64)
+    if ex.any():
+        sel1 = np.nonzero(ex)[0]
+        sc1 = seed_scores(existing & elig, rows[sel1], cols[sel1], grid.res, float(p["seed_radius_m"]))
+        i1, pid1, _ = place_parks(xs[sel1], ys[sel1], sc1, spacing, horizon=None, **kw)
+        idx1 = sel1[i1]
+        if hz.tree is not None:
+            for x, y in zip(xs[idx1], ys[idx1]):
+                for v in hz.tree.query_ball_point([x, y], hz.radius):
+                    hz.arcs[v].extend(hz.arc(v, x, y))
+    sel2 = np.nonzero(~ex)[0]
+    elig2 = elig & ~existing if existing is not None else elig
+    sc2 = seed_scores(elig2, rows[sel2], cols[sel2], grid.res, float(p["seed_radius_m"]))
+    i2, pid2, refused = place_parks(xs[sel2], ys[sel2], sc2, spacing, horizon=hz,
+                                    preplaced=(xs[idx1], ys[idx1], np.zeros(len(idx1), bool)), **kw)
+    idx = np.r_[idx1, sel2[i2]].astype(np.int64)
+    pid = np.r_[pid1, pid2 + (int(pid1.max()) + 1 if len(pid1) else 0)].astype(np.int64)
+    exempt = np.r_[np.ones(len(idx1), bool), np.zeros(len(i2), bool)]
     chk = check_layout(xs[idx], ys[idx], pid, spacing,
                        n_min=min_group(p["min_turbines"], p["small_groups"]),
                        villages=villages, rotor_diameter=D, radius=p["horizon_radius_m"],
-                       min_free_deg=p["min_free_azimuth_deg"])
+                       min_free_deg=p["min_free_azimuth_deg"], horizon_exempt=exempt)
     if not chk["ok"]:
         raise RuntimeError(f"layout breaks its own rules: {chk}")
-    return {"n_turbines": int(len(idx)), "n_parks": int(len(np.unique(pid))) if len(pid) else 0,
+    return {"n_turbines": int(len(idx)), "n_existing_sites": int(len(idx1)),
+            "n_parks": int(len(np.unique(pid))) if len(pid) else 0,
             "refused_by_horizon": int(refused), "check_ok": chk["ok"],
+            "villages_saturated_by_existing": chk.get("villages_below_threshold_exempt", 0),
             "xy": np.c_[xs[idx], ys[idx]]}
 
 
@@ -429,7 +510,7 @@ def main():
               "area_km2": round(geom.area / 1e6, 1), "overrides": a.override, "variants": {}}
     p_nom = cfg["turbine"]["p_nom_mw"]
     allow = (1 - cfg["residual_allowance"]["ornithology"]) * (1 - cfg["residual_allowance"]["partial_constraints"])
-    L = build_layers(cfg, geom, grid)
+    L = build_layers(cfg, geom, grid, country=result["country"])
     for variant in a.variant:
         t0 = time.time()
         set_variant(cfg, L, variant, a.region)
@@ -438,10 +519,11 @@ def main():
         r = {"ladder_km2": {k: round(v, 1) for k, v in lad.items()},
              "family_km2": {k: round(v, 1) for k, v in fam.items()},
              "n_villages": int(len(L["villages"])), "rule": L["_rule"]}
-        area = lad["S6_servitudes"]
+        area = lad["S8_existing"]
         r["area_x_density_mw"] = {k: round(area * d, 0) for k, d in cfg["densities_mw_km2"].items()}
         if not a.no_placement:
-            pl = place(cfg, grid, elig, L["villages"])
+            pl = place(cfg, grid, elig, L["villages"],
+                       existing=L["existing_site"] if L["existing_site"].any() else None)
             xy = pl.pop("xy", None)
             r["placement"] = pl
             r["gross_mw"] = round(pl["n_turbines"] * p_nom, 0)

@@ -838,18 +838,36 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 
 | GW | walloon | generic | no landscape | national | ENSPRESO high restr. / reference / low restr. |
 |---|---|---|---|---|---|
-| BE | 8.5 | 17.1 | 17.1 | 7.7 | 1.0 / 18.5 / 24.1 |
-| DE | 130.3 | 279.2 | 366.1 | 313.3 | 86.1 / 144.1 / 462.5 |
-| DK | 21.9 | 64.8 | 65.0 | 24.3 | 12.6 / 54.7 / 83.0 |
-| FR | 137.7 | 440.4 | 540.0 | 481.1 | 296.0 / 906.4 / 1051.2 |
-| GB | 67.8 | 256.6 | 329.4 | 72.3 | 165.9 / 230.0 / 436.4 |
-| IE | 16.9 | 99.6 | 99.6 | 73.3 | 70.9 / 146.5 / 163.5 |
-| LU | 1.0 | 2.1 | 2.1 | 2.0 | 0.2 / 1.9 / 2.4 |
-| NL | 13.3 | 16.6 | 16.6 | 22.8 | 3.9 / 48.9 / 48.9 |
-| NO | 26.6 | 595.0 | 621.9 | 590.6 | (model cap: proxy SE, 115.5) |
-| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 996.8 | 636.5 / 1550.8 / 2272.0 |
+| BE | 8.5 | 17.1 | 17.1 | 19.2 | 1.0 / 18.5 / 24.1 |
+| DE | 130.3 | 279.2 | 366.1 | 408.7 | 86.1 / 144.1 / 462.5 |
+| DK | 21.9 | 64.8 | 65.0 | 62.4 | 12.6 / 54.7 / 83.0 |
+| FR | 137.7 | 440.4 | 540.0 | 741.1 | 296.0 / 906.4 / 1051.2 |
+| GB | 67.8 | 256.6 | 329.4 | 371.4 | 165.9 / 230.0 / 436.4 |
+| IE | 16.9 | 99.6 | 99.6 | 181.6 | 70.9 / 146.5 / 163.5 |
+| LU | 1.0 | 2.1 | 2.1 | 2.6 | 0.2 / 1.9 / 2.4 |
+| NL | 13.3 | 16.6 | 16.6 | 40.3 | 3.9 / 48.9 / 48.9 |
+| NO | 26.6 | 595.0 | 621.9 | 630.7 | (model cap: proxy SE, 115.5) |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1827.3 | 636.5 / 1550.8 / 2272.0 |
 
-National variant per jurisdiction: Flanders 1.5 and Northern Ireland 0.4 GW (600 m and
+Column `national`: version v7 (2026-11-25, `results/nwe9_v7_s15`), calibrated on the
+existing large turbines (OpenStreetMap 2026-11, height >= 100 m or rotor >= 80 m;
+`scripts/sample_turbines.py`, `turbines_on_eligible.py`), user's choices 2026-11-25:
+GHSL dwelling threshold 1 000 m2 per 100 m cell (French law, no turbine within 500 m of
+a habitation: 6 % of the French turbines within 500 m of such a cell, 34 % at the
+Walloon-calibrated 375 m2), settlement distance only from built-up clusters >= 5 ha,
+dwelling distance >= 500 m where not statutory, flood-risk areas admitted, airports
+6 km (ICAO obstacle surfaces; 0.3 % of the turbines closer), slope 15 % (~95th
+percentile of the turbines), altitude <= 1 500 m (highest turbine 1 486 m, FR), existing
+wind-farm sites (300 m around every turbine) eligible and repowered first, exempt from
+the open-horizon rule, whose arcs they then occupy. Share of the existing large turbines
+on eligible land before that override: FR 85 %, most German Laender 75-95 % (BY 67,
+SN 33: 10 H / 1 000 m rules younger than the fleet), England 75, Scotland 49 and
+Ireland 24 (peat bogs and conifers far from main roads, excluded), Flanders 11 (500 m).
+In Wallonia the national variant (9.9 GW) exceeds the Walloon workflow (6.25): the
+European calibrations replace proxies that were fitted on Walloon maps there.
+Versions v2 (2026-11-24, table of the previous edition): national 996.8 GW without NO.
+
+v2 reading (superseded): Flanders 1.5 and Northern Ireland 0.4 GW (600 m and
 1 500 m applied to every dwelling) are about at or below what is already built there,
 so these distances are stricter than practice; GB-SCT 22.8 GW rests on the JRC's 2 km
 (local recommendations, not in NPF4). DK 24.3 (740 m = 4 x total height from every

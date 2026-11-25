@@ -28,7 +28,7 @@ def collect(results):
         base = {"region": r["region"], "country": r["country"], "area_km2": r["area_km2"],
                 "s0_pypsa_eur_km2": r.get("s0_pypsa_eur_km2")}
         for v, d in r["variants"].items():
-            row = dict(base, variant=v, eligible_km2=d["ladder_km2"]["S6_servitudes"],
+            row = dict(base, variant=v, eligible_km2=list(d["ladder_km2"].values())[-1],
                        gross_gw=d.get("gross_mw", float("nan")) / 1e3,
                        net_gw=d.get("net_mw", float("nan")) / 1e3,
                        area_x5_gw=d["area_x_density_mw"]["enspreso"] / 1e3,

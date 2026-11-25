@@ -13,6 +13,7 @@ the reasons behind each choice are in the "Why" section of each sector file and 
 | Transport (road, rail, aviation, navigation, EV fleet) | [transport.md](transport.md) |
 | Industry (carriers, feedstock, process emissions, plastics) | [industry.md](industry.md) |
 | Agriculture | [agriculture.md](agriculture.md) |
+| EU-level PatEx runs split over countries (S2, S2-enhanced): method, inputs, checks | [downscaling.md](downscaling.md) |
 | Base-year run 2025 on existing capacities, official demand, no PatEx (`existing_only`) | [existing_2025.md](existing_2025.md) |
 | Energy system (base load, CO2 intensities, CO2 budget, power, imports, nuclear, wind and solar limits, cross-border transmission, CO2 storage, waste) | [energy.md](energy.md) |
 

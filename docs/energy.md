@@ -839,7 +839,7 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 | GW | walloon | generic | no landscape | national | ENSPRESO high restr. / reference / low restr. |
 |---|---|---|---|---|---|
 | BE | 8.5 | 17.1 | 17.1 | 11.9 | 1.0 / 18.5 / 24.1 |
-| DE | 130.3 | 279.2 | 366.1 | 407.8 | 86.1 / 144.1 / 462.5 |
+| DE | 130.3 | 279.2 | 366.1 | 297.8 | 86.1 / 144.1 / 462.5 |
 | DK | 21.9 | 64.8 | 65.0 | 18.6 | 12.6 / 54.7 / 83.0 |
 | FR | 137.7 | 440.4 | 540.0 | 739.5 | 296.0 / 906.4 / 1051.2 |
 | GB | 67.8 | 256.6 | 329.4 | 370.7 | 165.9 / 230.0 / 436.4 |
@@ -847,9 +847,23 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 | LU | 1.0 | 2.1 | 2.1 | 2.3 | 0.2 / 1.9 / 2.4 |
 | NL | 13.3 | 16.6 | 16.6 | 28.9 | 3.9 / 48.9 / 48.9 |
 | NO | 26.6 | 595.0 | 621.9 | 630.2 | (model cap: proxy SE, 115.5) |
-| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1761.4 | 636.5 / 1550.8 / 2272.0 |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1651.4 | 636.5 / 1550.8 / 2272.0 |
 
-Column `national`: version v10 (2026-11-26; DK `results/dk_v10`, others as v9). Denmark's
+Column `national`: version v11 (2026-11-26; DE, PL, FI, SE, LV `results/eu_v11`, DK
+`results/dk_v10`, others as v9). v11 (user, 2026-11-26): every admitted forest type only
+within 3 km of a motorway / trunk / primary road in every jurisdiction
+(`forest_mainroad_m`; until v10 only conifers, and forest of every type without a road
+condition in seven German Laender, FI, SE, LV); landscape protection areas excluded in
+Germany (LSG, although BNatSchG 26(3) opens them until the WindBG targets are met) and
+Poland (OChK), for social acceptance: 784 of 6 780 large German turbines (11.6 %) and 58 of
+469 large Polish ones (12.4 %) stand in them, about half the rate their share of the land
+would give. Large turbines on eligible land (rules only): DE 66.6 %, PL 67 %, FI 48 %,
+SE 39 %, LV 0 % (13 turbines, peat and forest). Net GW v10 -> v11: DE 407.8 -> 297.8,
+PL 394.2 -> 313.9, FI 1255.1 -> 720.3, SE 1590.8 -> 926.0, LV 232.0 -> 206.0; eligible land
+DE 23.1 -> 15.4 %, PL 21.4 -> 16.7 %, FI 63.0 -> 26.4 %, SE 56.5 -> 24.7 %, LV 63.6 ->
+47.7 %. 28 countries: 8 290 -> 6 874 GW (ENSPRESO reference 4 835).
+
+v10: Denmark's
 dwellings: OpenStreetMap address nodes (imported from DAR) on a house-sized building
 footprint (40-500 m2, not of a non-residential type; 81 % of the Danish footprints are
 untyped, so size does the sorting; `prepare_dwellings.py osm_bld` / `osm_select`), 1.95 M
@@ -865,7 +879,7 @@ found: PL 700 m, the local-plan floor of the 10 H act as amended in 2023; LV 800
 SK 1 000 m; Carinthia 1 500 m; else JRC109698 Table 2, lowered to the 25th percentile of
 the large turbines with a 500 m floor: Burgenland, EE, HU, IT); forest of every type in
 FI, SE (turbines in production forest far from main roads) and LV (admitted by law);
-Polish protected landscape areas counted as landscape (allowed). Net GW, national /
+Polish protected landscape areas counted as landscape (allowed; both changed in v11). Net GW, national /
 ENSPRESO reference: AT 25.0 / 15.0, BG 99.5 / 155.0, CH 12.5 / 16.0 (BFE 2022), CZ
 104.1 / 92.7, EE 108.8 / 27.3, ES 875.4 / 1098.3, FI 1255.1 / 31.3, GR 84.7 / 264.2,
 HR 39.7 / 53.5, HU 179.0 / 132.9, IT 232.5 / 291.5, LT 169.2 / 128.3, LV 232.0 / 79.5,

@@ -291,6 +291,14 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
         L["_pa_nature"] = np.zeros(grid.shape, bool)
         L["_landscape"] = np.zeros(grid.shape, bool)
 
+    # Military and defence areas (resources/military.gpkg, scripts/prepare_military.py:
+    # OpenStreetMap military areas and national defence datasets); variant key military
+    mp = src.get("military")
+    if mp and (ROOT / mp).exists():
+        L["_military"] = grid.burn(read_vector(ROOT / mp, grid, columns=[]).geometry)
+    else:
+        L["_military"] = np.zeros(grid.shape, bool)
+
     # Risk, slope, aviation, radar.
     L["_flood"] = grid.warp(ROOT / src["flood_rp100"], Resampling.nearest, nodata_fill=0) > 0
     L["risk"] = L["_flood"]
@@ -450,6 +458,7 @@ def set_variant(cfg, L, variant, region=None):
     L["aviation"] = L["_aviation_by_r"][v.get("airport_radius_m", cfg["aviation"]["radius_m"])]
     L["navaid"] = L["_navaid_by_r"][v["navaid_radius_m"]] if v.get("navaid_radius_m") \
         else np.zeros_like(L["inside"])
+    L["military"] = L["_military"] if v.get("military") else np.zeros_like(L["inside"])
     # existing wind-farm sites (repowering): eligible whatever the rules, variant key
     # existing_sites_m = radius around each existing turbine
     em = v.get("existing_sites_m")
@@ -493,7 +502,7 @@ LADDER = [
     ("S3_nature", ["nature"]),
     ("S4_landscape", ["landscape"]),
     ("S5_risk", ["risk"]),
-    ("S6_servitudes", ["aviation", "navaid", "slope", "radar", "altitude"]),
+    ("S6_servitudes", ["aviation", "navaid", "military", "slope", "radar", "altitude"]),
     ("S7_wind", ["low_wind"]),
 ]
 # S8_existing: existing wind-farm sites added back (variant key existing_sites_m)
@@ -510,7 +519,7 @@ def ladder(L, cell_km2):
     out["S8_existing"] = float(elig.sum() * cell_km2)
     family = {k: float((L[k] & L["inside"]).sum() * cell_km2) for k in
               ["habitat_setback", "dwelling_setback", "infrastructure_setback", "nature",
-               "landscape", "risk", "aviation", "navaid", "slope", "radar", "altitude", "low_wind",
+               "landscape", "risk", "aviation", "navaid", "military", "slope", "radar", "altitude", "low_wind",
                "existing_site"]}
     return elig, out, family
 

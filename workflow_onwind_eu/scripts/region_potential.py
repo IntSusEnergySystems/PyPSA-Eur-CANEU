@@ -475,7 +475,13 @@ def set_variant(cfg, L, variant, region=None):
         forest = []
     ok |= agri | conif | np.isin(clc, forest)
     if v["natural_open"]:
-        ok |= np.isin(clc, cc["natural_open"])
+        nat = list(cc["natural_open"])
+        if v.get("transitional_as_forest") and v.get("rules") == "national" and not r.get("zoning"):
+            # transitional woodland-shrub (CLC 29: clear-cuts, regrowth, forest edges) under
+            # the forest rule: admitted where some forest is, near a main road (user, 2026-11-26)
+            nat.remove(29)
+            ok |= (clc == 29) & (r["forest"] != "none") & near
+        ok |= np.isin(clc, nat)
     L["landcover_ok"] = ok
     L["nature"] = L["_pa_nature"] | (L["natura"] if natura else False)
     L["landscape"] = L["_landscape"] if landscape else np.zeros_like(ok)

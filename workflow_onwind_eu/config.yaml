@@ -265,8 +265,14 @@ national_rules:
   # statutory value where the law sets one, else JRC109698 Table 2 large turbines (checked on
   # the PDF, printed pp. 7-9; 2018 values), conifers only, Natura 2000 excluded.
   # "JRC" values are fallbacks, lowered to the observed 25th percentile of the large turbines
-  # (floor 500 m) once sampled, as for the first nine countries.
-  AT-BGL: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}   # JRC 1 000 m; wind only in Eignungszonen (RPG 2019 s. 22f)
+  # (GHSL residential zones / dwelling cells, results/turbines_v10, 2026-11-26; rounded to
+  # 50 m, floor 500 m, never above the fallback), as for the first nine countries. Lowered:
+  # AT-BGL dwelling 1000 -> 500 (p25 268 m, 32 large turbines), EE dwelling 1000 -> 500
+  # (500 m, 115), HU 1000/1000 -> 850/500 (854 / 100 m, 32), IT dwelling 750 -> 500 (316 m,
+  # 463). Unchanged (p25 above the value): BG CH CZ ES FI GR HR LT PT RO SE; SI: no large
+  # turbine. Statutory or regional values (PL LV SK AT-KTN AT-NOE AT-STM AT-OOE ES-GA ES-CL)
+  # kept.
+  AT-BGL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}   # JRC 1 000 m; wind only in Eignungszonen (RPG 2019 s. 22f)
   AT-NOE: {settlement_m: 1200, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}    # NOe ROG / SRW Windkraft: 1 200 m Wohnbauland, 750 m dwellings (secondary); JRC 1 200
   AT-WIE: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
   AT-KTN: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude} # Windkraftstandorte-VO LGBl. 46/2016 s. 3(6) 1 500 m (read); LSG, parks excluded
@@ -278,15 +284,15 @@ national_rules:
   BG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   CH: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no federal distance (noise, LSV; cantonal plans); JRC 500 m
   CZ: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no enacted rule found; JRC 500 m
-  EE: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # no rule found; JRC 1 000 m (defence height limits not mapped)
+  EE: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}    # no rule found; JRC 1 000 m (defence height limits not mapped)
   ES: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no national rule; JRC 500 m
   ES-GA: {settlement_m: 925, dwelling_m: 925, forest: conifer, natura: exclude, landscape: allow}   # Galicia: 5 x tip height (2021; secondary)
   ES-CL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # Castilla y Leon: 1 000 m from urban nuclei (2022; secondary)
   FI: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dB, VNa 1107/2015); 1 250 m bill not enacted; JRC 1 000
   GR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # SSFW 2008 (Annex II not read); JRC 500 m
   HR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no statute found (3 km in one secondary guide); JRC 500 m
-  HU: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # 12 km rule relaxed (700 m draft, adoption unverified); JRC 1 000
-  IT: {settlement_m: 750, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}      # aree idonee DM 21/6/2024 not read; JRC 750 m
+  HU: {settlement_m: 850, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}    # 12 km rule relaxed (700 m draft, adoption unverified); JRC 1 000
+  IT: {settlement_m: 750, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # aree idonee DM 21/6/2024 not read; JRC 750 m
   LT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # unresolved (4 H in templates); JRC 500 m
   LV: {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
   PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025

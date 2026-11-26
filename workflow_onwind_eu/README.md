@@ -67,7 +67,7 @@ on the turbines with a 500 m floor to dwellings, existing sites (300 m) repowere
 |---|---|---|
 | land cover | CORINE (PyPSA-Eur raster, CLC 2006, 250 m) | plan de secteur |
 | dwellings, residential zones, villages | JRC GHSL GHS-BUILT-S R2023A 2020, 100 m, residential = total − non-residential (CC BY 4.0) | ICAR address points, plan-de-secteur habitat zones |
-| dwellings (national variant, registers) | NL Kadaster BAG extract 2026-11-08 (CC0); Flanders Digitaal Vlaanderen GRAR 2026-11-16 (Modellicentie gratis hergebruik); Wallonia SPW ICAR points d'adresses 2026-11-23 (CC BY 4.0); LU OpenStreetMap addresses (ODbL) | ICAR address points |
+| dwellings (national variant, registers) | NL Kadaster BAG extract 2026-11-08 (CC0); Flanders Digitaal Vlaanderen GRAR 2026-11-16 (Modellicentie gratis hergebruik); Wallonia SPW ICAR points d'adresses 2026-11-23 (CC BY 4.0); LU OpenStreetMap addresses (ODbL); DK OpenStreetMap address nodes on house-sized building footprints, Geofabrik 2026-11-24 (ODbL) | ICAR address points |
 | radio navigation aids | OurAirports navaids (public domain), VOR / VOR-DME / VORTAC | — |
 | roads, railways, waterways, HV lines | OpenStreetMap, Geofabrik extracts 2026-11 (ODbL) | plan-de-secteur roads, Infrabel, Elia |
 | nature | PyPSA-Eur Natura 2000 raster + WDPA national designations (Protected Planet, Nov 2026; EEA CDDA server unreachable) | Natura 2000, reserves, wetlands, caves |
@@ -129,6 +129,12 @@ scripts/run_all.sh results/nwe9 6           # every region, then scripts/compare
 scripts/sample_all.sh results/turbines 6    # layers at the existing turbines (calibration)
 ```
 
+Countries added later (v10, 2026-11-26): `config.yaml` `countries` / `iso3`, then on nic6
+`scripts/cluster/osm_countries_job.sh` (lines + turbines per Geofabrik extract),
+`osm_lines_job.sh` (append to `osm_lines.gpkg`), `wdpa_job.sh` (append to
+`wdpa_national.gpkg`), `regions_array_job.sh` with MODE=sample, then MODE=potential.
+Denmark's dwellings: `osm_buildings_job.sh denmark DK`.
+
 `data/`, `resources/`, `results/` are not committed.
 
 ## Caveats
@@ -138,10 +144,16 @@ scripts/sample_all.sh results/turbines 6    # layers at the existing turbines (c
   tundra, where only slope limits the land (Norway, Scotland).
 - Capacity-factor screen (CF >= 0.20, GWA 3) only in the national variant.
 - The national variant's proxies are calibrated on Europe's turbines; dwellings come
-  from official registers in NL, Flanders, Wallonia and LU (v9), from GHSL elsewhere
-  (Denmark's BBR needs a login; GB AddressBase and Ireland's GeoDirectory are paid).
+  from official registers in NL, Flanders, Wallonia and LU (v9), from OpenStreetMap
+  buildings in Denmark (v10), from GHSL elsewhere (Denmark's BBR needs a login; GB
+  AddressBase and Ireland's GeoDirectory are paid).
   Wallonia: 7.8 GW (Walloon workflow 6.25): airports, slope and settlements stay European
   calibrations. Large runs on nic6: `scripts/cluster/dwellings_job.sh`,
   `regions_array_job.sh` (one region per array task, <= 6.6 GB).
 - CORINE is the 2006 edition used by PyPSA-Eur.
-- Luxembourg has no WDPA country file (Natura 2000 only).
+- Luxembourg and Latvia have no WDPA country file (Natura 2000 only).
+- 19 countries added in v10 (all model countries): rules from secondary sources for most
+  of them (research notes outside the repository; see `national_rules` comments); not
+  mapped: Estonia's defence height limits, Nordic reindeer-herding and military zones,
+  Italy's aree idonee. OPERA lists no radar for AT, BG, IT. Slope 15 % excludes many
+  existing ridge turbines in GR, PT, IT (repowered sites stay eligible).

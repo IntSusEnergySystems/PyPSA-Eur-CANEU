@@ -840,25 +840,51 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 |---|---|---|---|---|---|
 | BE | 8.5 | 17.1 | 17.1 | 11.9 | 1.0 / 18.5 / 24.1 |
 | DE | 130.3 | 279.2 | 366.1 | 407.8 | 86.1 / 144.1 / 462.5 |
-| DK | 21.9 | 64.8 | 65.0 | 62.2 | 12.6 / 54.7 / 83.0 |
+| DK | 21.9 | 64.8 | 65.0 | 18.6 | 12.6 / 54.7 / 83.0 |
 | FR | 137.7 | 440.4 | 540.0 | 739.5 | 296.0 / 906.4 / 1051.2 |
 | GB | 67.8 | 256.6 | 329.4 | 370.7 | 165.9 / 230.0 / 436.4 |
 | IE | 16.9 | 99.6 | 99.6 | 181.7 | 70.9 / 146.5 / 163.5 |
 | LU | 1.0 | 2.1 | 2.1 | 2.3 | 0.2 / 1.9 / 2.4 |
 | NL | 13.3 | 16.6 | 16.6 | 28.9 | 3.9 / 48.9 / 48.9 |
 | NO | 26.6 | 595.0 | 621.9 | 630.2 | (model cap: proxy SE, 115.5) |
-| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1805.0 | 636.5 / 1550.8 / 2272.0 |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1761.4 | 636.5 / 1550.8 / 2272.0 |
 
-Column `national`: version v9 (2026-11-26, `results/nwe9_v9`; runs on nic6). Since v7:
+Column `national`: version v10 (2026-11-26; DK `results/dk_v10`, others as v9). Denmark's
+dwellings: OpenStreetMap address nodes (imported from DAR) on a house-sized building
+footprint (40-500 m2, not of a non-residential type; 81 % of the Danish footprints are
+untyped, so size does the sorting; `prepare_dwellings.py osm_bld` / `osm_select`), 1.95 M
+positions. Large Danish turbines within 4 x their own height (the statutory minimum to
+dwellings) / with two or more such dwellings (the owner's house is exempt): every address
+68 / 41 %, house-sized footprints 21 / 8 %, GHSL proxy 12 %; the GHSL proxy at 1 000 m2
+misses isolated farmhouses (median distance to the nearest "dwelling" 1 020 m against
+668 m). DK 62.2 -> 18.6 GW, eligible land 24.8 -> 4.2 % of the country.
+
+**The other 19 model countries** (v10, `results/eu_v10`; AT by Land, ES with Galicia and
+Castilla y Leon): same method and calibrations; rules in `national_rules` (statutory where
+found: PL 700 m, the local-plan floor of the 10 H act as amended in 2023; LV 800 m;
+SK 1 000 m; Carinthia 1 500 m; else JRC109698 Table 2, lowered to the 25th percentile of
+the large turbines with a 500 m floor: Burgenland, EE, HU, IT); forest of every type in
+FI, SE (turbines in production forest far from main roads) and LV (admitted by law);
+Polish protected landscape areas counted as landscape (allowed). Net GW, national /
+ENSPRESO reference: AT 25.0 / 15.0, BG 99.5 / 155.0, CH 12.5 / 16.0 (BFE 2022), CZ
+104.1 / 92.7, EE 108.8 / 27.3, ES 875.4 / 1098.3, FI 1255.1 / 31.3, GR 84.7 / 264.2,
+HR 39.7 / 53.5, HU 179.0 / 132.9, IT 232.5 / 291.5, LT 169.2 / 128.3, LV 232.0 / 79.5,
+PL 394.2 / 105.3, PT 149.2 / 101.8, RO 311.3 / 386.6, SE 1590.8 / 137.7, SI 8.9 / 6.7,
+SK 26.6 / 45.2. Not mapped: Estonia's defence height limits (radar), Nordic reindeer
+herding and military zones, Italy's aree idonee, Spain's regional rules outside Galicia
+and Castilla y Leon. Slope 15 % excludes many existing ridge turbines in the south
+(share of the large turbines above: GR 50 %, PT 22 %, IT 13 %; existing sites stay
+eligible through repowering). No OPERA radar listed for AT, BG, IT.
+
+Version v9 (2026-11-26, `results/nwe9_v9`; runs on nic6). Since v7:
 dwelling points from official registers where the cap can bind, replacing the GHSL proxy
 inside their jurisdiction (`sources.dwelling_points`, `scripts/prepare_dwellings.py`):
 NL Kadaster BAG (dwellings in use, 7.42 M positions; CBS 8.34 M dwellings 2026),
 Flanders Digitaal Vlaanderen GRAR (addresses in use, 2.70 M), Wallonia SPW ICAR (every
 address, 1.52 M, as pypsa-wal), LU OpenStreetMap addresses (0.17 M); register points in
 economic zones and within 30 m of a turbine (turbine sites have addresses) dropped.
-Denmark keeps the GHSL proxy: its OpenStreetMap addresses (from DAR) include farm
-buildings and turbine sites (66 % of the large turbines within 4 x their own height of
-an address, against 12 % with GHSL); the BBR register with use classes needs a login.
+Denmark kept the GHSL proxy in v9 (every OpenStreetMap address: 66 % of the large turbines
+within 4 x their own height of one, against 12 % with GHSL); replaced in v10 (above).
 VOR beacons (OurAirports VOR / VOR-DME / VORTAC) excluded within 3 km (0.1 % of the large
 turbines closer; 0.3 % within 5 km). Effect: BE 19.2 -> 11.9 GW (Flanders 9.0 -> 3.8:
 87 % of its large turbines stand within 500 m of an address, so new parks fit almost

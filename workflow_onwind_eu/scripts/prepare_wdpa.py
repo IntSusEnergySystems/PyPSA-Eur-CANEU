@@ -11,16 +11,20 @@ Written to resources/wdpa_national.gpkg (EPSG:3035) with IUCN_CAT, DESIG_ENG, IS
 WDPA terms: no redistribution; cite UNEP-WCMC and IUCN (2026), Protected Planet,
 November 2026.
 
-Usage: python -I prepare_wdpa.py   (from workflow_onwind_eu/)
+Usage: python -I prepare_wdpa.py [ISO3 ...] [--append]   (from workflow_onwind_eu/)
 """
 
+import sys
 from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
 
+# optional arguments: ISO3 codes to process, and --append (add them to the existing gpkg)
+append = "--append" in sys.argv
+isos = [a for a in sys.argv[1:] if not a.startswith("--")] or ["*"]
 parts = []
-for shp in sorted(Path("data/wdpa").glob("*/unzipped/part_*/*-polygons.shp")):
+for shp in sorted(p for i in isos for p in Path("data/wdpa").glob(f"{i}/unzipped/part_*/*-polygons.shp")):
     g = gpd.read_file(shp, columns=["ISO3", "DESIG_ENG", "DESIG_TYPE", "IUCN_CAT", "STATUS", "REALM", "SITE_TYPE"])
     parts.append(g)
     print(shp.parent.parent.parent.name, shp.parent.name, len(g))
@@ -31,8 +35,9 @@ keep = (g["DESIG_TYPE"] == "National") & g["STATUS"].isin(["Designated", "Inscri
 g = gpd.GeoDataFrame(g[keep], crs=parts[0].crs).to_crs(3035)
 g["geometry"] = g.geometry.make_valid()
 out = Path("resources/wdpa_national.gpkg")
-out.unlink(missing_ok=True)
-g[["ISO3", "DESIG_ENG", "IUCN_CAT", "geometry"]].to_file(out, driver="GPKG")
+if not append:
+    out.unlink(missing_ok=True)
+g[["ISO3", "DESIG_ENG", "IUCN_CAT", "geometry"]].to_file(out, driver="GPKG", mode="a" if append else "w")
 print(g.groupby(["ISO3", "IUCN_CAT"]).size().unstack(fill_value=0).to_string())
 g["km2"] = g.area / 1e6
 print(g.groupby(["ISO3", "IUCN_CAT"])["km2"].sum().unstack(fill_value=0).round(0).to_string())

@@ -343,7 +343,8 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
 
 
 def jurisdiction(region):
-    """Rule-making level of a NUTS2 region: German Land, UK nation, Belgian region, else country."""
+    """Rule-making level of a NUTS2 region: German or Austrian Land, UK nation, Belgian region,
+    Spanish autonomous community with its own rule, else country."""
     c = region[:2]
     if c == "DE":
         return "DE-" + {"1": "BW", "2": "BY", "3": "BE", "4": "BB", "5": "HB", "6": "HH",
@@ -353,6 +354,11 @@ def jurisdiction(region):
         return {"L": "GB-WLS", "M": "GB-SCT", "N": "GB-NIR"}.get(region[2], "GB-ENG")
     if c == "BE":
         return {"1": "BE-BRU", "2": "BE-VLG", "3": "BE-WAL"}[region[2]]
+    if c == "AT":   # NUTS2 = Laender
+        return "AT-" + {"11": "BGL", "12": "NOE", "13": "WIE", "21": "KTN", "22": "STM",
+                        "31": "OOE", "32": "SBG", "33": "TIR", "34": "VBG"}[region[2:4]]
+    if c == "ES":   # autonomous communities with their own distance
+        return {"ES11": "ES-GA", "ES41": "ES-CL"}.get(region[:4], "ES")
     return c
 
 

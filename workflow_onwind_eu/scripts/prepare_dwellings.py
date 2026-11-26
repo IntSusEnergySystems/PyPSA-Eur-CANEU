@@ -20,6 +20,9 @@ columns x, y (EPSG:3035), one row per distinct position (rounded to 1 m).
                                OSM building footprints (with building tag) and address
                                nodes joined to the footprint containing them, for a
                                dwelling layer by building type (Denmark, 2026-11-26).
+  osm_select <key>             dwelling points from <key>_addr.parquet (address on a
+                               house-sized footprint of a residential or untagged type,
+                               --min-m2 / --max-m2) -> <key>.parquet
   filter <key> <ISO2>          drop the points within --radius m (default 30) of an existing
                                wind turbine (data/wind_turbines/<ISO2>.csv): address
                                registers give turbines their own address (Denmark: 60 % of the
@@ -155,13 +158,35 @@ def osm_buildings(bld_path, addr_path, key, out):
                                      med_m2=("area_m2", "median")).sort_values("n", ascending=False).head(30).to_string())
     a = pyogrio.read_dataframe(addr_path, columns=[])
     a = a[a.geometry.geom_type == "Point"].to_crs(3035)
-    j = gpd.sjoin(a, b[["building", "geometry"]], how="left", predicate="within")
+    b["area_m2"] = b.area.round()
+    j = gpd.sjoin(a, b[["building", "area_m2", "geometry"]], how="left", predicate="within")
     j = j[~j.index.duplicated()]
     ad = pd.DataFrame({"x": j.geometry.x.round(), "y": j.geometry.y.round(),
-                       "building": j["building"].fillna("none")})
+                       "building": j["building"].fillna("none"), "area_m2": j["area_m2"]})
     ad.to_parquet(out / f"{key}_addr.parquet", index=False)
     print(f"{key}: {len(ad)} address nodes; by building type of the footprint:")
     print(ad["building"].value_counts().head(30).to_string())
+
+
+# building tags that are not dwellings (OSM wiki "Key:building"; Danish extract 2026-11)
+NON_RESIDENTIAL = {"industrial", "farm_auxiliary", "slurry_tank", "shed", "garage", "garages", "barn",
+                   "silo", "greenhouse", "commercial", "retail", "warehouse", "church", "school",
+                   "office", "service", "carport", "roof", "hut", "construction", "kindergarten",
+                   "university", "hospital", "supermarket", "hotel", "bunker", "stable", "cowshed",
+                   "transformer_tower", "power", "sports_centre", "chapel", "public", "civic"}
+
+
+def osm_select(key, out, min_m2, max_m2):
+    """Dwelling points from <key>_addr.parquet: address nodes on a building footprint
+    (addresses on open ground are plots, turbine sites, technical installations), not of a
+    non-residential building type, footprint between min_m2 and max_m2 (house-sized:
+    excludes sheds and barns / agricultural halls; the latter are untagged in 81 % of the
+    Danish footprints). Calibration on the Danish 4 x height rule: see config.yaml."""
+    a = pd.read_parquet(out / f"{key}_addr.parquet")
+    m = (a.building != "none") & ~a.building.isin(NON_RESIDENTIAL) & a.area_m2.between(min_m2, max_m2)
+    d = a.loc[m, ["x", "y"]].drop_duplicates()
+    d.to_parquet(out / f"{key}.parquet", index=False)
+    print(f"{key}: {len(d)} dwelling positions of {len(a)} address nodes ({min_m2:.0f}-{max_m2:.0f} m2 footprints)")
 
 
 def drop_near_turbines(key, iso, radius, out):
@@ -176,13 +201,15 @@ def drop_near_turbines(key, iso, radius, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "osm_bld", "filter"])
+    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "osm_bld", "osm_select", "filter"])
     ap.add_argument("input")
     ap.add_argument("key", nargs="?")
     ap.add_argument("key2", nargs="?")
     ap.add_argument("--out", default=str(ROOT / "resources" / "dwellings"))
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--radius", type=float, default=30.0)
+    ap.add_argument("--min-m2", type=float, default=40.0)
+    ap.add_argument("--max-m2", type=float, default=500.0)
     a = ap.parse_args()
     out = Path(a.out)
     if a.kind == "nl":
@@ -191,6 +218,8 @@ def main():
         vlg(a.input, out)
     elif a.kind == "wal":
         wal(a.input, out)
+    elif a.kind == "osm_select":
+        osm_select(a.input, out, a.min_m2, a.max_m2)
     elif a.kind == "osm_bld":
         osm_buildings(a.input, a.key, a.key2, out)
     elif a.kind == "osm":

@@ -16,6 +16,10 @@ columns x, y (EPSG:3035), one row per distinct position (rounded to 1 m).
                                distinct positions).
   osm <file.geojsonseq> <key>  OpenStreetMap objects with addr:housenumber (osmium export,
                                points and polygons; polygon centroids).
+  osm_bld <bld.geojsonseq> <addr.geojsonseq> <key>
+                               OSM building footprints (with building tag) and address
+                               nodes joined to the footprint containing them, for a
+                               dwelling layer by building type (Denmark, 2026-11-26).
   filter <key> <ISO2>          drop the points within --radius m (default 30) of an existing
                                wind turbine (data/wind_turbines/<ISO2>.csv): address
                                registers give turbines their own address (Denmark: 60 % of the
@@ -131,6 +135,35 @@ def osm(path, key, out):
     save(xs, ys, 4326, key, out)
 
 
+def osm_buildings(bld_path, addr_path, key, out):
+    """Building footprints and address nodes of an OSM extract (osmium export), for a
+    dwelling layer by building type: <key>_bld.parquet (centroid x, y in EPSG:3035,
+    building tag, footprint m2, own address yes/no) and <key>_addr.parquet (address
+    node x, y, building tag of the footprint that contains it, else "none")."""
+    import geopandas as gpd
+    import pyogrio
+    cols = [c for c in pyogrio.read_info(bld_path)["fields"] if c in ("building", "addr:housenumber")]
+    b = pyogrio.read_dataframe(bld_path, columns=cols)
+    b = b[b.geometry.geom_type.isin(["Polygon", "MultiPolygon"])].to_crs(3035)
+    c = b.geometry.centroid
+    bd = pd.DataFrame({"x": c.x.round(), "y": c.y.round(), "building": b["building"].fillna("yes"),
+                       "area_m2": b.area.round(), "has_addr": b.get("addr:housenumber", pd.Series(index=b.index)).notna()})
+    out.mkdir(parents=True, exist_ok=True)
+    bd.to_parquet(out / f"{key}_bld.parquet", index=False)
+    print(f"{key}: {len(bd)} building footprints")
+    print(bd.groupby("building").agg(n=("x", "size"), addr=("has_addr", "sum"),
+                                     med_m2=("area_m2", "median")).sort_values("n", ascending=False).head(30).to_string())
+    a = pyogrio.read_dataframe(addr_path, columns=[])
+    a = a[a.geometry.geom_type == "Point"].to_crs(3035)
+    j = gpd.sjoin(a, b[["building", "geometry"]], how="left", predicate="within")
+    j = j[~j.index.duplicated()]
+    ad = pd.DataFrame({"x": j.geometry.x.round(), "y": j.geometry.y.round(),
+                       "building": j["building"].fillna("none")})
+    ad.to_parquet(out / f"{key}_addr.parquet", index=False)
+    print(f"{key}: {len(ad)} address nodes; by building type of the footprint:")
+    print(ad["building"].value_counts().head(30).to_string())
+
+
 def drop_near_turbines(key, iso, radius, out):
     from scipy.spatial import cKDTree
     d = pd.read_parquet(out / f"{key}.parquet")
@@ -143,9 +176,10 @@ def drop_near_turbines(key, iso, radius, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "filter"])
+    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "osm_bld", "filter"])
     ap.add_argument("input")
     ap.add_argument("key", nargs="?")
+    ap.add_argument("key2", nargs="?")
     ap.add_argument("--out", default=str(ROOT / "resources" / "dwellings"))
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--radius", type=float, default=30.0)
@@ -157,6 +191,8 @@ def main():
         vlg(a.input, out)
     elif a.kind == "wal":
         wal(a.input, out)
+    elif a.kind == "osm_bld":
+        osm_buildings(a.input, a.key, a.key2, out)
     elif a.kind == "osm":
         osm(a.input, a.key, out)
     else:

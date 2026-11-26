@@ -420,6 +420,8 @@ def set_variant(cfg, L, variant, region=None):
     sb = cfg["setbacks"]
     if v.get("rules") == "national":
         r = cfg["national_rules"][jurisdiction(region)]
+        if v.get("forest"):   # sensitivity: one forest rule for every jurisdiction
+            r = {**r, "forest": v["forest"]}
         settlement_m, dwelling_m = r["settlement_m"], r["dwelling_m"]
         forest = FOREST_CODES[r["forest"]]
         natura, landscape = r["natura"] == "exclude", r["landscape"] == "exclude"

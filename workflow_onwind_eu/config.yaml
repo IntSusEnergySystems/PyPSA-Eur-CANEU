@@ -72,7 +72,7 @@ variants:
     conifer_corridor_m: null
     natural_open: true
     landscape: false
-  national:              # each jurisdiction's own rules (national_rules below), generic land otherwise
+  national: &national    # each jurisdiction's own rules (national_rules below), generic land otherwise
     rules: national
     # admitted forest (national_rules forest: conifer / all) only within this distance
     # of a motorway / trunk / primary road, in every jurisdiction (user, 2026-11-26;
@@ -120,6 +120,9 @@ variants:
     conifer_corridor_m: null
     natural_open: true
     landscape: true        # overridden per jurisdiction
+  national_noforest:     # sensitivity (user, 2026-11-26): national, no forest anywhere
+    <<: *national          # (CLC 23-25; transitional woodland-shrub stays natural_open)
+    forest: none
 
 # Settlement proxies from JRC GHSL built-up surface (R2023A, 2020, 100 m),
 # residential = total - non-residential, m2 of built surface per 100 m cell.

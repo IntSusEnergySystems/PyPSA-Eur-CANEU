@@ -109,10 +109,8 @@ variants:
     # limitation surfaces (inner horizontal 4 km + conical) end ~6 km from the runway;
     # large turbines within 6 km of a large/medium airport: 0.3 % (9.25 km: 2.4 %)
     airport_radius_m: 6000
-    # existing wind-farm sites (OpenStreetMap turbines, any size) eligible whatever the
-    # rules (repowering), radius around each turbine; repowered first, exempt from the
-    # open-horizon rule, then occupying the villages' horizon for new parks
-    existing_sites_m: 300
+    # existing wind-farm sites no longer eligible whatever the rules (existing_sites_m
+    # removed, user 2026-11-26): repowering follows the same rules as new parks
     dwelling_registers: true   # sources.dwelling_points where available
     # VOR beacons: large turbines within 3 km: 0.1 %, 5 km: 0.3 %, 10 km: 2.5 % (turbines_v5)
     navaid_radius_m: 3000

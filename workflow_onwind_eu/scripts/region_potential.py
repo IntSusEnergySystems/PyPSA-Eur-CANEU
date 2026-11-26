@@ -378,7 +378,11 @@ def register_layers(cfg, grid):
         r = gpd.read_file(ROOT / "resources" / "regions.gpkg").to_crs(grid.crs)
         r["jur"] = [jurisdiction(x) for x in r["region"]]
         r = r[r["region"] != "BE3"]            # whole-Wallonia calibration region
-        _COVER["regions"] = r.dissolve("jur")
+        # keys: a jurisdiction, or a country (all its jurisdictions: DE, AT, ES)
+        j = r.dissolve("jur")[["geometry"]]
+        r["iso"] = r["region"].str[:2]
+        c = r.dissolve("iso")[["geometry"]]
+        _COVER["regions"] = pd.concat([j, c[~c.index.isin(j.index)]])
     shapes = _COVER["regions"]
     x0, y0, x1, y1 = grid.bounds
     for key, path in regs.items():

@@ -17,12 +17,13 @@ columns x, y (EPSG:3035), one row per distinct position (rounded to 1 m).
   osm <file.geojsonseq> <key>  OpenStreetMap objects with addr:housenumber (osmium export,
                                points and polygons; polygon centroids).
   osm_bld <bld.geojsonseq> <addr.geojsonseq> <key>
-                               OSM building footprints (with building tag) and address
-                               nodes joined to the footprint containing them, for a
-                               dwelling layer by building type (Denmark, 2026-11-26).
-  osm_select <key>             dwelling points from <key>_addr.parquet (address on a
-                               house-sized footprint of a residential or untagged type,
-                               --min-m2 / --max-m2) -> <key>.parquet
+                               OSM building footprints (building tag, m2, own address,
+                               address nodes inside), for a dwelling layer by building
+                               type (Denmark 2026-11-26, every country 2026-11-26).
+  osm_select <key>             dwelling points from <key>_bld.parquet (house-sized footprint,
+                               --min-m2 / --max-m2, not a non-residential type; --mode addr:
+                               with an address, addr_res: or a residential tag, all) -> <key>.parquet
+  osm_check <key> <ISO2>       share of the large existing turbines near a dwelling, per mode
   filter <key> <ISO2>          drop the points within --radius m (default 30) of an existing
                                wind turbine (data/wind_turbines/<ISO2>.csv): address
                                registers give turbines their own address (Denmark: 60 % of the
@@ -138,34 +139,54 @@ def osm(path, key, out):
     save(xs, ys, 4326, key, out)
 
 
-def osm_buildings(bld_path, addr_path, key, out):
+def osm_buildings(bld_path, addr_path, key, out, batch=1_000_000):
     """Building footprints and address nodes of an OSM extract (osmium export), for a
-    dwelling layer by building type: <key>_bld.parquet (centroid x, y in EPSG:3035,
-    building tag, footprint m2, own address yes/no) and <key>_addr.parquet (address
-    node x, y, building tag of the footprint that contains it, else "none")."""
-    import geopandas as gpd
+    dwelling layer by building type: <key>_bld.parquet, one row per footprint: centroid
+    x, y (EPSG:3035), building tag, footprint m2, own address (addr:housenumber on the
+    footprint), n_addr = address nodes inside it. Streamed in Arrow batches (Germany,
+    France: tens of millions of footprints)."""
     import pyogrio
-    cols = [c for c in pyogrio.read_info(bld_path)["fields"] if c in ("building", "addr:housenumber")]
-    b = pyogrio.read_dataframe(bld_path, columns=cols)
-    b = b[b.geometry.geom_type.isin(["Polygon", "MultiPolygon"])].to_crs(3035)
-    c = b.geometry.centroid
-    bd = pd.DataFrame({"x": c.x.round(), "y": c.y.round(), "building": b["building"].fillna("yes"),
-                       "area_m2": b.area.round(), "has_addr": b.get("addr:housenumber", pd.Series(index=b.index)).notna()})
+    import shapely
+    from pyogrio.raw import open_arrow
+    tr = Transformer.from_crs(4326, 3035, always_xy=True)
+    proj = lambda g: shapely.transform(g, lambda c: np.c_[tr.transform(c[:, 0], c[:, 1])])
+    a = pyogrio.read_dataframe(addr_path, columns=[])
+    a = a[a.geometry.geom_type == "Point"]
+    ax, ay = tr.transform(a.geometry.x.to_numpy(), a.geometry.y.to_numpy())
+    apts = shapely.points(ax, ay)
+    atree = shapely.STRtree(apts)
+    print(f"{key}: {len(apts)} address nodes")
+    del a
+    fields = [c for c in pyogrio.read_info(bld_path)["fields"] if c in ("building", "addr:housenumber")]
+    parts, n_in = [], 0
+    with open_arrow(bld_path, columns=fields, batch_size=batch, use_pyarrow=True) as (meta, reader):
+        gcol = meta["geometry_name"] or "wkb_geometry"
+        for rb in reader:
+            t = rb.to_pandas()
+            g = proj(shapely.from_wkb(t[gcol].to_numpy()))
+            poly = np.isin(shapely.get_type_id(g), [3, 6])
+            g, t = g[poly], t[poly]
+            c = shapely.centroid(g)
+            # address nodes inside each footprint
+            ib, ia = atree.query(g, predicate="contains")
+            n_addr = np.bincount(ib, minlength=len(g))
+            n_in += len(np.unique(ia))
+            parts.append(pd.DataFrame({
+                "x": np.round(shapely.get_x(c)), "y": np.round(shapely.get_y(c)),
+                "building": t["building"].fillna("yes").to_numpy() if "building" in t else "yes",
+                "area_m2": np.round(shapely.area(g)).astype("float32"),
+                "has_addr": t["addr:housenumber"].notna().to_numpy() if "addr:housenumber" in t else False,
+                "n_addr": n_addr.astype("int32")}))
+    bd = pd.concat(parts, ignore_index=True)
+    bd["building"] = bd["building"].astype("category")
     out.mkdir(parents=True, exist_ok=True)
     bd.to_parquet(out / f"{key}_bld.parquet", index=False)
-    print(f"{key}: {len(bd)} building footprints")
-    print(bd.groupby("building").agg(n=("x", "size"), addr=("has_addr", "sum"),
-                                     med_m2=("area_m2", "median")).sort_values("n", ascending=False).head(30).to_string())
-    a = pyogrio.read_dataframe(addr_path, columns=[])
-    a = a[a.geometry.geom_type == "Point"].to_crs(3035)
-    b["area_m2"] = b.area.round()
-    j = gpd.sjoin(a, b[["building", "area_m2", "geometry"]], how="left", predicate="within")
-    j = j[~j.index.duplicated()]
-    ad = pd.DataFrame({"x": j.geometry.x.round(), "y": j.geometry.y.round(),
-                       "building": j["building"].fillna("none"), "area_m2": j["area_m2"]})
-    ad.to_parquet(out / f"{key}_addr.parquet", index=False)
-    print(f"{key}: {len(ad)} address nodes; by building type of the footprint:")
-    print(ad["building"].value_counts().head(30).to_string())
+    print(f"{key}: {len(bd)} building footprints, {n_in} address nodes on a footprint "
+          f"({100 * n_in / max(len(apts), 1):.0f} %), footprints with an address "
+          f"{100 * ((bd.n_addr > 0) | bd.has_addr).mean():.0f} %")
+    print(bd.groupby("building", observed=True).agg(
+        n=("x", "size"), addr=("has_addr", "sum"), addr_nodes=("n_addr", "sum"),
+        med_m2=("area_m2", "median")).sort_values("n", ascending=False).head(25).to_string())
 
 
 # building tags that are not dwellings (OSM wiki "Key:building"; Danish extract 2026-11)
@@ -176,17 +197,70 @@ NON_RESIDENTIAL = {"industrial", "farm_auxiliary", "slurry_tank", "shed", "garag
                    "transformer_tower", "power", "sports_centre", "chapel", "public", "civic"}
 
 
-def osm_select(key, out, min_m2, max_m2):
-    """Dwelling points from <key>_addr.parquet: address nodes on a building footprint
-    (addresses on open ground are plots, turbine sites, technical installations), not of a
-    non-residential building type, footprint between min_m2 and max_m2 (house-sized:
-    excludes sheds and barns / agricultural halls; the latter are untagged in 81 % of the
-    Danish footprints). Calibration on the Danish 4 x height rule: see config.yaml."""
-    a = pd.read_parquet(out / f"{key}_addr.parquet")
-    m = (a.building != "none") & ~a.building.isin(NON_RESIDENTIAL) & a.area_m2.between(min_m2, max_m2)
-    d = a.loc[m, ["x", "y"]].drop_duplicates()
+# building tags of dwellings (OSM wiki "Key:building", accommodation)
+RESIDENTIAL = {"house", "detached", "residential", "apartments", "semidetached_house", "terrace",
+               "bungalow", "farm", "dormitory", "cabin", "semi"}
+MODES = ("addr", "addr_res", "all")
+
+
+def osm_dwellings(b, mode, min_m2, max_m2):
+    """Mask of the footprints taken as dwellings. Always: house-sized (min_m2 - max_m2:
+    excludes sheds, garages and agricultural halls) and not of a non-residential type.
+    mode addr: with an address (on the footprint or an address node inside it; Denmark
+    2026-11-26); addr_res: addr, or a residential building tag; all: every such footprint
+    (untagged ones included)."""
+    m = ~b.building.isin(NON_RESIDENTIAL) & b.area_m2.between(min_m2, max_m2)
+    addr = b.has_addr | (b.n_addr > 0)
+    if mode == "addr":
+        return m & addr
+    if mode == "addr_res":
+        return m & (addr | b.building.isin(RESIDENTIAL))
+    return m
+
+
+def osm_select(key, out, min_m2, max_m2, mode="addr"):
+    """Dwelling points (footprint centroids) from <key>_bld.parquet, see osm_dwellings.
+    Calibration on the existing turbines: osm_check and config.yaml."""
+    b = pd.read_parquet(out / f"{key}_bld.parquet")
+    d = b.loc[osm_dwellings(b, mode, min_m2, max_m2), ["x", "y"]].drop_duplicates()
     d.to_parquet(out / f"{key}.parquet", index=False)
-    print(f"{key}: {len(d)} dwelling positions of {len(a)} address nodes ({min_m2:.0f}-{max_m2:.0f} m2 footprints)")
+    print(f"{key}: {len(d)} dwelling positions of {len(b)} footprints (mode {mode}, "
+          f"{min_m2:.0f}-{max_m2:.0f} m2)")
+
+
+def large_turbines(iso):
+    """x, y (EPSG:3035) of the large OSM turbines of a country (height >= 100 m or rotor
+    >= 80 m, as scripts/sample_turbines.py)."""
+    t = pd.read_csv(ROOT / "data" / "wind_turbines" / f"{iso}.csv", dtype=str)
+    num = lambda s: pd.to_numeric(s.str.extract(r"([0-9]+(?:\.[0-9]+)?)")[0], errors="coerce")
+    big = (num(t["height"]) >= 100) | (num(t["rotor:diameter"]) >= 80)
+    t = t[big.fillna(False)]
+    return np.c_[Transformer.from_crs(4326, 3035, always_xy=True).transform(
+        t["::lon"].astype(float).to_numpy(), t["::lat"].astype(float).to_numpy())]
+
+
+def osm_check(key, iso, out, min_m2, max_m2, dists):
+    """Calibration table: per mode, number of dwellings, and share of the large existing
+    turbines with >= 1 / >= 2 dwellings within each distance (where the law sets a
+    minimum distance to dwellings the share should be small; the owner's house is often
+    exempt, hence >= 2)."""
+    from scipy.spatial import cKDTree
+    b = pd.read_parquet(out / f"{key}_bld.parquet")
+    xy = large_turbines(iso)
+    rows = []
+    for mode in MODES:
+        p = b.loc[osm_dwellings(b, mode, min_m2, max_m2), ["x", "y"]].drop_duplicates().to_numpy()
+        d, _ = cKDTree(p).query(xy, k=2) if len(p) > 1 else (np.full((len(xy), 2), np.inf), None)
+        r = {"key": key, "mode": mode, "dwellings": len(p), "turbines": len(xy),
+             "median_m": float(np.median(d[:, 0])) if len(xy) else np.nan}
+        for D in dists:
+            r[f"{D:.0f}m_1"] = 100 * float((d[:, 0] <= D).mean()) if len(xy) else np.nan
+            r[f"{D:.0f}m_2"] = 100 * float((d[:, 1] <= D).mean()) if len(xy) else np.nan
+        rows.append(r)
+    t = pd.DataFrame(rows)
+    out.joinpath("checks").mkdir(exist_ok=True)
+    t.to_csv(out / "checks" / f"{key}.csv", index=False)
+    print(t.round(1).to_string(index=False))
 
 
 def drop_near_turbines(key, iso, radius, out):
@@ -201,7 +275,7 @@ def drop_near_turbines(key, iso, radius, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "osm_bld", "osm_select", "filter"])
+    ap.add_argument("kind", choices=["nl", "vlg", "wal", "osm", "osm_bld", "osm_select", "osm_check", "filter"])
     ap.add_argument("input")
     ap.add_argument("key", nargs="?")
     ap.add_argument("key2", nargs="?")
@@ -210,6 +284,8 @@ def main():
     ap.add_argument("--radius", type=float, default=30.0)
     ap.add_argument("--min-m2", type=float, default=40.0)
     ap.add_argument("--max-m2", type=float, default=500.0)
+    ap.add_argument("--mode", choices=MODES, default="addr")
+    ap.add_argument("--dists", type=float, nargs="+", default=[300, 400, 500, 700, 1000])
     a = ap.parse_args()
     out = Path(a.out)
     if a.kind == "nl":
@@ -219,7 +295,9 @@ def main():
     elif a.kind == "wal":
         wal(a.input, out)
     elif a.kind == "osm_select":
-        osm_select(a.input, out, a.min_m2, a.max_m2)
+        osm_select(a.input, out, a.min_m2, a.max_m2, a.mode)
+    elif a.kind == "osm_check":
+        osm_check(a.input, a.key, out, a.min_m2, a.max_m2, a.dists)
     elif a.kind == "osm_bld":
         osm_buildings(a.input, a.key, a.key2, out)
     elif a.kind == "osm":

@@ -181,6 +181,9 @@ sources:
       - Heritage Coast
       - biosphere reserve
       - biosphere reserve - transition area
+      # Polish obszary chronionego krajobrazu (IUCN "Not Assigned" in WDPA): landscape areas
+      # where wind is allowed (unlike Czech / Slovak CHKO); 58 of 299 large PL turbines (2026-11-26)
+      - "POL:Protected Landscape Area"
   flood_rp100: data/jrc_flood/Europe_RP100_filled_depth.tif
   glo90_dir: data/glo90/tiles
   gwa: data/gwa/{iso3}_capacity-factor_IEC3.tif   # Global Wind Atlas 3, CF IEC class III (gross)
@@ -271,7 +274,10 @@ national_rules:
   # (500 m, 115), HU 1000/1000 -> 850/500 (854 / 100 m, 32), IT dwelling 750 -> 500 (316 m,
   # 463). Unchanged (p25 above the value): BG CH CZ ES FI GR HR LT PT RO SE; SI: no large
   # turbine. Statutory or regional values (PL LV SK AT-KTN AT-NOE AT-STM AT-OOE ES-GA ES-CL)
-  # kept.
+  # kept. Forest "all" in FI, SE (large turbines in forest: FI mixed 37 % / conifer 30 %,
+  # SE conifer 51 % / mixed 6 %; median distance of the conifer ones to a main road
+  # 4.6 / 8.0 km: production-forest siting, no road condition) and LV (MK Reg. 240 para 53.5:
+  # wind parks admitted in forest zones).
   AT-BGL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}   # JRC 1 000 m; wind only in Eignungszonen (RPG 2019 s. 22f)
   AT-NOE: {settlement_m: 1200, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}    # NOe ROG / SRW Windkraft: 1 200 m Wohnbauland, 750 m dwellings (secondary); JRC 1 200
   AT-WIE: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
@@ -288,17 +294,17 @@ national_rules:
   ES: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no national rule; JRC 500 m
   ES-GA: {settlement_m: 925, dwelling_m: 925, forest: conifer, natura: exclude, landscape: allow}   # Galicia: 5 x tip height (2021; secondary)
   ES-CL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # Castilla y Leon: 1 000 m from urban nuclei (2022; secondary)
-  FI: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dB, VNa 1107/2015); 1 250 m bill not enacted; JRC 1 000
+  FI: {settlement_m: 1000, dwelling_m: 1000, forest: all, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dB, VNa 1107/2015); 1 250 m bill not enacted; JRC 1 000
   GR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # SSFW 2008 (Annex II not read); JRC 500 m
   HR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no statute found (3 km in one secondary guide); JRC 500 m
   HU: {settlement_m: 850, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}    # 12 km rule relaxed (700 m draft, adoption unverified); JRC 1 000
   IT: {settlement_m: 750, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # aree idonee DM 21/6/2024 not read; JRC 750 m
   LT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # unresolved (4 H in templates); JRC 500 m
-  LV: {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
+  LV: {settlement_m: 800, dwelling_m: 800, forest: all, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
   PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025
   PT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   RO: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
-  SE: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dBA); JRC 1 000 m
+  SE: {settlement_m: 1000, dwelling_m: 1000, forest: all, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dBA); JRC 1 000 m
   SI: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   SK: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # Vyhl. 354/2025 Annex 1 2.1a: 1 000 m from inhabited buildings (acceleration-zone criteria, read)
 

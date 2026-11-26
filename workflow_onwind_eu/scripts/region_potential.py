@@ -280,8 +280,10 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
     # Protected areas.
     pr = src["protected"]
     if pr["path"]:
-        pa = read_vector(ROOT / pr["path"], grid, columns=["IUCN_CAT", "DESIG_ENG"])
-        land = pa["IUCN_CAT"].isin(pr["landscape_iucn"]) | pa["DESIG_ENG"].isin(pr["landscape_designations"])
+        pa = read_vector(ROOT / pr["path"], grid, columns=["ISO3", "IUCN_CAT", "DESIG_ENG"])
+        # landscape_designations: "designation" (every country) or "ISO3:designation"
+        land = pa["IUCN_CAT"].isin(pr["landscape_iucn"]) | pa["DESIG_ENG"].isin(pr["landscape_designations"]) \
+            | (pa["ISO3"] + ":" + pa["DESIG_ENG"]).isin(pr["landscape_designations"])
         L["_pa_nature"] = grid.burn(pa.geometry[~land])
         L["_landscape"] = grid.burn(pa.geometry[land])
     else:

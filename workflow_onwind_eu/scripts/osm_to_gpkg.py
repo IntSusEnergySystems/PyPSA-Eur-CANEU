@@ -12,7 +12,7 @@ railways_hs  the same with highspeed=yes; 190 m
 waterways  navigable: canals, and rivers tagged with a CEMT class or ship/boat=yes
 hv_lines   power=line (transmission and sub-transmission)
 
-Usage: python -I osm_to_gpkg.py   (from workflow_onwind_eu/)
+Usage: python -I osm_to_gpkg.py [files ...] [--append]   (from workflow_onwind_eu/)
 """
 
 import json
@@ -33,8 +33,8 @@ def speed(v):
         return float("nan")
 
 
-rows, geoms = [], []
-for f in sorted(Path("resources/osm").glob("*.geojsonseq")):
+def layers_of(f):
+    rows, geoms = [], []
     with open(f) as fh:
         for line in fh:
             line = line.strip().lstrip("\x1e")
@@ -44,28 +44,40 @@ for f in sorted(Path("resources/osm").glob("*.geojsonseq")):
             p = feat.get("properties", {})
             rows.append({k: p.get(k) for k in KEEP})
             geoms.append(shape(feat["geometry"]))
-    print(f.name, len(rows))
+    g = gpd.GeoDataFrame(pd.DataFrame(rows, columns=KEEP), geometry=geoms, crs=4326).to_crs(3035)
+    hw = g["highway"].fillna("")
+    oneway = g["oneway"] == "yes"
+    dual = oneway & (g["maxspeed"].map(speed) >= 70)
+    rail = (g["railway"] == "rail") & (g["usage"] != "tourism") & ~g["service"].isin(
+        ["siding", "yard", "spur", "crossover"])
+    return {
+        "roads": g[hw.str.match(r"^(motorway|trunk|primary|secondary)(_link)?$")],
+        "pic_roads": g[(hw == "motorway") | ((hw == "trunk") & oneway)
+                       | (hw.isin(["primary", "secondary"]) & dual)],
+        "railways": g[rail],
+        "railways_hs": g[rail & (g["highspeed"] == "yes")],
+        "waterways": g[(g["waterway"] == "canal")
+                       | ((g["waterway"] == "river")
+                          & (g["CEMT"].notna() | g["ship"].eq("yes") | g["boat"].eq("yes")))],
+        "hv_lines": g[g["power"] == "line"],
+    }
 
-g = gpd.GeoDataFrame(pd.DataFrame(rows), geometry=geoms, crs=4326).to_crs(3035)
-hw = g["highway"].fillna("")
-oneway = g["oneway"] == "yes"
-dual = oneway & (g["maxspeed"].map(speed) >= 70)
-rail = (g["railway"] == "rail") & (g["usage"] != "tourism") & ~g["service"].isin(
-    ["siding", "yard", "spur", "crossover"])
-layers = {
-    "roads": g[hw.str.match(r"^(motorway|trunk|primary|secondary)(_link)?$")],
-    "pic_roads": g[(hw == "motorway") | ((hw == "trunk") & oneway)
-                   | (hw.isin(["primary", "secondary"]) & dual)],
-    "railways": g[rail],
-    "railways_hs": g[rail & (g["highspeed"] == "yes")],
-    "waterways": g[(g["waterway"] == "canal")
-                   | ((g["waterway"] == "river")
-                      & (g["CEMT"].notna() | g["ship"].eq("yes") | g["boat"].eq("yes")))],
-    "hv_lines": g[g["power"] == "line"],
-}
-out = Path("resources/osm_lines.gpkg")
-out.unlink(missing_ok=True)
-for name, df in layers.items():
-    df[["highway", "railway", "waterway", "power", "voltage", "geometry"]].to_file(
-        out, layer=name, driver="GPKG")
-    print(name, len(df), round(df.length.sum() / 1e3), "km")
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("files", nargs="*", help="GeoJSON sequences (default: resources/osm/*.geojsonseq)")
+    ap.add_argument("--append", action="store_true", help="append to the existing gpkg")
+    a = ap.parse_args()
+    files = a.files or sorted(Path("resources/osm").glob("*.geojsonseq"))
+    out = Path("resources/osm_lines.gpkg")
+    if not a.append:
+        out.unlink(missing_ok=True)
+    first = not a.append
+    # one country at a time (memory), appended layer by layer
+    for f in files:
+        for name, df in layers_of(f).items():
+            df[["highway", "railway", "waterway", "power", "voltage", "geometry"]].to_file(
+                out, layer=name, driver="GPKG", mode="w" if first else "a")
+            print(Path(f).name, name, len(df), round(df.length.sum() / 1e3), "km", flush=True)
+        first = False

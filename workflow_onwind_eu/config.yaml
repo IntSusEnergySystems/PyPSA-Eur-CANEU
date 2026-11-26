@@ -15,7 +15,8 @@ res: 100                 # m, EPSG:3035 grid (the Walloon excluder resolution)
 crs: 3035
 margin_m: 2500           # region bbox margin, so setbacks / corridors see across borders
 
-countries: [GB, IE, BE, NL, LU, DE, FR, DK, "NO"]   # "NO" quoted: YAML reads bare NO as false
+countries: [GB, IE, BE, NL, LU, DE, FR, DK, "NO",   # "NO" quoted: YAML reads bare NO as false
+            AT, BG, CH, CZ, EE, ES, FI, GR, HR, HU, IT, LT, LV, PL, PT, RO, SE, SI, SK]
 
 # Reference turbine of the Walloon study (T185_NREL4).
 turbine:
@@ -131,7 +132,9 @@ settlements:
   village_min_ha: 10           # open-horizon "village" (Walloon config)
 
 # ISO2 -> ISO3 (Global Wind Atlas country files).
-iso3: {BE: BEL, DE: DEU, DK: DNK, FR: FRA, GB: GBR, IE: IRL, LU: LUX, NL: NLD, "NO": NOR}
+iso3: {BE: BEL, DE: DEU, DK: DNK, FR: FRA, GB: GBR, IE: IRL, LU: LUX, NL: NLD, "NO": NOR,
+       AT: AUT, BG: BGR, CH: CHE, CZ: CZE, EE: EST, ES: ESP, FI: FIN, GR: GRC, HR: HRV,
+       HU: HUN, IT: ITA, LT: LTU, LV: LVA, PL: POL, PT: PRT, RO: ROU, SE: SWE, SI: SVN, SK: SVK}
 
 # Wind-resource screen (ENSPRESO keeps CF > 15 %): cells with a GWA IEC III capacity
 # factor below cf_min are excluded, in the variants with wind_screen: true.

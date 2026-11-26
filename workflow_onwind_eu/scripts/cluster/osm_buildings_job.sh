@@ -3,7 +3,7 @@
 # Slurm job (nic6): OSM building footprints and address nodes of one Geofabrik extract
 # (md5-checked; the .pbf is deleted afterwards) -> resources/dwellings/<key>_bld.parquet
 # and <key>_addr.parquet (prepare_dwellings.py osm_bld). Run from workflow_onwind_eu/.
-# Usage: sbatch -J onwind-bld --cpus-per-task=1 --mem=15200M --time=1:00:00 \
+# Usage: sbatch -J onwind-bld --cpus-per-task=4 --mem=7600M --time=1:00:00 \
 #          scripts/cluster/osm_buildings_job.sh denmark DK
 set -euo pipefail
 c=$1; key=$2

@@ -459,11 +459,14 @@ def set_variant(cfg, L, variant, region=None):
     if v["conifer_corridor_m"]:
         conif &= L["_dist_pic"] <= v["conifer_corridor_m"]
     if v.get("rules") == "national" and not r.get("zoning"):
-        # the rule decides on forest: none -> no conifers either; conifer -> only near
-        # a main road; all -> every forest type (added below)
-        conif &= (r["forest"] == "conifer") & (L["_dist_mainroad"] <= v["conifer_mainroad_m"])
-        L["_rule"]["conifer_mainroad_m"] = v["conifer_mainroad_m"]
+        # the rule decides on the forest types (none / conifer / all); every admitted
+        # forest only near a main road (user, 2026-11-26)
+        near = L["_dist_mainroad"] <= v["forest_mainroad_m"]
+        conif &= (r["forest"] != "none") & near
+        L["_rule"]["forest_mainroad_m"] = v["forest_mainroad_m"]
         forest = [c for c in forest if r["forest"] == "all"]
+        ok |= np.isin(clc, forest) & near
+        forest = []
     ok |= agri | conif | np.isin(clc, forest)
     if v["natural_open"]:
         ok |= np.isin(clc, cc["natural_open"])

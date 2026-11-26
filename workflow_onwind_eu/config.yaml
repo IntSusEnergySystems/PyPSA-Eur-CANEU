@@ -74,10 +74,11 @@ variants:
     landscape: false
   national:              # each jurisdiction's own rules (national_rules below), generic land otherwise
     rules: national
-    # forest: conifer -> conifers only within this distance of a motorway / trunk /
-    # primary road (pypsa-wal keeps conifers near main infrastructure; 3 km ~ median
-    # distance of the large turbines in German conifer forest, 2.0 km, and FR 3.8 km)
-    conifer_mainroad_m: 3000
+    # admitted forest (national_rules forest: conifer / all) only within this distance
+    # of a motorway / trunk / primary road, in every jurisdiction (user, 2026-11-26;
+    # pypsa-wal keeps conifers near main infrastructure; 3 km ~ median distance of the
+    # large turbines in German conifer forest, 2.0 km, and FR 3.8 km)
+    forest_mainroad_m: 3000
     # technical slope limit instead of the Walloon 7.5 % (user, 2026-11-25): ~95th
     # percentile of the large existing turbines on GLO-90 (DE 12.9, GB 14.8, IE 17.5 %);
     # share on steeper cells DE 3.0, FR 1.3, GB 4.9, IE 10.3 %; access roads and crane
@@ -182,7 +183,8 @@ sources:
       - biosphere reserve
       - biosphere reserve - transition area
       # Polish obszary chronionego krajobrazu (IUCN "Not Assigned" in WDPA): landscape areas
-      # where wind is allowed (unlike Czech / Slovak CHKO); 58 of 299 large PL turbines (2026-11-26)
+      # where wind is allowed (unlike Czech / Slovak CHKO); 58 of 469 large PL turbines
+      # (2026-11-26); excluded by national_rules PL (user, 2026-11-26)
       - "POL:Protected Landscape Area"
   flood_rp100: data/jrc_flood/Europe_RP100_filled_depth.tif
   glo90_dir: data/glo90/tiles
@@ -217,7 +219,9 @@ sources:
 # exemptions) instead of 10 H; forest outside Germany: conifers only; Natura 2000
 # excluded everywhere. Germany: BauGB 249(10) 2 x total height (370 m for 185 m) is
 # the floor to any dwelling (read); LSG open to wind until the WindBG targets are met,
-# BNatSchG 26(3) (read); forest per FA Wind "Windenergienutzung im Wald", 3rd ed.
+# BNatSchG 26(3) (read), but excluded here (user, 2026-11-26: social acceptance; 784 of
+# 6 780 large DE turbines, 11.6 %, stand in an LSG that covers ~a quarter of the land;
+# PL OChK likewise, 58 of 469, 12.4 %); forest per FA Wind "Windenergienutzung im Wald", 3rd ed.
 # Sept 2025 (zulaessig -> all, eingeschraenkt -> conifer, unzulaessig -> none).
 # Not law, kept as in the other variants: airports, radars, the Walloon residual
 # allowance (slope, wind screen and flood: see the variant above).
@@ -234,22 +238,22 @@ sources:
 # Previous values: BE-VLG 600/600, NL 400/400, IE 500/500,
 # GB-ENG 800/800, GB-WLS 500/500, GB-SCT 2000/2000, GB-NIR 1500/1500.
 national_rules:
-  DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}       # no statute; planning orientation 700 m
-  DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
-  DE-BE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}       # no Land distance; 2 H
-  DE-BB: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # BbgWEAAbG 2022, s. 1
-  DE-HB: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: allow}
-  DE-HH: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: allow}
-  DE-HE: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}      # LEP Ziel (4th amendment 2021)
-  DE-MV: {settlement_m: 1000, dwelling_m: 800, forest: conifer, natura: exclude, landscape: allow}  # LPlG s. 9a(5)
-  DE-NI: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}   # Windenergieerlass 2021: 2 H
-  DE-NW: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}   # 1 000 m rule abolished 2023
-  DE-RP: {settlement_m: 900, dwelling_m: 500, forest: all, natura: exclude, landscape: allow}       # LEP IV 2023
-  DE-SL: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: allow}
-  DE-SN: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}  # SaechsBO s. 84 (>= 5 dwellings)
-  DE-ST: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}
-  DE-SH: {settlement_m: 800, dwelling_m: 400, forest: none, natura: exclude, landscape: allow}      # LEP wind 2026 (press; 1 000 m towns)
-  DE-TH: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: allow}  # ThuerBO 2022
+  DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}       # no statute; planning orientation 700 m
+  DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
+  DE-BE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}       # no Land distance; 2 H
+  DE-BB: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BbgWEAAbG 2022, s. 1
+  DE-HB: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}
+  DE-HH: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}
+  DE-HE: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # LEP Ziel (4th amendment 2021)
+  DE-MV: {settlement_m: 1000, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude}  # LPlG s. 9a(5)
+  DE-NI: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # Windenergieerlass 2021: 2 H
+  DE-NW: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # 1 000 m rule abolished 2023
+  DE-RP: {settlement_m: 900, dwelling_m: 500, forest: all, natura: exclude, landscape: exclude}       # LEP IV 2023
+  DE-SL: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}
+  DE-SN: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}  # SaechsBO s. 84 (>= 5 dwellings)
+  DE-ST: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}
+  DE-SH: {settlement_m: 800, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude}      # LEP wind 2026 (press; 1 000 m towns)
+  DE-TH: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}  # ThuerBO 2022
   FR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # C. env. L.515-44: 500 m from habitations
   DK: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}      # 4 x total height to dwellings
   BE-WAL: {settlement_m: 592.5, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude, zoning: walloon}  # Cadre 2024 + CoDT zoning
@@ -276,7 +280,8 @@ national_rules:
   # turbine. Statutory or regional values (PL LV SK AT-KTN AT-NOE AT-STM AT-OOE ES-GA ES-CL)
   # kept. Forest "all" in FI, SE (large turbines in forest: FI mixed 37 % / conifer 30 %,
   # SE conifer 51 % / mixed 6 %; median distance of the conifer ones to a main road
-  # 4.6 / 8.0 km: production-forest siting, no road condition) and LV (MK Reg. 240 para 53.5:
+  # 4.6 / 8.0 km: production-forest siting; main-road condition applied all the same,
+# user 2026-11-26) and LV (MK Reg. 240 para 53.5:
   # wind parks admitted in forest zones).
   AT-BGL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}   # JRC 1 000 m; wind only in Eignungszonen (RPG 2019 s. 22f)
   AT-NOE: {settlement_m: 1200, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}    # NOe ROG / SRW Windkraft: 1 200 m Wohnbauland, 750 m dwellings (secondary); JRC 1 200
@@ -301,7 +306,7 @@ national_rules:
   IT: {settlement_m: 750, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # aree idonee DM 21/6/2024 not read; JRC 750 m
   LT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # unresolved (4 H in templates); JRC 500 m
   LV: {settlement_m: 800, dwelling_m: 800, forest: all, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
-  PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025
+  PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: exclude}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025
   PT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   RO: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
   SE: {settlement_m: 1000, dwelling_m: 1000, forest: all, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dBA); JRC 1 000 m

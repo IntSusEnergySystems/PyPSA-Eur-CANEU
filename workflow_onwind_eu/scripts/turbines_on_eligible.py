@@ -32,10 +32,8 @@ rows = []
 for j, g in d.groupby("jurisdiction"):
     r = cfg["national_rules"][j]
     dw = a.dwelling_m if a.dwelling_m is not None else r["dwelling_m"]
-    land = g.clc.isin(cc["unconditional"] + cc["agriculture"] + cc["natural_open"]
-                      + [c for c in FOREST[r["forest"]] if r["forest"] == "all"])
-    land |= (g.clc == 24) & (r["forest"] != "none") & (
-        (r["forest"] == "all") | (g.d_mainroad_m <= v["conifer_mainroad_m"]))
+    land = g.clc.isin(cc["unconditional"] + cc["agriculture"] + cc["natural_open"])
+    land |= g.clc.isin(FOREST[r["forest"]]) & (g.d_mainroad_m <= v["forest_mainroad_m"])
     fail = {"landcover": ~land,
             "settlement": g.get(f"d_settl_{v['settlement_min_ha']}ha_m", g.d_habitat_m)
                           <= r["settlement_m"] if v.get("settlement_min_ha") else g.d_habitat_m <= r["settlement_m"],

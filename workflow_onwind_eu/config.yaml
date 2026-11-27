@@ -419,7 +419,7 @@ national_rules:
   FI: {settlement_m: 1250, dwelling_m: 1250, forest: all, natura: exclude, landscape: allow}  # v13 (2026-11-27): Bill HE 70/2026: 1 250 m (Land Use Act, intended 1.1.2027); today noise 40 dB(A) -> 740 m
   GR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): SSFW 2008: 500 m small settlements; default 740 for other settlements
   HR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
-  HU: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): OTEK s. 10/B (2024): 700 m from built-up boundary
+  HU: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: exclude}  # landscape: National Spatial Planning Act zones closed to wind (law-firm summary, rules_research/forest_landscape_NES_2026-11-27.md); v13 (2026-11-27): OTEK s. 10/B (2024): 700 m from built-up boundary
   IT: {settlement_m: 1110, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): DM 10/9/2010 Annex 4: 6 x H urban centres, 200 m dwellings (noise 45 dB -> 340 m; 500 m floor)
   LT: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): RES Law: 4 x H (H = total height assumed)
   LV: {settlement_m: 800, dwelling_m: 800, forest: all, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings

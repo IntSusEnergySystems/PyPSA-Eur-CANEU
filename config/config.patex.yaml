@@ -110,17 +110,19 @@ interconnection_limits:
 # country's offshore goal (TEN-E, January 2023) at every horizon, instead of PyPSA-Eur's
 # 2 MW/km2 potential; 2030 capped at the capacity planned for 2030 (TYNDP 2026 National
 # Trends+, final NECPs); after 2030 PyPSA-Eur's potentials, no build rate.
-# Ground-mounted PV (utility + tracking) per country at every horizon (user,
-# 2026-11-10, rules 2026-11-12): national share of farmland outside protected areas
-# and HNV farmland (1 ha/MW) + brownfield and corridors; no natural land
-# (scripts/update_ground_pv_potential.py; reasons in fork docs/energy.md).
+# Ground-mounted PV (utility + tracking) (user, 2026-11-10, rules 2026-11-12): national
+# share of farmland outside protected areas and HNV farmland (1 ha/MW) + brownfield
+# and corridors; no natural land. Since 2026-11-27 in the per-node potentials
+# (determine_availability_matrix under patex.enable, scripts/_ground_pv.py), so no
+# national cap (user: ground_pv_file off); data/ground_pv_potential.csv gives the
+# farmland shares. Reasons in fork docs/energy.md.
 # Rooftop PV: 50 % of the technical potential of JRC 2026 (building level) per
 # country, GB and NO from ENSPRESO / Multiconsult (user, 2026-11-12;
 # scripts/update_rooftop_pv_potential.py).
 renewable_limits:
   enable: true
   planned_file: data/renewables_planned_2030.csv
-  ground_pv_file: data/ground_pv_potential.csv
+  ground_pv_file: null
   # onshore wind after 2030: the pypsa-wal method on European data, national-law variant
   # v13 per country (user 2026-11-27; v12 before; workflow_onwind_eu, docs/energy.md
   # "Cross-check with the pypsa-wal method"); CY, MT: ENSPRESO. Per-node potentials

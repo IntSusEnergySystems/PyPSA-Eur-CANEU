@@ -664,7 +664,7 @@ each cap counting existing and new capacity of the group in the country:
 | Horizon | Offshore wind | Onshore wind | Solar (utility, tracking, rooftop together) |
 |---|---|---|---|
 | ≤ `planned_until` (2030) | planned 2030 capacity | planned 2030 capacity | planned 2030 capacity (IRENA trend where NT+ has none) |
-| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH: BFE 2022; NO: proxy SE), per-node potentials scaled to it | PyPSA-Eur potential (ground PV: national cap, below) |
+| later | country goal for 2050, at every horizon | JRC ENSPRESO reference potential (CH: BFE 2022; NO: proxy SE), per-node potentials scaled to it | PyPSA-Eur potential; ground PV: per-node potentials from the national land rules (below) |
 
 No build-rate limit: after 2030 the model invests up to the potentials if it pays.
 
@@ -742,7 +742,8 @@ Why (user's decisions, 2026-11-09):
   one factor is a higher build density on the same sea area (Belgian zones are built
   denser than 2 MW/km²) and keeps the class shares. Wake losses at higher density are
   not modelled (fixed `correction_factor`);
-- solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
+- solar: per-node ground-PV potentials from the national land rules (atlite, below) and
+  the rooftop cap;
   below;
 - onshore wind after 2030: since 2026-11-27 (user, "for now") the national-law variant
   v12 of the pypsa-wal method on European data per country
@@ -1256,9 +1257,13 @@ of eligible land (upstream since January 2024, 1.7 before; no source). In the NW
 run this makes 60–79 % of each country eligible and allows fenced plants on about 7–9 %
 of the land: not binding (except LU), and not what national rules allow on farmland.
 
+Since 2026-11-27 (user) the rules below are the per-node potentials of `solar` and
+`solar-hsat` under `patex.enable` (atlite, "In the per-node potentials" below); before,
 `renewable_limits.ground_pv_file` (`data/ground_pv_potential.csv`, written by
-`scripts/update_ground_pv_potential.py`) caps utility + single-axis tracking PV
-(existing and new) per country at every horizon. Cap = eligible farmland × national
+`scripts/update_ground_pv_potential.py`) capped utility + single-axis tracking PV
+(existing and new) per country at every horizon on top of upstream's per-node
+potentials (now `null` in `config.patex.yaml`; the CSV stays the source of the farmland
+shares and the cross-check of the national totals). Potential = eligible farmland × national
 share at 1 ha/MW + 10 % of brownfield and corridor land at 80 MW/km²; no natural land,
 no protected areas, no High Nature Value farmland (user, 2026-11-12):
 
@@ -1425,8 +1430,60 @@ Why not Tröndle et al. (2019, Zenodo 3533038) directly: its technical-social po
 bans farmland entirely (DE 90 GW, below the 177.5 GW the EEG allows), uses GlobCover 2009
 at 300 m (IE 193 GW, NO 644 GW of "other land"), and gives totals per administrative
 unit without resource quality. Its share and density are reused here; its numbers serve as a
-cross-check. The cap is per country: within a country the model still places PV on
-PyPSA-Eur's per-node potentials (per-node split: later).
+cross-check.
+
+### In the per-node potentials (atlite, 2026-11-27)
+
+With `patex.enable`, `determine_availability_matrix` builds, for `solar` and
+`solar-hsat`, two atlite exclusion containers at 100 m (EPSG:3035) instead of the
+`corine` list of the technology (`scripts/_ground_pv.py`):
+
+- farmland: CORINE 12–20 kept; Natura 2000, WDPA and HNV farmland excluded;
+- brownfield and corridors: CORINE 3, 4, 7–9 kept; Natura 2000, WDPA and slope > 10°
+  excluded.
+
+Each gives the eligible share of every weather cell per region (`A_farm`, `A_brown`).
+Availability = (`A_farm` × national share × 100 + `A_brown` × 10 % × 80) /
+`capacity_per_sqkm` of `solar` (5.1), so `capacity_per_sqkm` × availability × cell area
+is the potential of the rules above. `solar-hsat` takes the same availability with its
+own density (4.43): the two share the land through upstream's
+`add_solar_potential_constraints` (land factor 5.1 / 4.43 = 1.15, as audit #19 did in
+the national cap). The availability can exceed 1 (brownfield at 8 MW/km²), which atlite
+and `build_renewable_profiles` handle linearly. A region's share is that of the country
+holding its representative point (`farmland_share` of `data/ground_pv_potential.csv`;
+countries missing there: 1 %, logged). The capacity-factor profiles and resource
+classes then follow the land the rules allow. Moldova and Ukraine keep upstream's
+availability (`determine_availability_matrix_MD_UA` overwrites them).
+
+**Why per node** (user, 2026-11-27): the national cap left the split within a country
+to upstream's potentials (60–79 % of the land eligible), so the model could put the
+national total on the best-resource nodes whatever land they hold. Now each node holds
+its own land. The sum per country is the national potential, so the national cap is
+off (user). Existing capacity counts per node: `add_existing_baseyear` spreads each
+country's existing solar over its nodes in proportion to these potentials and
+`adjust_renewable_capacity_limits` subtracts it (first horizon too), so it fits at every
+node as long as it fits nationally (it does in every country, above).
+
+**Grid rule** (user: atlite's, 100 m): a 100 m cell is excluded when its centre lies in
+a WDPA polygon (`build_ground_pv_masks` rasterises them, atlite's own geometry rule),
+or when the CORINE / Natura / HNV / slope raster, resampled to it (nearest), says so.
+The CSV decides at 250 m (WDPA by cell centre, Natura and HNV by majority), so the
+national totals differ a little from the CSV. Slope: GEBCO 30″ resampled nearest
+(the CSV: bilinear). Belgium, with only one region and HNV not yet
+excluded (check of 2026-11-27, BE cutout): farmland 14,533 km² eligible → 7.3 GW,
+brownfield and corridors 5.3 GW (CSV 5.45).
+
+**Inputs** (`data/` is not tracked; WDPA must not be redistributed):
+
+- `data/ground_pv/wdpa_designated.gpkg`: `scripts/prepare_ground_pv_wdpa.py <sources>`
+  from the Protected Planet download (global file, or the country extracts
+  `WDPA_WDOECM_<release>_Public_<ISO3>_shp.zip` unpacked, e.g.
+  `workflow_onwind_eu/data/wdpa`; protected areas only, no OECMs). The November 2026
+  country extracts have no file for LU and LV (Natura 2000 still excluded there).
+- `data/ground_pv/hnv_farmland_2012.tif`: the EEA HNV farmland 2012 raster (above),
+  renamed.
+- GEBCO (rule `retrieve_gebco`) for the slope; `resources/ground_pv_wdpa.tif` and
+  `resources/ground_pv_slope.tif` are written by rule `build_ground_pv_masks`.
 
 ## Rooftop PV potential (2026-11-12)
 

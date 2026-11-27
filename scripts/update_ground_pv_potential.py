@@ -29,6 +29,7 @@ already uses; WDPA and HNV farmland are downloaded by hand (see docs).
 """
 
 import argparse
+import sys
 from pathlib import Path
 
 import geopandas as gpd
@@ -40,13 +41,24 @@ import rasterio.io
 import rasterio.mask
 import rasterio.warp
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from scripts._ground_pv import (  # noqa: E402
+    BROWNFIELD_CORRIDORS,
+    DEFAULT_SHARE,
+    FARM_DENSITY,
+    FARMLAND,
+    FARMLAND_ALL,
+    MAX_SLOPE,
+    OTHER_DENSITY,
+    OTHER_SHARE,
+    filter_wdpa,
+    slope_degrees,
+)
+
 CORINE = "data/corine/archive/v18_5/corine.tif"
 NATURA = "data/natura/archive/2025-08-15/natura.tiff"
-FARMLAND_ALL = list(range(12, 23))  # CORINE agricultural areas
-FARMLAND = list(range(12, 21))  # without 21 (natural vegetation) and 22 (agro-forestry)
 PYPSA_OTHER = list(range(1, 12)) + [26, 31, 32]  # reference only
 PYPSA_DENSITY = 5.1  # MW/km², PyPSA-Eur default for utility PV
-FARM_DENSITY = 100.0  # MW/km² of fenced site (1 ha/MW, UBA, new German plants)
 
 #: country → (share of farmland, ceiling GW or None, rule, source). Share used when no
 #: ceiling. Rules checked 2026-11-12 in the official texts ("verified") where reachable.
@@ -187,19 +199,9 @@ FARMLAND_RULES = {
            "Conditions Law art. 110: drained land must keep its area; productivity caps "
            "rejected (May 2025)", "FAOLEX art. 110 (verified); art. 49 (secondary)"),
 }
-DEFAULT_SHARE = 0.01
-
-
-#: Other land: brownfield and transport corridors (CORINE 3 industrial or commercial
-#: units, 4 road and rail networks and associated land, 7 mineral extraction, 8 dump
-#: sites, 9 construction sites), outside protected areas, slope <= 10°, 10 % of the land
-#: at 80 MW/km² (share and density of Tröndle et al. 2019's technical-social potential).
-#: Natural land (CORINE 26-29, 31, 32: grassland, heath, moors, sclerophyllous
-#: vegetation, transitional woodland-shrub, bare rock, sparse vegetation) is excluded.
-BROWNFIELD_CORRIDORS = [3, 4, 7, 8, 9]
-OTHER_SHARE = 0.10
-OTHER_DENSITY = 80.0  # MW/km²
-MAX_SLOPE = 10.0  # degrees
+# Other land: brownfield and transport corridors only (``scripts/_ground_pv.py``).
+# Natural land (CORINE 26-29, 31, 32: grassland, heath, moors, sclerophyllous
+# vegetation, transitional woodland-shrub, bare rock, sparse vegetation) is excluded.
 
 
 def on_grid(src, data, transform, resampling, nodata=None, dtype="uint8"):
@@ -216,13 +218,8 @@ def slope_from_gebco(path):
     """Slope [degrees] of GEBCO's land elevation (sea clipped at 0 m), as an
     in-memory raster: central differences, x spacing scaled by cos(latitude)."""
     with rasterio.open(path) as dem:  # PyPSA-Eur's copy is already cut to Europe
-        z = np.clip(dem.read(1).astype("float64"), 0, None)
         transform = dem.transform
-    lat = transform.f + transform.e * (np.arange(z.shape[0]) + 0.5)
-    dy = 111320.0 * abs(transform.e)
-    dx = 111320.0 * transform.a * np.cos(np.radians(lat))[:, None]
-    gy, gx = np.gradient(z)
-    deg = np.degrees(np.arctan(np.hypot(gx / dx, gy / dy))).astype("float32")
+        deg = slope_degrees(dem.read(1), transform)
     mem = rasterio.io.MemoryFile()
     with mem.open(driver="GTiff", height=deg.shape[0], width=deg.shape[1], count=1,
                   dtype="float32", crs="EPSG:4326", transform=transform) as out:
@@ -236,19 +233,7 @@ def read_wdpa(path, shapes, landscape=True):
     areas, regional nature parks, UK national parks and AONBs; biosphere-reserve
     transition areas): lived-in farmland protected for scenery, not biodiversity."""
     box = tuple(shapes.to_crs(4326).total_bounds)
-    wdpa = gpd.read_file(path, bbox=box)
-    wdpa = wdpa[wdpa.geom_type.isin(["Polygon", "MultiPolygon"])]
-    if "STATUS" in wdpa:
-        wdpa = wdpa[wdpa["STATUS"].isin(["Designated", "Inscribed", "Established"])]
-    if "REALM" in wdpa:  # WDPA since 2025
-        wdpa = wdpa[wdpa["REALM"] != "Marine"]
-    elif "MARINE" in wdpa:  # older releases: 0 terrestrial, 1 coastal, 2 marine
-        wdpa = wdpa[wdpa["MARINE"].astype(str) != "2"]
-    if not landscape:
-        desig = wdpa.get("DESIG_ENG", pd.Series("", index=wdpa.index)).astype(str)
-        wdpa = wdpa[(wdpa.get("IUCN_CAT") != "V")
-                    & ~desig.str.contains("transition", case=False)]
-    return wdpa.to_crs(3035)
+    return filter_wdpa(gpd.read_file(path, bbox=box), landscape).to_crs(3035)
 
 
 def main():

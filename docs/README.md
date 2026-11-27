@@ -88,6 +88,8 @@ keep PyPSA-Eur's values.
 | `import_limits` | true | with `import_limits.enable`: import caps per fuel = PatEx imports of the modelled countries |
 | `phev_fleet_factor` | 0 | weight of a plug-in hybrid in the EV fleet (chargers, EV batteries) |
 
+Also under `enable` (no key of its own): ground-mounted PV potentials per node from the national land rules (farmland share, brownfield and corridors) in `determine_availability_matrix` for `solar` and `solar-hsat` ([energy.md](energy.md), "Ground-mounted PV potential").
+
 Run configs: `config/config.patex.yaml` (settings common to every PatEx run) plus overlays
 in `config/patex/`: region and bundle (`levers2-nwe-bz.yaml`), CO2 cap and resolution
 (`co2-cap-90-2040-24h.yaml`), then a run overlay (run name and run-specific settings, e.g.

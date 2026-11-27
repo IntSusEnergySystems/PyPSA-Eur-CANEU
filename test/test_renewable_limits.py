@@ -220,7 +220,8 @@ def test_onshore_cap_after_the_planned_year():
 
 
 @pytest.mark.parametrize("name", ["onshore_wind_potential.csv",
-                                  "onshore_wind_potential_national_v12.csv"])
+                                  "onshore_wind_potential_national_v12.csv",
+                                  "onshore_wind_potential_national_v13.csv"])
 def test_onshore_file_in_the_repository(name):
     df = pd.read_csv(ROOT / "data" / name)
     assert {"country", "cap_gw", "source"} <= set(df.columns)

@@ -122,11 +122,11 @@ renewable_limits:
   planned_file: data/renewables_planned_2030.csv
   ground_pv_file: data/ground_pv_potential.csv
   # onshore wind after 2030: the pypsa-wal method on European data, national-law variant
-  # v12 per country (user 2026-11-27, "for now"; workflow_onwind_eu, docs/energy.md
+  # v13 per country (user 2026-11-27; v12 before; workflow_onwind_eu, docs/energy.md
   # "Cross-check with the pypsa-wal method"); CY, MT: ENSPRESO. Per-node potentials
   # scaled down to it. Previous cap (audit #15, user 2026-11-19): JRC ENSPRESO
   # "Reference - Large turbines", CH BFE 2022, NO proxy SE: data/onshore_wind_potential.csv
-  onshore_potential_file: data/onshore_wind_potential_national_v12.csv
+  onshore_potential_file: data/onshore_wind_potential_national_v13.csv
   rooftop_pv_file: data/rooftop_pv_potential.csv
   rooftop_pv_share: 0.5
   # existing PV: national rooftop shares instead of 50/50 (audit #6, docs/energy.md)

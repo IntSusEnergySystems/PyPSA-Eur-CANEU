@@ -219,20 +219,60 @@ sources:
   radars: resources/radars.csv                              # OPERA, status 1 (operational)
   military: resources/military.gpkg                         # scripts/prepare_military.py
   navaids: data/navaids/navaids.csv                         # OurAirports navaids (public domain)
-  # dwelling points from national registers (scripts/prepare_dwellings.py), per
-  # jurisdiction; used by variants with dwelling_registers: true
+  # dwelling points from national registers and OpenStreetMap (scripts/prepare_dwellings.py),
+  # per jurisdiction or country; used by variants with dwelling_registers: true. A path:
+  # the points replace the GHSL dwelling proxy in that territory; {path, ghsl: union}: the
+  # points are added to the GHSL proxy.
   dwelling_points:
     NL: resources/dwellings/NL.parquet          # Kadaster BAG, woonfunctie in gebruik
     BE-VLG: resources/dwellings/BE-VLG.parquet  # Digitaal Vlaanderen GRAR, addresses in use
     BE-WAL: resources/dwellings/BE-WAL.parquet  # SPW ICAR address points (as pypsa-wal)
-    # DK: OSM address nodes (imported from DAR) on a house-sized building footprint
-    # (40-500 m2, not a non-residential type; prepare_dwellings.py osm_select). Large
-    # turbines within 4 x their height (statutory minimum to dwellings) / with >= 2 such
-    # dwellings (the owner's house is exempt): all addresses 68 / 41 %, on a footprint
-    # 36 / 15 %, house-sized 21 / 8 %; GHSL 1000 m2 12 % (2026-11-26). GHSL at 1000 m2
-    # misses isolated farmhouses (median distance 1 020 m vs 668 m).
+    # Elsewhere OpenStreetMap (Geofabrik extracts 2026-11-24/25; user 2026-11-26: OSM in
+    # every country): a dwelling is the centroid of a house-sized building footprint
+    # (40-500 m2, not a non-residential type) with an address (on it, or an address node
+    # inside it) or a residential building tag (osm_select --mode addr_res). Points within
+    # 30 m of a turbine dropped. Address coverage = footprints with an address / all
+    # house-sized footprints (2026-11-27): AT 0.66, CH 0.77, CZ 0.74, DE 0.66, DK 0.73,
+    # EE 0.49, LT 0.49, LU 0.79, NO 0.90, PL 0.52, SI 0.54, SK 0.72 (national address
+    # registers imported in OSM): the OSM points replace GHSL. FR 0.08, GB 0.32, ES 0.18,
+    # FI 0.29, SE 0.24, IT 0.10, IE 0.15, PT 0.21, RO 0.15, GR 0.08, HU 0.19, HR 0.19,
+    # BG 0.16, LV 0.35: most houses carry no address; the median distance of the large
+    # turbines to an addressed house is 4-13 km (GB 8.4, IE 8.6, GR 13.3 km), so the OSM
+    # points are added to the GHSL proxy. Every house-sized footprint ("all") flags farm
+    # buildings: large FR turbines within 500 m 13.8 % (law: none), IT 53.6 %.
+    # Large turbines within 500 m of an OSM dwelling (addr_res; FR law 500 m): FR 0.3 %,
+    # DE 4.5 % (2 H = 370 m: within 400 m 2.1 %), AT 1.9 %, PL 6.8 % (700 m law 2023, most
+    # turbines older), NO 4.1 %; GHSL 1000 m2 proxy: FR 6.2, DE 7.3, AT 4.8, PL 4.7, NO 2.6 %.
+    # Checks: resources/dwellings/checks/<key>.csv (prepare_dwellings.py osm_check).
     DK: resources/dwellings/DK.parquet
-    LU: resources/dwellings/LU.parquet          # OSM addresses (imported from the national register)
+    LU: resources/dwellings/LU.parquet
+    AT: resources/dwellings/AT.parquet
+    CH: resources/dwellings/CH.parquet
+    CZ: resources/dwellings/CZ.parquet
+    DE: resources/dwellings/DE.parquet
+    EE: resources/dwellings/EE.parquet
+    LT: resources/dwellings/LT.parquet
+    "NO": resources/dwellings/NO.parquet
+    PL: resources/dwellings/PL.parquet
+    SI: resources/dwellings/SI.parquet
+    SK: resources/dwellings/SK.parquet
+    FR: {path: resources/dwellings/FR.parquet, ghsl: union}
+    GB-ENG: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-SCT: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-WLS: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-NIR: {path: resources/dwellings/IE.parquet, ghsl: union}   # Geofabrik ireland-and-northern-ireland
+    IE: {path: resources/dwellings/IE.parquet, ghsl: union}
+    ES: {path: resources/dwellings/ES.parquet, ghsl: union}
+    FI: {path: resources/dwellings/FI.parquet, ghsl: union}
+    SE: {path: resources/dwellings/SE.parquet, ghsl: union}
+    IT: {path: resources/dwellings/IT.parquet, ghsl: union}
+    PT: {path: resources/dwellings/PT.parquet, ghsl: union}
+    RO: {path: resources/dwellings/RO.parquet, ghsl: union}
+    GR: {path: resources/dwellings/GR.parquet, ghsl: union}
+    HU: {path: resources/dwellings/HU.parquet, ghsl: union}
+    HR: {path: resources/dwellings/HR.parquet, ghsl: union}
+    BG: {path: resources/dwellings/BG.parquet, ghsl: union}
+    LV: {path: resources/dwellings/LV.parquet, ghsl: union}
 
 # ---------------------------------------------------------------------------
 # National-law variant (user, 2026-11-24). Per jurisdiction (German Land, UK nation,

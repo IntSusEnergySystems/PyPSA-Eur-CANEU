@@ -393,7 +393,10 @@ def register_layers(cfg, grid):
         _COVER["regions"] = pd.concat([j, c[~c.index.isin(j.index)]])
     shapes = _COVER["regions"]
     x0, y0, x1, y1 = grid.bounds
-    for key, path in regs.items():
+    for key, spec in regs.items():
+        # spec: path (the points replace the GHSL proxy in the jurisdiction), or
+        # {path, ghsl: union} (points added to the GHSL proxy: thin OSM coverage)
+        path, union = (spec["path"], spec.get("ghsl") == "union") if isinstance(spec, dict) else (spec, False)
         if key not in shapes.index or not (ROOT / path).exists():
             continue
         g = shapes.loc[key, "geometry"]
@@ -411,7 +414,8 @@ def register_layers(cfg, grid):
         ok = (rr >= 0) & (rr < grid.shape[0]) & (cc >= 0) & (cc < grid.shape[1])
         m = np.zeros(grid.shape, bool)
         m[rr[ok], cc[ok]] = True
-        cover |= c
+        if not union:
+            cover |= c
         pts |= m & c
         logger.info("dwelling register %s: %d points on the grid", key, int(ok.sum()))
     return cover, pts

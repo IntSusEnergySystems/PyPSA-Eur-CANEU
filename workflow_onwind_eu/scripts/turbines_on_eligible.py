@@ -41,8 +41,8 @@ for j, g in d.groupby("jurisdiction"):
     fail = {"landcover": ~land,
             "settlement": g.get(f"d_settl_{v['settlement_min_ha']}ha_m", g.d_habitat_m)
                           <= r["settlement_m"] if v.get("settlement_min_ha") else g.d_habitat_m <= r["settlement_m"],
-            "dwelling": (g["d_dwelling_reg_m"] if v.get("dwelling_registers") and j in
-                         (cfg["sources"].get("dwelling_points") or {}) and "d_dwelling_reg_m" in g
+            "dwelling": (g["d_dwelling_reg_m"] if v.get("dwelling_registers") and
+                         {j, j[:2]} & set(cfg["sources"].get("dwelling_points") or {}) and "d_dwelling_reg_m" in g
                          else g.get("d_dwelling_nat_m", g.d_dwelling_m)) <= dw,
             "navaid": g.d_navaid_m <= v["navaid_radius_m"] if "navaid_radius_m" in v and "d_navaid_m" in g
                       else pd.Series(False, index=g.index),

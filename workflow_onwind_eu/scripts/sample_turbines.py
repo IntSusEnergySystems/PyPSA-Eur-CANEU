@@ -49,7 +49,8 @@ def main():
     for k, name in [("_slope_pct", "slope_pct"), ("_d_dwelling", "d_dwelling_m"),
                     ("_d_habitat", "d_habitat_m"), ("_clc", "clc"), ("_dist_pic", "d_pic_m"), ("_dist_mainroad", "d_mainroad_m"),
                     ("risk", "flood"), ("_pa_nature", "nature_pa"), ("natura", "natura"),
-                    ("_landscape", "landscape"), ("aviation", "aviation"), ("radar", "radar"), ("_cf", "cf_gwa")]:
+                    ("_landscape", "landscape"), ("aviation", "aviation"), ("radar", "radar"), ("_cf", "cf_gwa"),
+                    ("_military", "military")]:
         s[name] = np.asarray(L[k])[r, c]
     # largest residential built-up surface (m2 per cell, economic zones excluded, as the
     # dwelling proxy) within 500 m: calibration of settlements.dwelling_min_m2

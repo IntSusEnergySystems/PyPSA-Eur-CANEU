@@ -51,6 +51,8 @@ for j, g in d.groupby("jurisdiction"):
             "flood": g.flood & v.get("flood", True),
             "aviation": g.d_airport_m <= v["airport_radius_m"] if "airport_radius_m" in v else g.aviation,
             "radar": g.radar,
+            "military": g.military.astype(bool) if v.get("military") and "military" in g
+                        else pd.Series(False, index=g.index),
             "slope": g.slope_pct >= v["slope_pct_glo90"],
             "wind": g.cf_gwa < cfg["wind_screen"]["cf_min"]}
     anyfail = pd.concat(fail, axis=1).any(axis=1)

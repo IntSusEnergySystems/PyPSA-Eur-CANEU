@@ -117,6 +117,7 @@ variants:
     dwelling_registers: true   # sources.dwelling_points where available
     # VOR beacons: large turbines within 3 km: 0.1 %, 5 km: 0.3 %, 10 km: 2.5 % (turbines_v5)
     navaid_radius_m: 3000
+    military: true         # military and defence areas (military: above; user, 2026-11-26)
     agri_corridor_m: null
     conifer_corridor_m: null
     natural_open: true
@@ -124,6 +125,27 @@ variants:
   national_noforest:     # sensitivity (user, 2026-11-26): national, no forest anywhere
     <<: *national          # (CLC 23-25, and 29 under transitional_as_forest)
     forest: none
+
+# Military and defence areas (scripts/prepare_military.py -> sources.military), excluded in
+# variants with military: true.
+military:
+  # OpenStreetMap military=* values kept ("military" = landuse=military without military=*)
+  osm_kinds: [military, danger_area, training_area, range, airfield, base, barracks, naval_base,
+              ammunition, exclusion_zone, training_ground, depot, ammunition_dump, restricted_area]
+  # Forsvarsmakten "Riksintressen och paverkansomraden 2026" (data/military/SE/unzipped/shp):
+  # the stop and obstacle-free layers, where the armed forces object to wind turbines.
+  # Share of the 4 595 large SE turbines inside (2026-11-27): stop areas for wind turbines
+  # (5 km around weather radars) 0.1 %, for tall objects 5.3 %, obstacle-free areas 0.7 %,
+  # national interests / areas of importance on land 0 %. Not excluded (consultation
+  # zones, no stop): low-flying areas 7.8 %, MSA (airport minimum sector altitude) 15.4 %,
+  # weather-radar influence 23.2 %, noise / risk 0.5 %, civil airports, other.
+  # OSM military areas: large turbines inside DE 1.4 %, NL 1.7 %, NO 0.2 %, others 0 %.
+  # Norway's NVE framework (2019) exclusion gdb is not readable with GDAL (and not
+  # adopted); FI / EE / DE publish no defence GIS (text rules only, see the fork docs):
+  # OSM only there.
+  se_layers: ["Stoppområde för vindkraftverk", "Stoppområde för höga objekt",
+              "Område med särskilt behov av hinderfrihet", "Riksintresse på land",
+              "Område av betydelse på land"]
 
 # Settlement proxies from JRC GHSL built-up surface (R2023A, 2020, 100 m),
 # residential = total - non-residential, m2 of built surface per 100 m cell.
@@ -195,6 +217,7 @@ sources:
   gwa: data/gwa/{iso3}_capacity-factor_IEC3.tif   # Global Wind Atlas 3, CF IEC class III (gross)
   airports: data/airports/airports.csv
   radars: resources/radars.csv                              # OPERA, status 1 (operational)
+  military: resources/military.gpkg                         # scripts/prepare_military.py
   navaids: data/navaids/navaids.csv                         # OurAirports navaids (public domain)
   # dwelling points from national registers (scripts/prepare_dwellings.py), per
   # jurisdiction; used by variants with dwelling_registers: true

@@ -855,6 +855,20 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 | NO | 26.6 | 595.0 | 621.9 | 498.6 | (model cap: proxy SE, 115.5) |
 | 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1383.9 | 636.5 / 1550.8 / 2272.0 |
 
+Version v13 (2026-11-27, `results/eu_v13`, used as the PatEx cap after 2030,
+`data/onshore_wind_potential_national_v13.csv`): distances to settlements and dwellings
+re-researched for every jurisdiction (`workflow_onwind_eu/rules_research/setbacks_synthesis_2026-11-27.md`:
+statute or binding plan > official guideline > national night noise limit met by a 3 x 3
+park, ISO 9613-2, 106 dB(A) > default 740 m / 500 m); forest and landscape law checked
+(`rules_research/forest_landscape_*_2026-11-27.md`; Hungary's landscape-protection zones
+excluded). 28 countries 4 943 -> 4 732 GW (NO -66, RO -50, LT -40, FI -35 with the 1 250 m
+bill, CZ -27, IT -18; SE +39 with 740 m). Restriction ladder (`results/ladder_v13`, page
+`workflow_onwind_eu/ladder_page/`, data `scripts/ladder_page_data.py`), 28 countries, GW,
+forest within 3 km of a main road / without road condition: A technical 10 325 / 14 216,
+B + nature law 7 740 / 10 438, C + forest, landscape and zoning law 5 975 / 7 839,
+D + open horizon (v13) 4 732 / 6 515, E no forest 4 175, F landscape areas everywhere and
+Natura 2000 + 500 m 3 816.
+
 Column `national`: version v12 (2026-11-27, `results/eu_v12`, all 28 countries; user
 2026-11-26). Changes from v11: (1) existing wind-farm sites no longer eligible whatever the
 rules (`existing_sites_m` removed: repowering under the same rules as new parks);

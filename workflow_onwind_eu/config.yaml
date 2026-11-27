@@ -309,14 +309,20 @@ sources:
 # NL 350/200, IE 500/200, GB-ENG 600/200, GB-WLS 500/200, GB-SCT 1250/350, GB-NIR 500/200.
 # Previous values: BE-VLG 600/600, NL 400/400, IE 500/500,
 # GB-ENG 800/800, GB-WLS 500/500, GB-SCT 2000/2000, GB-NIR 1500/1500.
+# v13 (2026-11-27, user: "yes to all", Finland: the bill): distances re-researched for every
+# jurisdiction, rules_research/setbacks_synthesis_2026-11-27.md. Method: statute or binding
+# plan > official guideline or proposal > noise-only: distance at which a 3 x 3 park
+# (750 m spacing, 106 dB(A), ISO 9613-2) meets the national night limit > default 740 m to
+# settlements (40 dB(A) residential) and 500 m to isolated dwellings (floor). Flanders and
+# NL kept (practice below any noise-derived distance). Comments "v13" give the basis.
 national_rules:
   DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}       # no statute; planning orientation 700 m
   DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
-  DE-BE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}       # no Land distance; 2 H
+  DE-BE: {settlement_m: 500, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Draft land-use plan 01/24: 500 m to residential areas
   DE-BB: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BbgWEAAbG 2022, s. 1
-  DE-HB: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}
-  DE-HH: {settlement_m: 370, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}
-  DE-HE: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # LEP Ziel (4th amendment 2021)
+  DE-HB: {settlement_m: 620, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Land-use plan 2014: 620 m pure / 450 m general residential
+  DE-HH: {settlement_m: 500, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Draft FNP F02/23: 500 m residential land, 300 m single houses (< 2 H)
+  DE-HE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}  # v13 (2026-11-27): LEP 1 000 m target reportedly repealed 2018; no state rule
   DE-MV: {settlement_m: 1000, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude}  # LPlG s. 9a(5)
   DE-NI: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # Windenergieerlass 2021: 2 H
   DE-NW: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # 1 000 m rule abolished 2023
@@ -332,13 +338,13 @@ national_rules:
   BE-VLG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # noise only; JRC 600 m
   BE-BRU: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude}  # JRC: not allowed (radar)
   NL: {settlement_m: 400, dwelling_m: 400, forest: conifer, natura: exclude, landscape: allow}      # noise only; JRC 400 m
-  LU: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
+  LU: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default (40 dB(A) residential: 740 m; dwellings 500 m floor)
   IE: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # 2019 draft not adopted; JRC 500 m
-  GB-ENG: {settlement_m: 600, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # local plans; JRC 800 m; NP/AONB major development refused
+  GB-ENG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): No distance; ETSU-R-97 night 43 dB (~470 m) -> 500 m floor
   GB-WLS: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 500 m; NP/AONB
-  GB-SCT: {settlement_m: 1250, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 2 000 m; NPF4 Policy 11: no wind in NP / NSA
-  GB-NIR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # SPPS / PPS 18: 10 x rotor, >= 500 m
-  "NO": {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # no rule; JRC 500 m; landskapsvernomraade (unverified)
+  GB-SCT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): 2 km community separation not in NPF4; ETSU-R-97
+  GB-NIR: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): PPS 18 best practice: 10 x rotor (150 m), min 500 m
+  "NO": {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): NVE licence-condition proposal 4 x H, min 800 m (not adopted; user: use it); landskapsvernomraade (unverified)
   # --- 19 countries added 2026-11-26 (research notes: PATEX2PYPSA/private_notes/onwind_research/
   # rules_*.md; Haiku subagents, primary text read only where "read"). Same policy as above:
   # statutory value where the law sets one, else JRC109698 Table 2 large turbines (checked on
@@ -355,34 +361,34 @@ national_rules:
   # 4.6 / 8.0 km: production-forest siting; main-road condition applied all the same,
 # user 2026-11-26) and LV (MK Reg. 240 para 53.5:
   # wind parks admitted in forest zones).
-  AT-BGL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}   # JRC 1 000 m; wind only in Eignungszonen (RPG 2019 s. 22f)
+  AT-BGL: {settlement_m: 1200, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Bgld. RPG s. 22f: 1 200 m to closed residential land
   AT-NOE: {settlement_m: 1200, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}    # NOe ROG / SRW Windkraft: 1 200 m Wohnbauland, 750 m dwellings (secondary); JRC 1 200
   AT-WIE: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
   AT-KTN: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude} # Windkraftstandorte-VO LGBl. 46/2016 s. 3(6) 1 500 m (read); LSG, parks excluded
-  AT-STM: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}   # SAPRO Windenergie LGBl. 72/2013: 1 000 m Bauland (secondary); JRC 1 000
+  AT-STM: {settlement_m: 1000, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): SAPRO Windenergie 2013: 1 000 m Bauland, 700 m dwellings
   AT-OOE: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}   # Masterplan Windkraft 2017 criteria 1 000 m (policy); JRC 800
   AT-SBG: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed (no distance found)
   AT-TIR: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed (2025 criteria draft only)
   AT-VBG: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
-  BG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
+  BG: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
   CH: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no federal distance (noise, LSV; cantonal plans); JRC 500 m
-  CZ: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no enacted rule found; JRC 500 m
-  EE: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}    # no rule found; JRC 1 000 m (defence height limits not mapped)
-  ES: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no national rule; JRC 500 m
-  ES-GA: {settlement_m: 925, dwelling_m: 925, forest: conifer, natura: exclude, landscape: allow}   # Galicia: 5 x tip height (2021; secondary)
+  CZ: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No distance; noise 40 dB(A) night (NV 272/2011) -> 740 m
+  EE: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No national rule; noise target 40 dB(A) night (Reg. 71/2016) -> 740 m
+  ES: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No national rule -> default
+  ES-GA: {settlement_m: 925, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Ley 8/2009 DA5: max(500, 5 H) to nuclei; dispersed dwellings not covered
   ES-CL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # Castilla y Leon: 1 000 m from urban nuclei (2022; secondary)
-  FI: {settlement_m: 1000, dwelling_m: 1000, forest: all, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dB, VNa 1107/2015); 1 250 m bill not enacted; JRC 1 000
-  GR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # SSFW 2008 (Annex II not read); JRC 500 m
-  HR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no statute found (3 km in one secondary guide); JRC 500 m
-  HU: {settlement_m: 850, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}    # 12 km rule relaxed (700 m draft, adoption unverified); JRC 1 000
-  IT: {settlement_m: 750, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # aree idonee DM 21/6/2024 not read; JRC 750 m
-  LT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # unresolved (4 H in templates); JRC 500 m
+  FI: {settlement_m: 1250, dwelling_m: 1250, forest: all, natura: exclude, landscape: allow}  # v13 (2026-11-27): Bill HE 70/2026: 1 250 m (Land Use Act, intended 1.1.2027); today noise 40 dB(A) -> 740 m
+  GR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): SSFW 2008: 500 m small settlements; default 740 for other settlements
+  HR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
+  HU: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): OTEK s. 10/B (2024): 700 m from built-up boundary
+  IT: {settlement_m: 1110, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): DM 10/9/2010 Annex 4: 6 x H urban centres, 200 m dwellings (noise 45 dB -> 340 m; 500 m floor)
+  LT: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): RES Law: 4 x H (H = total height assumed)
   LV: {settlement_m: 800, dwelling_m: 800, forest: all, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
   PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: exclude}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025
-  PT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
-  RO: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
-  SE: {settlement_m: 1000, dwelling_m: 1000, forest: all, natura: exclude, landscape: allow}    # no fixed distance (noise 40 dBA); JRC 1 000 m
-  SI: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no rule found; JRC 500 m
+  PT: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No distance; noise Ln 45 sensitive zones -> default
+  RO: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Health order 119/2014 / 499/2026: 1 000 m
+  SE: {settlement_m: 740, dwelling_m: 740, forest: all, natura: exclude, landscape: allow}  # v13 (2026-11-27): Noise 40 dB(A) (Naturvardsverket) -> 740 m for a park
+  SI: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
   SK: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # Vyhl. 354/2025 Annex 1 2.1a: 1 000 m from inhabited buildings (acceleration-zone criteria, read)
 
 # Walloon residual allowance (families without public geometry), multiplicative.

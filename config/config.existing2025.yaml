@@ -1,0 +1,140 @@
+# Base-year run 2025 on existing capacities (user, 2026-11-23): no PatEx; official
+# demand through upstream PyPSA-Eur (energy totals 2023 = last year available, weather
+# and measured load 2023, GB scaled to DUKES); power, grid and heating frozen at what
+# exists (IRENA 2026 renewables, powerplantmatching, official nuclear fleet); CO2 at the
+# EU ETS 2025 average price on the ETS sectors, no cap; plastics carbon burned only as
+# the waste actually burned for energy. Docs: docs/existing_2025.md.
+# Run: pixi run snakemake --configfile config/config.existing2025.yaml
+
+run:
+  name: existing-2025-eu28-bz-3h-2023
+
+countries: [AT, BE, BG, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, NL,
+            PL, PT, RO, SE, SI, SK, CH, GB, "NO"]  # "NO": YAML reads NO as false
+
+foresight: myopic
+planning_horizons: [2025]
+
+snapshots:
+  start: "2023-01-01"
+  end: "2024-01-01"
+  inclusive: left
+atlite:
+  default_cutout: europe-2023-sarah3-era5
+
+clustering:
+  mode: administrative
+  administrative:
+    level: bz
+  temporal:
+    averaging: 3h
+
+renewable:
+  onwind:
+    resource_classes: 4
+  offwind-ac:
+    resource_classes: 4
+  offwind-dc:
+    resource_classes: 4
+  offwind-float:
+    resource_classes: 4
+  solar:
+    resource_classes: 4
+  solar-hsat:
+    resource_classes: 4
+
+# existing building heating: peak_multiplier x peak heat load per decentral heat bus,
+# JRC-IDEES 2023 technology shares, coal boilers kept (scripts/_heating_stock.py)
+heating_stock:
+  enable: true
+
+existing_only:
+  enable: true
+  # IRENA Renewable Energy Statistics 2026 (July 2026): end-2024 and end-2025 MW
+  renewable_capacities_file: data/renewable_capacities_2025.csv
+  # EU ETS 2025 annual average EUA price: ESMA, EU carbon markets 2026 (9 July 2026),
+  # charged on the emitting links of the sectors the ETS covers in 2025 (user, 2026-11-23)
+  co2_price: 74
+  co2_price_shares:
+    # not in the ETS in 2025 (ETS2 later): buildings, road, agriculture; municipal
+    # waste incineration excluded until 2028
+    residential: 0
+    services: 0
+    rural: 0
+    urban decentral: 0
+    land transport: 0
+    agriculture: 0
+    HVC to air: 0
+    waste CHP: 0
+    # aviation: ETS verified 53.0 Mt (2023, EASA) / inventory 1.A.3.a + 1.D.1.a
+    # 134.8 Mt (EU NID 2025, EU27 2023)
+    kerosene for aviation: 0.39
+    # shipping: 70 % of 2025 emissions surrendered x 64.7 % of MRV CO2 in the ETS scope
+    # (2024: 29.4 % intra-EEA + in port at 100 %, 70.6 % extra-EEA at 50 %; Commission
+    # MRV annual report on 2024, Council ST 8722/26 ADD 1, 29 April 2026)
+    shipping: 0.45
+  # non-renewable waste burned for energy, 2023 (Eurostat, DUKES, BFE; IPCC factors):
+  # must-burn in waste CHPs, the rest of the plastics carbon stays in products
+  waste_to_energy_file: data/waste_to_energy_2023.csv
+  gb_load_dukes: true
+  # CH and NO lack boilers and direct electric heaters in upstream's stock (EC study,
+  # EU28, 2012): BFE 2024 (CH), NVE/Energifakta 2024 + SSB 2023 (NO), sized like the
+  # other countries (scripts/build_existing_heating_ch_no.py) (user, 2026-11-24)
+  existing_heating_file: data/existing_heating_2025_ch_no.csv
+  # fossil plants at their own efficiency (powerplantmatching) (user, 2026-11-24)
+  plant_efficiencies: true
+  # lignite by ENTSO-E ERAA 2025 price group (EUR2024/GJ x 3.6; group 2 = the
+  # network price, data/custom_costs_existing2025.csv)
+  fuel_prices_by_country:
+    lignite:
+      BG: 6.70  # group 1, 1.86 EUR/GJ
+      CZ: 6.70
+      SI: 11.34  # group 3, 3.15 EUR/GJ
+      RO: 11.34
+      HU: 11.34
+      GR: 14.83  # group 4, 4.12 EUR/GJ
+
+# 2025 fuel prices: coal (EC, CIF ARA), gas (EC, TTF), oil (World Bank Brent), lignite
+# (ERAA 2025 group 2) instead of technology-data's TYNDP 2024 projections
+costs:
+  custom_cost_fn: data/custom_costs_existing2025.csv
+
+industry:
+  waste_to_energy: true
+
+# dispatch run: no CO2 cap (price above), grid as built
+co2_budget:
+  upper: null
+  lower: null
+electricity:
+  transmission_limit: v1.0
+
+# same reactors as the PatEx runs (official table, IAEA PRIS / national end dates)
+nuclear_fleet:
+  enable: true
+  default_lifetime: 50
+  min_remaining_years: 0
+  optional_extension: false
+  extension_investment: 737
+  must_run_margin: 0.10
+
+# audit #6: existing PV split rooftop / ground per country (read in the base year)
+renewable_limits:
+  existing_rooftop_share_file: data/existing_rooftop_share.csv
+
+sector:
+  dac: false
+  # no vehicle-to-grid and no smart charging of the EV fleet in 2025 (user, 2026-11-24):
+  # upstream defaults would give 82 GW of V2G
+  v2g: false
+  bev_dsm: false
+
+solving:
+  # unmet demand where frozen capacities cannot serve it (reported, not expected)
+  options:
+    load_shedding:
+      enable: true
+  mem_mb: 70000  # first solve: 64.4 GB used
+  solver_options:
+    gurobi-default:
+      threads: 32

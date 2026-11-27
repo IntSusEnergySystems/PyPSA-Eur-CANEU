@@ -97,6 +97,26 @@ def get_compose_inputs(w):
             and horizon == horizons[0]
             else []
         ),
+        renewable_capacities=(
+            cfg["existing_only"]["renewable_capacities_file"]
+            if cfg["existing_only"]["enable"]
+            and cfg["existing_only"]["renewable_capacities_file"]
+            and foresight != "overnight"
+            and horizon == horizons[0]
+            else []
+        ),
+        heating_stock_shares=(
+            cfg["heating_stock"]["shares_file"]
+            if cfg["heating_stock"]["enable"]
+            and foresight != "overnight"
+            and horizon == horizons[0]
+            else []
+        ),
+        existing_waste_to_energy=(
+            cfg["existing_only"]["waste_to_energy_file"]
+            if cfg["existing_only"]["enable"] and cfg["existing_only"]["waste_to_energy_file"]
+            else []
+        ),
         co2_storage_projects=(
             cfg["co2_storage"]["projects_file"] if cfg["co2_storage"]["enable"] else []
         ),
@@ -374,5 +394,7 @@ rule compose_network:
         interconnection_limits=config_provider("interconnection_limits"),
         ev_flexibility=config_provider("ev_flexibility"),
         nuclear_fleet=config_provider("nuclear_fleet"),
+        existing_only=config_provider("existing_only"),
+        heating_stock=config_provider("heating_stock"),
     script:
         scripts("compose_network.py")

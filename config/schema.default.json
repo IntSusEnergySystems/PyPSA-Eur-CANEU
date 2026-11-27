@@ -2750,6 +2750,91 @@
         }
       }
     },
+    "ExistingOnlyConfig": {
+      "description": "Base-year run (e.g. 2025) with today's capacities only (user, 2026-11-23).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Freeze the power sector, the electricity grid and building / district heating at their existing capacities in the first planning horizon (`scripts/_existing_only.py`): no new generators on electricity buses, power links (bus1 electricity), electricity and heat storage, heat supply links, AC lines or DC links; the transmission volume constraint is dropped. Other conversions (SMR, Haber-Bosch, electrolysis, fuel supply, distribution grid) stay optimised. Myopic, one horizon.",
+          "type": "boolean"
+        },
+        "renewable_capacities_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, technology (PV, Onshore, Offshore), year, capacity_mw`: replaces powerplantmatching's IRENASTAT values for those years in `add_existing_baseyear` (IRENASTAT ends one year before the base year)."
+        },
+        "co2_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "EU ETS price [EUR/t] added to the marginal cost of every link emitting to `co2 atmosphere`, times its `co2_price_shares` share."
+        },
+        "co2_price_shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "{carrier prefix: share of its CO2 under the ETS}; longest prefix wins; emitters not listed: 1 (power, district heat, industry, refineries).",
+          "type": "object"
+        },
+        "fuel_prices_by_country": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "description": "{fuel carrier: {country: EUR/MWh_th}}: the power plants of that carrier in those countries pay this fuel price instead of the network's single one (difference added to the link marginal cost), e.g. lignite price groups.",
+          "type": "object"
+        },
+        "waste_to_energy_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, waste to energy fuel [TWh], waste to energy co2 [Mt]`: non-renewable waste burned in power and heat plants, must-burn in waste CHPs (as `patex.waste_to_energy`, without PatEx); the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry.waste_to_energy` and `sector.regional_oil_demand`."
+        },
+        "existing_heating_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler` [GW heat output]: replaces those countries' rows of upstream's building heating stock (`existing_heating_raw.csv`, EC study, 2012) in `build_existing_heating_distribution`."
+        },
+        "plant_efficiencies": {
+          "default": false,
+          "description": "Existing coal, lignite, CCGT, OCGT and oil plants take the capacity-weighted efficiency of their plants (powerplantmatching `Efficiency`) per node and vintage instead of the cost data's single value; plants without one count at the cost data's value.",
+          "type": "boolean"
+        },
+        "gb_load_dukes": {
+          "default": false,
+          "description": "Same as `patex.gb_load_dukes` without `patex.enable`: Great Britain's load scaled to DUKES 'Electricity available' of the weather year.",
+          "type": "boolean"
+        }
+      }
+    },
     "ForesightConfig": {
       "default": "overnight",
       "description": "Configuration for `foresight` settings.",
@@ -2759,6 +2844,31 @@
         "perfect"
       ],
       "type": "string"
+    },
+    "HeatingStockConfig": {
+      "description": "Existing decentral heating stock of the first horizon (user, 2026-11-24).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace upstream's existing building heating stock (EC study, 2012, distributed by population) in `add_existing_baseyear`: each residential / services rural and urban decentral heat bus gets `peak_multiplier` x its peak heat load, split by its country's technology shares (`shares_file`); ground heat pumps go to rural buses first, urban decentral heat pumps are air-sourced. Urban central (district heating) is unchanged (none, as upstream). `scripts/_heating_stock.py`.",
+          "type": "boolean"
+        },
+        "shares_file": {
+          "default": "data/heating_stock_shares_2023.csv",
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler, coal boiler efficiency`: share of useful heat by technology (built by `scripts/build_heating_stock_shares.py`, JRC-IDEES 2023).",
+          "type": "string"
+        },
+        "peak_multiplier": {
+          "default": 1.65,
+          "description": "Installed heat output / peak heat load of the bus. 1.65: median ratio of upstream's 2012 stock to the peak decentral heat load over the 26 countries of the EC study (`scripts/build_existing_heating_ch_no.py`).",
+          "type": "number"
+        },
+        "coal_boilers": {
+          "default": true,
+          "description": "Keep solid-fuel boilers as coal boilers (`EU coal` bus, coal CO2, efficiency from `shares_file`, decentral oil boiler costs and lifetime); false: merged into oil boilers as upstream.",
+          "type": "boolean"
+        }
+      }
     },
     "ImportLimitsConfig": {
       "description": "Caps on gross imports per fuel, summed over all modelled countries.",
@@ -3626,6 +3736,56 @@
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
           "type": "boolean"
+        },
+        "shipping_override": {
+          "description": "Fuel mix of international shipping from an external pathway.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+              "type": "boolean"
+            },
+            "shares": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+              "type": "object"
+            },
+            "source": {
+              "default": "",
+              "description": "Source of the shares (documentation only).",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "PatexShippingOverride": {
+      "description": "Fuel mix of international shipping from an external pathway.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+          "type": "boolean"
+        },
+        "shares": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+          "type": "object"
+        },
+        "source": {
+          "default": "",
+          "description": "Source of the shares (documentation only).",
+          "type": "string"
         }
       }
     },
@@ -5289,7 +5449,7 @@
             }
           ],
           "default": null,
-          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`: JRC ENSPRESO 'Reference - Large turbines', or the national-law variant of `workflow_onwind_eu`): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
         },
         "rooftop_pv_file": {
           "anyOf": [
@@ -17156,6 +17316,116 @@
         }
       }
     },
+    "existing_only": {
+      "description": "Base-year run (e.g. 2025) with today's capacities only (user, 2026-11-23).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Freeze the power sector, the electricity grid and building / district heating at their existing capacities in the first planning horizon (`scripts/_existing_only.py`): no new generators on electricity buses, power links (bus1 electricity), electricity and heat storage, heat supply links, AC lines or DC links; the transmission volume constraint is dropped. Other conversions (SMR, Haber-Bosch, electrolysis, fuel supply, distribution grid) stay optimised. Myopic, one horizon.",
+          "type": "boolean"
+        },
+        "renewable_capacities_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, technology (PV, Onshore, Offshore), year, capacity_mw`: replaces powerplantmatching's IRENASTAT values for those years in `add_existing_baseyear` (IRENASTAT ends one year before the base year)."
+        },
+        "co2_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "EU ETS price [EUR/t] added to the marginal cost of every link emitting to `co2 atmosphere`, times its `co2_price_shares` share."
+        },
+        "co2_price_shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "{carrier prefix: share of its CO2 under the ETS}; longest prefix wins; emitters not listed: 1 (power, district heat, industry, refineries).",
+          "type": "object"
+        },
+        "fuel_prices_by_country": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "description": "{fuel carrier: {country: EUR/MWh_th}}: the power plants of that carrier in those countries pay this fuel price instead of the network's single one (difference added to the link marginal cost), e.g. lignite price groups.",
+          "type": "object"
+        },
+        "waste_to_energy_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, waste to energy fuel [TWh], waste to energy co2 [Mt]`: non-renewable waste burned in power and heat plants, must-burn in waste CHPs (as `patex.waste_to_energy`, without PatEx); the rest of the naphtha carbon stays in products (no `HVC to air`). Needs `industry.waste_to_energy` and `sector.regional_oil_demand`."
+        },
+        "existing_heating_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler` [GW heat output]: replaces those countries' rows of upstream's building heating stock (`existing_heating_raw.csv`, EC study, 2012) in `build_existing_heating_distribution`."
+        },
+        "plant_efficiencies": {
+          "default": false,
+          "description": "Existing coal, lignite, CCGT, OCGT and oil plants take the capacity-weighted efficiency of their plants (powerplantmatching `Efficiency`) per node and vintage instead of the cost data's single value; plants without one count at the cost data's value.",
+          "type": "boolean"
+        },
+        "gb_load_dukes": {
+          "default": false,
+          "description": "Same as `patex.gb_load_dukes` without `patex.enable`: Great Britain's load scaled to DUKES 'Electricity available' of the weather year.",
+          "type": "boolean"
+        }
+      }
+    },
+    "heating_stock": {
+      "description": "Existing decentral heating stock of the first horizon (user, 2026-11-24).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Replace upstream's existing building heating stock (EC study, 2012, distributed by population) in `add_existing_baseyear`: each residential / services rural and urban decentral heat bus gets `peak_multiplier` x its peak heat load, split by its country's technology shares (`shares_file`); ground heat pumps go to rural buses first, urban decentral heat pumps are air-sourced. Urban central (district heating) is unchanged (none, as upstream). `scripts/_heating_stock.py`.",
+          "type": "boolean"
+        },
+        "shares_file": {
+          "default": "data/heating_stock_shares_2023.csv",
+          "description": "CSV `country, gas boiler, coal boiler, oil boiler, resistive heater, air heat pump, ground heat pump, biomass boiler, coal boiler efficiency`: share of useful heat by technology (built by `scripts/build_heating_stock_shares.py`, JRC-IDEES 2023).",
+          "type": "string"
+        },
+        "peak_multiplier": {
+          "default": 1.65,
+          "description": "Installed heat output / peak heat load of the bus. 1.65: median ratio of upstream's 2012 stock to the peak decentral heat load over the 26 countries of the EC study (`scripts/build_existing_heating_ch_no.py`).",
+          "type": "number"
+        },
+        "coal_boilers": {
+          "default": true,
+          "description": "Keep solid-fuel boilers as coal boilers (`EU coal` bus, coal CO2, efficiency from `shares_file`, decentral oil boiler costs and lifetime); false: merged into oil boilers as upstream.",
+          "type": "boolean"
+        }
+      }
+    },
     "import_limits": {
       "description": "Caps on gross imports per fuel, summed over all modelled countries.",
       "properties": {
@@ -17467,6 +17737,31 @@
           "default": false,
           "description": "Renewable (biogenic) waste PatEx burns in power and heat plants (bundle `waste to energy renewable fuel`), capped per country at the ENSPRESO municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with `industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
           "type": "boolean"
+        },
+        "shipping_override": {
+          "description": "Fuel mix of international shipping from an external pathway.",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Replace PatEx's fuel split of international shipping (marine bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by `shares`; PatEx's energy per country is kept, domestic navigation keeps PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. Final energy, no efficiency conversion. Needs a bundle with `hydrogen / electricity international navigation`.",
+              "type": "boolean"
+            },
+            "shares": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              "description": "{ammonia|gas|methanol: {year: share of final energy}}, linear between the years, constant outside; oil = 1 - their sum.",
+              "type": "object"
+            },
+            "source": {
+              "default": "",
+              "description": "Source of the shares (documentation only).",
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -17522,7 +17817,7 @@
             }
           ],
           "default": null,
-          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`, JRC ENSPRESO 'Reference - Large turbines'): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
+          "description": "Onshore wind potential per country [GW] (columns `country`, `cap_gw`; `scripts/update_onshore_wind_potential.py`: JRC ENSPRESO 'Reference - Large turbines', or the national-law variant of `workflow_onwind_eu`): onshore wind (existing and new) capped at `cap_gw` after `planned_until` (up to it: `planned_file`). Countries not in the file keep PyPSA-Eur's per-node potential (logged). Empty: no onshore cap after `planned_until`."
         },
         "rooftop_pv_file": {
           "anyOf": [

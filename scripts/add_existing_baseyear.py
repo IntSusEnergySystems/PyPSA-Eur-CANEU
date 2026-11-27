@@ -32,6 +32,7 @@ import xarray as xr
 
 from scripts.build_energy_totals import cartesian
 from scripts.definitions.heat_system import HeatSystem
+from scripts._existing_only import read_capacity_overrides
 from scripts.prepare_sector_network import cluster_heat_buses, define_spatial
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,13 @@ def add_existing_renewables(
     df_agg: pd.DataFrame,
     countries: list[str],
     renewable_carriers: list[str],
+    capacity_overrides: pd.DataFrame | None = None,
 ) -> None:
     """
     Add existing renewable capacities to conventional power plant data.
+
+    ``capacity_overrides`` (``existing_only.renewable_capacities_file``): capacities
+    of recent years that replace IRENASTAT's (``scripts/_existing_only.py``).
 
     Parameters
     ----------
@@ -105,6 +110,16 @@ def add_existing_renewables(
     irena = pm.data.IRENASTAT().powerplant.convert_country_to_alpha2()
     irena = irena.query("Country in @countries")
     irena = irena.groupby(["Technology", "Country", "Year"]).Capacity.sum()
+    if capacity_overrides is not None:
+        from scripts._existing_only import override_irena
+
+        overrides = capacity_overrides.query("country in @countries")
+        irena = override_irena(irena, overrides).rename("Capacity")
+        logger.info(
+            "existing_only: renewable capacities replaced for years "
+            f"{sorted(overrides.year.unique())} [GW]: "
+            f"{(overrides.groupby(['technology', 'year']).capacity_mw.sum() / 1e3).round(1).to_dict()}"
+        )
 
     irena = irena.unstack().reset_index()
 
@@ -166,9 +181,15 @@ def add_power_capacities_installed_before_baseyear(
     renewable_carriers: list[str],
     spatial: SimpleNamespace,
     solar_rooftop_ratio: float | pd.Series = 0.5,
+    capacity_overrides: pd.DataFrame | None = None,
+    use_plant_efficiencies: bool = False,
 ) -> None:
     """
     Add power generation capacities installed before base year.
+
+    ``use_plant_efficiencies`` (``existing_only.plant_efficiencies``): fossil plants
+    take the capacity-weighted efficiency of their plants (powerplantmatching) per
+    node and vintage instead of the cost data's single value.
 
     Parameters
     ----------
@@ -252,6 +273,7 @@ def add_power_capacities_installed_before_baseyear(
         n=n,
         countries=countries,
         renewable_carriers=renewable_carriers,
+        capacity_overrides=capacity_overrides,
     )
     # drop assets which are already phased out / decommissioned
     phased_out = df_agg[df_agg["DateOut"] < baseyear].index
@@ -317,6 +339,23 @@ def add_power_capacities_installed_before_baseyear(
         values="lifetime",
         aggfunc="mean",  # currently taken mean for clustering lifetimes
     )
+
+    plant_eff = None
+    if use_plant_efficiencies:
+        from scripts._existing_only import PLANT_EFFICIENCY_CARRIERS, plant_efficiencies
+
+        default = pd.Series(
+            {c: costs.at[c, "efficiency"] for c in PLANT_EFFICIENCY_CARRIERS}
+        )
+        plant_eff = plant_efficiencies(df_agg, default)
+        summary = (
+            plant_eff.stack()
+            .groupby(level="Fueltype")
+            .describe()[["mean", "min", "max"]]
+            .round(3)
+        )
+        logger.info(f"existing_only: plant efficiencies by carrier\n{summary}\n"
+                    f"cost data: {default.round(3).to_dict()}")
 
     carrier = {
         "OCGT": "gas",
@@ -423,6 +462,15 @@ def add_power_capacities_installed_before_baseyear(
                 new_capacity = capacity.loc[new_build.str.replace(name_suffix, "")]
 
                 if generator != "urban central solid biomass CHP":
+                    eff = costs.at[generator, "efficiency"]
+                    if plant_eff is not None and (
+                        (grouping_year, generator, resource_class) in plant_eff.index
+                    ):
+                        eff = (
+                            plant_eff.loc[(grouping_year, generator, resource_class)]
+                            .reindex(new_capacity.index)
+                            .fillna(eff)
+                        )
                     n.add(
                         "Link",
                         new_capacity.index,
@@ -431,14 +479,14 @@ def add_power_capacities_installed_before_baseyear(
                         bus1=new_capacity.index,
                         bus2="co2 atmosphere",
                         carrier=generator,
-                        marginal_cost=costs.at[generator, "efficiency"]
+                        marginal_cost=eff
                         * costs.at[generator, "VOM"],  # NB: VOM is per MWel
-                        capital_cost=costs.at[generator, "efficiency"]
+                        capital_cost=eff
                         * costs.at[
                             generator, "capital_cost"
                         ],  # NB: fixed cost is per MWel
-                        p_nom=new_capacity / costs.at[generator, "efficiency"],
-                        efficiency=costs.at[generator, "efficiency"],
+                        p_nom=new_capacity / eff,
+                        efficiency=eff,
                         efficiency2=costs.at[carrier[generator], "CO2 intensity"],
                         build_year=grouping_year,
                         lifetime=lifetime_assets.loc[new_capacity.index],
@@ -482,6 +530,9 @@ def add_power_capacities_installed_before_baseyear(
             n.generators.loc[existing_large, "p_nom_max"] = n.generators.loc[
                 existing_large, "p_nom_min"
             ]
+
+
+HEATING_STOCK_THRESHOLD = 0.1  # MW, heating_stock
 
 
 def get_efficiency(
@@ -549,6 +600,7 @@ def add_heating_capacities_installed_before_baseyear(
     capacity_threshold: float,
     use_electricity_distribution_grid: bool,
     spatial: SimpleNamespace,
+    coal_boiler_efficiency: pd.Series | None = None,
 ) -> None:
     """
     Add heating capacities installed before base year.
@@ -756,6 +808,38 @@ def add_heating_capacities_installed_before_baseyear(
                 ],
             )
 
+            # PyPSA-Eur-CANEU `heating_stock.coal_boilers`: solid-fuel boilers on the
+            # coal bus (JRC-IDEES efficiency per country; decentral oil boiler costs)
+            coal_col = (heat_system.value, "coal boiler")
+            if (
+                coal_boiler_efficiency is not None
+                and coal_col in existing_capacities.columns
+                and existing_capacities.loc[nodes, coal_col].sum() > 0
+            ):
+                if spatial.coal.nodes[0] not in n.buses.index:
+                    raise ValueError(
+                        "heating_stock.coal_boilers: no coal bus in the network"
+                    )
+                eff_coal = nodes.str[:2].map(coal_boiler_efficiency).to_numpy()
+                n.add(
+                    "Link",
+                    nodes,
+                    suffix=f" {heat_system} coal boiler-{grouping_year}",
+                    bus0=spatial.coal.nodes[0],
+                    bus1=nodes + " " + heat_system.value + " heat",
+                    bus2="co2 atmosphere",
+                    carrier=heat_system.value + " coal boiler",
+                    efficiency=eff_coal,
+                    efficiency2=costs.at["coal", "CO2 intensity"],
+                    capital_cost=costs.at[heat_system.oil_boiler_costs_name, "efficiency"]
+                    * costs.at[heat_system.oil_boiler_costs_name, "capital_cost"],
+                    p_nom=existing_capacities.loc[nodes, coal_col].to_numpy()
+                    * ratio
+                    / eff_coal,
+                    build_year=int(grouping_year),
+                    lifetime=costs.at[heat_system.oil_boiler_costs_name, "lifetime"],
+                )
+
             efficiency = get_efficiency(
                 heat_system, "biomass", nodes, heating_efficiencies, costs
             )
@@ -877,9 +961,41 @@ def main(
             params.existing_capacities["solar_rooftop_ratio"],
             getattr(inputs, "existing_rooftop_share", None) or None,
         ),
+        capacity_overrides=(
+            read_capacity_overrides(inputs.renewable_capacities)
+            if getattr(inputs, "renewable_capacities", None)
+            else None
+        ),
+        use_plant_efficiencies=bool(
+            (getattr(params, "existing_only", None) or {}).get("enable")
+            and params.existing_only.get("plant_efficiencies")
+        ),
     )
 
     if options["heating"]:
+        existing_heating = pd.read_csv(
+            inputs.existing_heating_distribution,
+            header=[0, 1],
+            index_col=0,
+        )
+        coal_boiler_efficiency = None
+        # PyPSA-Eur-CANEU `heating_stock`: decentral stock = multiplier x peak heat
+        # load per bus, technology shares per country (scripts/_heating_stock.py)
+        stock_cfg = getattr(params, "heating_stock", None) or {}
+        if stock_cfg.get("enable"):
+            from scripts._heating_stock import heating_stock_by_peak, read_shares
+
+            shares = read_shares(inputs.heating_stock_shares)
+            existing_heating = heating_stock_by_peak(
+                n,
+                existing_heating,
+                shares,
+                stock_cfg["peak_multiplier"],
+                stock_cfg["coal_boilers"],
+            )
+            if stock_cfg["coal_boilers"]:
+                coal_boiler_efficiency = shares["coal boiler efficiency"]
+
         add_heating_capacities_installed_before_baseyear(
             n=n,
             costs=costs,
@@ -888,17 +1004,20 @@ def main(
             heat_pump_cop=xr.open_dataarray(inputs.cop_profiles),
             use_time_dependent_cop=options["time_dep_hp_cop"],
             default_lifetime=params.existing_capacities["default_heating_lifetime"],
-            existing_capacities=pd.read_csv(
-                inputs.existing_heating_distribution,
-                header=[0, 1],
-                index_col=0,
-            ),
+            existing_capacities=existing_heating,
             heat_pump_source_types=params.heat_pump_sources,
             efficiency_file=inputs.heating_efficiencies,
             energy_totals_year=params["energy_totals_year"],
-            capacity_threshold=params.existing_capacities["threshold_capacity"],
+            # heating_stock: keep small buses whole (the 10 MW threshold applies per
+            # technology and vintage and emptied island / sparse buses)
+            capacity_threshold=(
+                HEATING_STOCK_THRESHOLD
+                if stock_cfg.get("enable")
+                else params.existing_capacities["threshold_capacity"]
+            ),
             use_electricity_distribution_grid=options["electricity_distribution_grid"],
             spatial=spatial,
+            coal_boiler_efficiency=coal_boiler_efficiency,
         )
 
     # Set defaults for missing missing values

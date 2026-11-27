@@ -14,6 +14,7 @@ Source variables: `tra_energy-demand-domestic-by-carrier-user-vehicule[TWh]`,
 | `total international aviation`, `total international navigation` | bunkers, without electricity |
 | `electricity aviation`, `electricity navigation` (new) | domestic + bunkers, electricity |
 | `hydrogen navigation` (new) | inland waterways + bunkers-marine, hydrogen |
+| `hydrogen international navigation`, `electricity international navigation` (new) | bunkers-marine only (for `patex.shipping_override`) |
 | `number bev`, `number phev` (`patex_parameters`) | battery-electric / plug-in hybrid cars and vans |
 
 Every PatEx transport fuel has its own load in PyPSA-Eur (below); none is hidden in the
@@ -112,6 +113,54 @@ optimised).
   synthetic chosen by PyPSA-Eur). PatEx's energy per fuel is used as is: no conversion with
   `shipping_*_efficiency`. Fallback countries keep `shipping_*_share` with the conversion.
   Ammonia ships do not exist in PyPSA-Eur; they would need a new load on the NH3 bus.
+
+### International shipping fuel mix (`patex.shipping_override`)
+
+With `patex.shipping_override.enable` (true in `config.patex.yaml`; user, 2026-11-23)
+the fuel mix of **international** shipping in the PatEx countries (and the fallback
+countries on the EU trend) comes from an external pathway instead of PatEx's;
+PatEx's energy per country is kept (`scripts/_shipping_override.py`):
+
+- international energy = `total international navigation` + `electricity international
+  navigation` (bunkers, all fuels), spread over the ports as above;
+- split by `shares` (final energy), linear between the anchor years, constant outside:
+  ammonia → load `shipping ammonia` on the NH3 bus (Haber-Bosch, imports capped);
+  gas → load `shipping gas` on its own bus, link from the gas bus with the gas CO2
+  intensity (fossil, bio or synthetic gas chosen by PyPSA; liquefaction not modelled);
+  methanol → PyPSA-Eur's `shipping methanol`; oil = the residual (`shipping oil`);
+- domestic navigation keeps PatEx's split (hydrogen = `hydrogen navigation` −
+  `hydrogen international navigation`, the rest oil); `shipping electricity` keeps only
+  the domestic electricity.
+
+Shares in `config.patex.yaml`, from the **IEA Net Zero Roadmap, 2023 update** (26 Sept
+2023), p. 94, "Milestones" table, share of shipping final energy in 2050: ammonia 44 %,
+hydrogen 19 %, biofuels 19 %, methanol 3 %. The rest (15 %) is not in the table; the
+p. 94 chart shows it as fossil fuels (~13 %) and electricity (~2 %) (chart reading). Mapping
+(user, 2026-11-23): ammonia + hydrogen → ammonia 63 %; fossil + electricity → gas 15 %;
+methanol 3 %; biofuels → oil 19 % (PyPSA chooses the oil's origin). Path from PatEx's
+2025 mix (all oil): ammonia 0 until 2030, 12.6 % in 2040, 63 % in 2050; gas and methanol
+linear 2025 → 2050.
+
+| Share | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| ammonia | 0 | 12.6 % | 63 % |
+| gas | 3.0 % | 9.0 % | 15 % |
+| methanol | 0.6 % | 1.8 % | 3 % |
+| oil (residual) | 96.4 % | 76.6 % | 19 % |
+
+Why:
+
+- **PatEx has no ammonia or gas ships** (levers2 and S2: liquids and a little
+  electricity); the scenario follows the IEA NZE for shipping fuels. This is an
+  exception to "PatEx numbers everywhere": only the split changes, not the energy.
+- **Final energy, no conversion.** The IEA shares are shares of final energy, so they
+  already hold each fuel's engine efficiency; marine ammonia, LNG and methanol engines
+  are combustion engines close to diesel, so PatEx's total is kept. Moving the NZE
+  hydrogen into ammonia 1:1 ignores that fuel cells would need somewhat less energy.
+- **Upstream losses are PyPSA's**: the loads sit on the NH3, gas, methanol and oil buses,
+  so Haber-Bosch, electrolysis, methanation and their losses are in the supply chain.
+- **Scope.** The table's activity row is "International shipping"; the IEA's shipping
+  energy includes domestic navigation. The shares are applied to the bunkers only.
 
 ## Why
 

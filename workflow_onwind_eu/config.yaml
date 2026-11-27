@@ -1,0 +1,462 @@
+# SPDX-License-Identifier: MIT
+#
+# Onshore-wind potential with the method of pypsa-wal's workflow_onwind_wal
+# (IntSusEnergySystems/pypsa-wal, commit 32bab4e9), transposed from Walloon
+# regulatory maps to European datasets, for comparison with the ENSPRESO caps
+# used by the PatEx config (data/onshore_wind_potential.csv).
+#
+# Not part of the model: nothing here is read by PyPSA-Eur. See README.md.
+# Every rule value below is the Walloon one (Cadre de reference eolien 2024),
+# applied uniformly in every country: this is a method comparison, not a
+# national-law potential. Proxy thresholds marked "calibrated" are fitted on
+# Wallonia against the Walloon workflow's own results (scripts/calibrate.py).
+
+res: 100                 # m, EPSG:3035 grid (the Walloon excluder resolution)
+crs: 3035
+margin_m: 2500           # region bbox margin, so setbacks / corridors see across borders
+
+countries: [GB, IE, BE, NL, LU, DE, FR, DK, "NO",   # "NO" quoted: YAML reads bare NO as false
+            AT, BG, CH, CZ, EE, ES, FI, GR, HR, HU, IT, LT, LV, PL, PT, RO, SE, SI, SK]
+
+# Reference turbine of the Walloon study (T185_NREL4).
+turbine:
+  name: NREL_ReferenceTurbine_2020ATB_4MW
+  p_nom_mw: 4.0
+  hub_height_m: 110
+  rotor_diameter_m: 150
+  tip_height_m: 185
+
+# Setbacks, Walloon Cadre de reference 2024 (H = tip height, D = rotor diameter).
+setbacks:
+  habitat_zone_m: 592.5        # 500 + H/2
+  dwelling_m: 400
+  road_m: 112.5                # 1.5 x D/2
+  # OSM classes standing for the plan-de-secteur roads (motorways + routes de liaison):
+  # calibrated, infrastructure family at T136 distances 1 690 km2 vs Walloon 1 867
+  # (with secondary roads: 2 321)
+  road_classes: [motorway, trunk, primary]
+  railway_m: 50
+  railway_high_speed_m: 190
+  hv_line_m: 225               # 1.5 x D
+
+# Land cover (CORINE grid codes of PyPSA-Eur's raster, CLC 2006 v18.5, 250 m).
+corine:
+  unconditional: [3, 7, 8, 9, 11]   # industrial/commercial, extraction, dump, construction, sport & leisure
+  economic: [3, 7, 8]               # anchor of the agricultural corridor (zones d'activite economique)
+  agriculture: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+  conifer: [24]
+  natural_open: [26, 27, 28, 29, 32] # natural grassland, moors, sclerophyllous, transitional woodland-shrub, sparse vegetation
+
+# The two variants (see README):
+#   walloon: the Walloon zoning law everywhere: agriculture only within 1.5 km of a
+#            main communication infrastructure (PIC: motorways, dual carriageways,
+#            railways, navigable waterways) or of an economic zone; conifers within
+#            750 m of a PIC; no broad-leaved/mixed forest, no natural land.
+#            Calibration target: Walloon reference (8 172 MW gross, 418 km2).
+#   generic: the transferable rules only: agriculture, conifers and open natural land
+#            everywhere; broad-leaved/mixed forest excluded.
+#            Walloon counterpart: case all_policy_relaxed (13 368 MW gross, 862 km2).
+variants:
+  walloon:
+    agri_corridor_m: 1500
+    conifer_corridor_m: 750
+    natural_open: false
+    landscape: true
+  generic:
+    agri_corridor_m: null
+    conifer_corridor_m: null
+    natural_open: true
+    landscape: true
+  generic_nolandscape:   # generic without the landscape family (sensitivity)
+    agri_corridor_m: null
+    conifer_corridor_m: null
+    natural_open: true
+    landscape: false
+  national: &national    # each jurisdiction's own rules (national_rules below), generic land otherwise
+    rules: national
+    # admitted forest (national_rules forest: conifer / all) only within this distance
+    # of a motorway / trunk / primary road, in every jurisdiction (user, 2026-11-26;
+    # pypsa-wal keeps conifers near main infrastructure; 3 km ~ median distance of the
+    # large turbines in German conifer forest, 2.0 km, and FR 3.8 km)
+    forest_mainroad_m: 3000
+    # transitional woodland-shrub (CLC 29) follows the forest rule instead of natural_open:
+    # in FI / SE mostly clear-cuts and regrowth of production forest (user, 2026-11-26)
+    transitional_as_forest: true
+    # technical slope limit instead of the Walloon 7.5 % (user, 2026-11-25): ~95th
+    # percentile of the large existing turbines on GLO-90 (DE 12.9, GB 14.8, IE 17.5 %);
+    # share on steeper cells DE 3.0, FR 1.3, GB 4.9, IE 10.3 %; access roads and crane
+    # pads. 20 / 15 / 10 %: NWE9 2 553 / 2 458 / 2 307 GW net (results/nwe9_v7_s*)
+    slope_pct_glo90: 15
+    # altitude limit (GLO-90): highest large existing turbines FR 1 486 m, DE 1 171,
+    # NO 802, GB 599 m; none above 1 500 m (icing, access, cranes) (user, 2026-11-25)
+    elevation_max_m: 1500
+    wind_screen: true      # wind_screen.cf_min below
+    # flood-risk areas (JRC RP100) admitted (user, 2026-11-25): many existing turbines
+    # stand in them (share of large turbines: NL 39 %, GB-ENG 55 %, DE-SH 34 %)
+    flood: false
+    # GHSL dwelling proxy threshold (m2 residential built-up per 100 m cell) instead of
+    # settlements.dwelling_min_m2 (375, calibrated on Walloon address points), calibrated
+    # on French law (no turbine within 500 m of a habitation, C. env. L.515-44): share of
+    # the large French turbines within 500 m of a "dwelling" 375 m2: 34 %, 750: 11 %,
+    # 1000: 6 %, 1250: 4 % (scripts/dwelling_threshold.py, 2026-11-25). At 375 m2 the
+    # proxy flags farm buildings and sheds; at 1000 m2 it marks small groups of houses.
+    dwelling_min_m2: 1000
+    # settlement distance only from built-up clusters (GHSL habitat zones) of at least
+    # this area; smaller clusters keep the dwelling distance. Calibrated on the large
+    # turbines (results/turbines_v4, 2026-11-25): share within the settlement distance,
+    # 1 ha / 5 ha / 20 ha: GB-SCT 26 / 1 / 0 %, DE-SH 34 / 4 / 0, DE-BW 10 / 2 / 2,
+    # DE-HE 22 / 10 / 7, DE-BB 28 / 14 / 8 %: the curves flatten from 5 ha (Saxony and
+    # Bavaria stay high: their 1 000 m / 10 H rules post-date most of their turbines)
+    settlement_min_ha: 5
+    # instead of aviation.radius_m (9.25 km, Walloon civil-aviation zones): ICAO obstacle
+    # limitation surfaces (inner horizontal 4 km + conical) end ~6 km from the runway;
+    # large turbines within 6 km of a large/medium airport: 0.3 % (9.25 km: 2.4 %)
+    airport_radius_m: 6000
+    # existing wind-farm sites no longer eligible whatever the rules (existing_sites_m
+    # removed, user 2026-11-26): repowering follows the same rules as new parks
+    dwelling_registers: true   # sources.dwelling_points where available
+    # VOR beacons: large turbines within 3 km: 0.1 %, 5 km: 0.3 %, 10 km: 2.5 % (turbines_v5)
+    navaid_radius_m: 3000
+    military: true         # military and defence areas (military: above; user, 2026-11-26)
+    agri_corridor_m: null
+    conifer_corridor_m: null
+    natural_open: true
+    landscape: true        # overridden per jurisdiction
+  # attribution of the v12 changes (2026-11-27): v12 with one change undone
+  national_x_existing: {<<: *national, existing_sites_m: 300}     # existing sites eligible again
+  national_x_t29: {<<: *national, transitional_as_forest: false}  # CLC 29 natural_open again
+  national_x_military: {<<: *national, military: false}           # no military layer
+  national_x_osm: {<<: *national, dwelling_registers: false}      # GHSL dwellings everywhere
+  # Restriction ladder (user, 2026-11-27; after pypsa-wal's Walloon constraint ladder): each
+  # step adds rules to the previous one; distances to settlements, dwellings and
+  # infrastructure, airports, radars, VOR, military, altitude and the wind screen are the
+  # v13 national ones in every step. Suffix _road: admitted forest only within
+  # forest_mainroad_m of a main road; _free: no road condition (E, F have no forest).
+  # A technical: every forest type, no nature / landscape exclusion, no zoning, no
+  #   open-horizon rule, no allowance.
+  ladA_road: &ladA
+    <<: *national
+    rule_overrides: {forest: all, natura: allow, landscape: allow, zoning: null}
+    pa_nature: false
+    horizon: false
+    residual_allowance: {ornithology: 0.0, partial_constraints: 0.0}
+  ladA_free: {<<: *ladA, forest_mainroad_m: null}
+  # B + nature law: Natura 2000 and national nature designations, bird allowance 10 %.
+  ladB_road: &ladB
+    <<: *national
+    rule_overrides: {forest: all, landscape: allow, zoning: null}
+    horizon: false
+    residual_allowance: {ornithology: 0.10, partial_constraints: 0.0}
+  ladB_free: {<<: *ladB, forest_mainroad_m: null}
+  # C + forest, landscape and zoning law per jurisdiction (national_rules), partial-
+  #   constraint allowance 15 %.
+  ladC_road: &ladC
+    <<: *national
+    horizon: false
+  ladC_free: {<<: *ladC, forest_mainroad_m: null}
+  # D + open-horizon rule = the national variant (reference).
+  ladD_road: *national
+  ladD_free: {<<: *national, forest_mainroad_m: null}
+  # E + no forest (nor transitional woodland-shrub) anywhere.
+  ladE: &ladE
+    <<: *national
+    forest: none
+  # F + landscape areas excluded everywhere, Natura 2000 with a 500 m buffer (ENSPRESO 2).
+  ladF:
+    <<: *ladE
+    rule_overrides: {landscape: exclude}
+    natura_buffer_m: 500
+  national_noforest:     # sensitivity (user, 2026-11-26): national, no forest anywhere
+    <<: *national          # (CLC 23-25, and 29 under transitional_as_forest)
+    forest: none
+
+# Military and defence areas (scripts/prepare_military.py -> sources.military), excluded in
+# variants with military: true.
+military:
+  # OpenStreetMap military=* values kept ("military" = landuse=military without military=*)
+  osm_kinds: [military, danger_area, training_area, range, airfield, base, barracks, naval_base,
+              ammunition, exclusion_zone, training_ground, depot, ammunition_dump, restricted_area]
+  # Forsvarsmakten "Riksintressen och paverkansomraden 2026" (data/military/SE/unzipped/shp):
+  # the stop and obstacle-free layers, where the armed forces object to wind turbines.
+  # Share of the 4 595 large SE turbines inside (2026-11-27): stop areas for wind turbines
+  # (5 km around weather radars) 0.1 %, for tall objects 5.3 %, obstacle-free areas 0.7 %,
+  # national interests / areas of importance on land 0 %. Not excluded (consultation
+  # zones, no stop): low-flying areas 7.8 %, MSA (airport minimum sector altitude) 15.4 %,
+  # weather-radar influence 23.2 %, noise / risk 0.5 %, civil airports, other.
+  # OSM military areas: large turbines inside DE 1.4 %, NL 1.7 %, NO 0.2 %, others 0 %.
+  # Norway's NVE framework (2019) exclusion gdb is not readable with GDAL (and not
+  # adopted); FI / EE / DE publish no defence GIS (text rules only, see the fork docs):
+  # OSM only there.
+  se_layers: ["Stoppområde för vindkraftverk", "Stoppområde för höga objekt",
+              "Område med särskilt behov av hinderfrihet", "Riksintresse på land",
+              "Område av betydelse på land"]
+
+# Settlement proxies from JRC GHSL built-up surface (R2023A, 2020, 100 m),
+# residential = total - non-residential, m2 of built surface per 100 m cell.
+settlements:
+  # calibrated on Wallonia (scripts/calibrate.py, 2026-11-23): 375 m2 -> the 400 m setback
+  # covers 26.5 % of the envelope, as the ICAR address points do (26.49 %)
+  dwelling_min_m2: 375
+  # calibrated: >= 1000 m2 -> 568 m setback 10 195 km2 vs plan-de-secteur habitat zones 10 232
+  habitat_min_m2: 1000
+  habitat_closing_m: 200       # gaps closed inside a residential zone (setback area insensitive)
+  village_min_ha: 10           # open-horizon "village" (Walloon config)
+
+# ISO2 -> ISO3 (Global Wind Atlas country files).
+iso3: {BE: BEL, DE: DEU, DK: DNK, FR: FRA, GB: GBR, IE: IRL, LU: LUX, NL: NLD, "NO": NOR,
+       AT: AUT, BG: BGR, CH: CHE, CZ: CZE, EE: EST, ES: ESP, FI: FIN, GR: GRC, HR: HRV,
+       HU: HUN, IT: ITA, LT: LTU, LV: LVA, PL: POL, PT: PRT, RO: ROU, SE: SWE, SI: SVN, SK: SVK}
+
+# Wind-resource screen (ENSPRESO keeps CF > 15 %): cells with a GWA IEC III capacity
+# factor below cf_min are excluded, in the variants with wind_screen: true.
+wind_screen:
+  cf_min: 0.20   # ~1st percentile of the large turbines in DE-BY / DE-BW (lowest observed)
+
+slope:
+  threshold_pct: 7             # Walloon threshold (10 m grid); calibrated value for GLO-90 below
+  # calibrated: 7.5 % on GLO-90 removes 21.4 % of the Walloon S5 land (7 %: 23.9, 8 %: 18.8;
+  # target 20.6 % with 7 % on the 10 m ERRUISSOL grid)
+  threshold_pct_glo90: 7.5
+
+aviation:
+  airport_types: [large_airport, medium_airport]
+  # calibrated: 9.25 km around OurAirports large/medium airports -> inner DGTA rings
+  # inside Wallonia (1 267 km2); 7.5 km gives 848 km2, 10 km 1 486 km2
+  radius_m: 9250
+
+radar:
+  radius_m: 5000               # Walloon value (RMI Wideumont)
+
+navaids:
+  types: [VOR, VOR-DME, VORTAC]   # VHF omnidirectional ranges (wind turbines disturb them)
+
+# Inputs (relative to workflow_onwind_eu/; data/*/README.txt give editions and licences).
+sources:
+  corine: ../data/corine/archive/v18_5/corine.tif           # PyPSA-Eur's CORINE (CLC 2006, 250 m)
+  natura: ../data/natura/archive/2025-08-15/natura.tiff     # PyPSA-Eur's Natura 2000 raster
+  ghsl_total: data/ghsl/GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100_V1_0.tif
+  ghsl_nres: data/ghsl/GHS_BUILT_S_NRES_E2020_GLOBE_R2023A_54009_100_V1_0.tif
+  osm_lines: resources/osm_lines.gpkg                       # scripts/prepare_osm.sh + osm_to_gpkg.py
+  # Nationally designated areas: WDPA/WD-OECM national designations (Protected Planet,
+  # Nov 2026; EEA CDDA server unreachable 2026-11-23), scripts/prepare_wdpa.py.
+  # nature: every national designation except the landscape ones (Walloon family
+  # "nature": reserves, wetlands, caves); landscape: IUCN V and the designations below
+  # (Walloon family "landscape": PIP / ADESA perimeters).
+  protected:
+    path: resources/wdpa_national.gpkg
+    landscape_iucn: ["V"]
+    landscape_designations:
+      - National Scenic Area
+      - Area of Outstanding Natural Beauty
+      - Area Of Outstanding Natural Beauty
+      - Heritage Coast
+      - biosphere reserve
+      - biosphere reserve - transition area
+      # Polish obszary chronionego krajobrazu (IUCN "Not Assigned" in WDPA): landscape areas
+      # where wind is allowed (unlike Czech / Slovak CHKO); 58 of 469 large PL turbines
+      # (2026-11-26); excluded by national_rules PL (user, 2026-11-26)
+      - "POL:Protected Landscape Area"
+  flood_rp100: data/jrc_flood/Europe_RP100_filled_depth.tif
+  glo90_dir: data/glo90/tiles
+  gwa: data/gwa/{iso3}_capacity-factor_IEC3.tif   # Global Wind Atlas 3, CF IEC class III (gross)
+  airports: data/airports/airports.csv
+  radars: resources/radars.csv                              # OPERA, status 1 (operational)
+  military: resources/military.gpkg                         # scripts/prepare_military.py
+  navaids: data/navaids/navaids.csv                         # OurAirports navaids (public domain)
+  # dwelling points from national registers and OpenStreetMap (scripts/prepare_dwellings.py),
+  # per jurisdiction or country; used by variants with dwelling_registers: true. A path:
+  # the points replace the GHSL dwelling proxy in that territory; {path, ghsl: union}: the
+  # points are added to the GHSL proxy.
+  dwelling_points:
+    NL: resources/dwellings/NL.parquet          # Kadaster BAG, woonfunctie in gebruik
+    BE-VLG: resources/dwellings/BE-VLG.parquet  # Digitaal Vlaanderen GRAR, addresses in use
+    BE-WAL: resources/dwellings/BE-WAL.parquet  # SPW ICAR address points (as pypsa-wal)
+    # Elsewhere OpenStreetMap (Geofabrik extracts 2026-11-24/25; user 2026-11-26: OSM in
+    # every country): a dwelling is the centroid of a house-sized building footprint
+    # (40-500 m2, not a non-residential type) with an address (on it, or an address node
+    # inside it) or a residential building tag (osm_select --mode addr_res). Points within
+    # 30 m of a turbine dropped. Address coverage = footprints with an address / all
+    # house-sized footprints (2026-11-27): AT 0.66, CH 0.77, CZ 0.74, DE 0.66, DK 0.73,
+    # EE 0.49, LT 0.49, LU 0.79, NO 0.90, PL 0.52, SI 0.54, SK 0.72 (national address
+    # registers imported in OSM): the OSM points replace GHSL. FR 0.08, GB 0.32, ES 0.18,
+    # FI 0.29, SE 0.24, IT 0.10, IE 0.15, PT 0.21, RO 0.15, GR 0.08, HU 0.19, HR 0.19,
+    # BG 0.16, LV 0.35: most houses carry no address; the median distance of the large
+    # turbines to an addressed house is 4-13 km (GB 8.4, IE 8.6, GR 13.3 km), so the OSM
+    # points are added to the GHSL proxy. Every house-sized footprint ("all") flags farm
+    # buildings: large FR turbines within 500 m 13.8 % (law: none), IT 53.6 %.
+    # Large turbines within 500 m of an OSM dwelling (addr_res; FR law 500 m): FR 0.3 %,
+    # DE 4.5 % (2 H = 370 m: within 400 m 2.1 %), AT 1.9 %, PL 6.8 % (700 m law 2023, most
+    # turbines older), NO 4.1 %; GHSL 1000 m2 proxy: FR 6.2, DE 7.3, AT 4.8, PL 4.7, NO 2.6 %.
+    # Checks: resources/dwellings/checks/<key>.csv (prepare_dwellings.py osm_check).
+    DK: resources/dwellings/DK.parquet
+    LU: resources/dwellings/LU.parquet
+    AT: resources/dwellings/AT.parquet
+    CH: resources/dwellings/CH.parquet
+    CZ: resources/dwellings/CZ.parquet
+    DE: resources/dwellings/DE.parquet
+    EE: resources/dwellings/EE.parquet
+    LT: resources/dwellings/LT.parquet
+    "NO": resources/dwellings/NO.parquet
+    PL: resources/dwellings/PL.parquet
+    SI: resources/dwellings/SI.parquet
+    SK: resources/dwellings/SK.parquet
+    FR: {path: resources/dwellings/FR.parquet, ghsl: union}
+    GB-ENG: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-SCT: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-WLS: {path: resources/dwellings/GB.parquet, ghsl: union}
+    GB-NIR: {path: resources/dwellings/IE.parquet, ghsl: union}   # Geofabrik ireland-and-northern-ireland
+    IE: {path: resources/dwellings/IE.parquet, ghsl: union}
+    ES: {path: resources/dwellings/ES.parquet, ghsl: union}
+    FI: {path: resources/dwellings/FI.parquet, ghsl: union}
+    SE: {path: resources/dwellings/SE.parquet, ghsl: union}
+    IT: {path: resources/dwellings/IT.parquet, ghsl: union}
+    PT: {path: resources/dwellings/PT.parquet, ghsl: union}
+    RO: {path: resources/dwellings/RO.parquet, ghsl: union}
+    GR: {path: resources/dwellings/GR.parquet, ghsl: union}
+    HU: {path: resources/dwellings/HU.parquet, ghsl: union}
+    HR: {path: resources/dwellings/HR.parquet, ghsl: union}
+    BG: {path: resources/dwellings/BG.parquet, ghsl: union}
+    LV: {path: resources/dwellings/LV.parquet, ghsl: union}
+
+# ---------------------------------------------------------------------------
+# National-law variant (user, 2026-11-24). Per jurisdiction (German Land, UK nation,
+# Belgian region, else country): distance from settlements (our GHSL residential
+# zones) and from isolated dwellings (GHSL dwelling cells), admitted forest
+# (none / conifer / all, CORINE 24 / 23-25), Natura 2000 and landscape areas
+# (exclude / allow). Rules researched 2026-11-24 (Haiku subagents; primary text
+# read where "read" is noted, else secondary). User's choices: where the law sets no
+# distance (noise or local planning only) the JRC ENSPRESO value (JRC109698 Table 2,
+# large turbines) is used for both; Bavaria 1 000 m (BauGB 249(9) cap, Bavaria's own
+# exemptions) instead of 10 H; forest outside Germany: conifers only; Natura 2000
+# excluded everywhere. Germany: BauGB 249(10) 2 x total height (370 m for 185 m) is
+# the floor to any dwelling (read); LSG open to wind until the WindBG targets are met,
+# BNatSchG 26(3) (read), but excluded here (user, 2026-11-26: social acceptance; 784 of
+# 6 780 large DE turbines, 11.6 %, stand in an LSG that covers ~a quarter of the land;
+# PL OChK likewise, 58 of 469, 12.4 %); forest per FA Wind "Windenergienutzung im Wald", 3rd ed.
+# Sept 2025 (zulaessig -> all, eingeschraenkt -> conifer, unzulaessig -> none).
+# Not law, kept as in the other variants: airports, radars, the Walloon residual
+# allowance (slope, wind screen and flood: see the variant above).
+# Observed distances (2026-11-24, scripts/sample_turbines.py + summarize_turbines.py
+# results/turbines large): where the value is not statutory (JRC/ENSPRESO fallback,
+# planning guidance), settlement / dwelling distance = 25th percentile of the distance
+# of the large existing turbines (height >= 100 m or rotor >= 80 m, OpenStreetMap
+# 2026-11) to our GHSL residential zones / dwelling cells, rounded to 50 m, floor
+# 500 m (user, 2026-11-25; was 200 m: GHSL's dwelling proxy flags farm buildings, so
+# low percentiles are not a residential distance), never above the previous value. GB-NIR (no turbine data): Ireland's values.
+# Statutory distances (DE Laender, FR, DK, BE-WAL) and those below the observed ones
+# (LU, NO) are kept. Values with the 200 m floor (2026-11-24): BE-VLG 200/200,
+# NL 350/200, IE 500/200, GB-ENG 600/200, GB-WLS 500/200, GB-SCT 1250/350, GB-NIR 500/200.
+# Previous values: BE-VLG 600/600, NL 400/400, IE 500/500,
+# GB-ENG 800/800, GB-WLS 500/500, GB-SCT 2000/2000, GB-NIR 1500/1500.
+# v13 (2026-11-27, user: "yes to all", Finland: the bill): distances re-researched for every
+# jurisdiction, rules_research/setbacks_synthesis_2026-11-27.md. Method: statute or binding
+# plan > official guideline or proposal > noise-only: distance at which a 3 x 3 park
+# (750 m spacing, 106 dB(A), ISO 9613-2) meets the national night limit > default 740 m to
+# settlements (40 dB(A) residential) and 500 m to isolated dwellings (floor). Flanders and
+# NL kept (practice below any noise-derived distance). Comments "v13" give the basis.
+national_rules:
+  DE-BW: {settlement_m: 700, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}       # no statute; planning orientation 700 m
+  DE-BY: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BayBO Art. 82 10 H (1 850 m) -> 1 000 m (user)
+  DE-BE: {settlement_m: 500, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Draft land-use plan 01/24: 500 m to residential areas
+  DE-BB: {settlement_m: 1000, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}      # BbgWEAAbG 2022, s. 1
+  DE-HB: {settlement_m: 620, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Land-use plan 2014: 620 m pure / 450 m general residential
+  DE-HH: {settlement_m: 500, dwelling_m: 370, forest: none, natura: exclude, landscape: exclude}  # v13 (2026-11-27): Draft FNP F02/23: 500 m residential land, 300 m single houses (< 2 H)
+  DE-HE: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}  # v13 (2026-11-27): LEP 1 000 m target reportedly repealed 2018; no state rule
+  DE-MV: {settlement_m: 1000, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude}  # LPlG s. 9a(5)
+  DE-NI: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # Windenergieerlass 2021: 2 H
+  DE-NW: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}   # 1 000 m rule abolished 2023
+  DE-RP: {settlement_m: 900, dwelling_m: 500, forest: all, natura: exclude, landscape: exclude}       # LEP IV 2023
+  DE-SL: {settlement_m: 370, dwelling_m: 370, forest: all, natura: exclude, landscape: exclude}
+  DE-SN: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}  # SaechsBO s. 84 (>= 5 dwellings)
+  DE-ST: {settlement_m: 370, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}
+  DE-SH: {settlement_m: 800, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude}      # LEP wind 2026 (press; 1 000 m towns)
+  DE-TH: {settlement_m: 1000, dwelling_m: 370, forest: conifer, natura: exclude, landscape: exclude}  # ThuerBO 2022
+  FR: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # C. env. L.515-44: 500 m from habitations
+  DK: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}      # 4 x total height to dwellings
+  BE-WAL: {settlement_m: 592.5, dwelling_m: 400, forest: none, natura: exclude, landscape: exclude, zoning: walloon}  # Cadre 2024 + CoDT zoning
+  BE-VLG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # noise only; JRC 600 m
+  BE-BRU: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude}  # JRC: not allowed (radar)
+  NL: {settlement_m: 400, dwelling_m: 400, forest: conifer, natura: exclude, landscape: allow}      # noise only; JRC 400 m
+  LU: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default (40 dB(A) residential: 740 m; dwellings 500 m floor)
+  IE: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # 2019 draft not adopted; JRC 500 m
+  GB-ENG: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): No distance; ETSU-R-97 night 43 dB (~470 m) -> 500 m floor
+  GB-WLS: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude} # JRC 500 m; NP/AONB
+  GB-SCT: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): 2 km community separation not in NPF4; ETSU-R-97
+  GB-NIR: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): PPS 18 best practice: 10 x rotor (150 m), min 500 m
+  "NO": {settlement_m: 800, dwelling_m: 800, forest: conifer, natura: exclude, landscape: exclude}  # v13 (2026-11-27): NVE licence-condition proposal 4 x H, min 800 m (not adopted; user: use it); landskapsvernomraade (unverified)
+  # --- 19 countries added 2026-11-26 (research notes: PATEX2PYPSA/private_notes/onwind_research/
+  # rules_*.md; Haiku subagents, primary text read only where "read"). Same policy as above:
+  # statutory value where the law sets one, else JRC109698 Table 2 large turbines (checked on
+  # the PDF, printed pp. 7-9; 2018 values), conifers only, Natura 2000 excluded.
+  # "JRC" values are fallbacks, lowered to the observed 25th percentile of the large turbines
+  # (GHSL residential zones / dwelling cells, results/turbines_v10, 2026-11-26; rounded to
+  # 50 m, floor 500 m, never above the fallback), as for the first nine countries. Lowered:
+  # AT-BGL dwelling 1000 -> 500 (p25 268 m, 32 large turbines), EE dwelling 1000 -> 500
+  # (500 m, 115), HU 1000/1000 -> 850/500 (854 / 100 m, 32), IT dwelling 750 -> 500 (316 m,
+  # 463). Unchanged (p25 above the value): BG CH CZ ES FI GR HR LT PT RO SE; SI: no large
+  # turbine. Statutory or regional values (PL LV SK AT-KTN AT-NOE AT-STM AT-OOE ES-GA ES-CL)
+  # kept. Forest "all" in FI, SE (large turbines in forest: FI mixed 37 % / conifer 30 %,
+  # SE conifer 51 % / mixed 6 %; median distance of the conifer ones to a main road
+  # 4.6 / 8.0 km: production-forest siting; main-road condition applied all the same,
+# user 2026-11-26) and LV (MK Reg. 240 para 53.5:
+  # wind parks admitted in forest zones).
+  AT-BGL: {settlement_m: 1200, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Bgld. RPG s. 22f: 1 200 m to closed residential land
+  AT-NOE: {settlement_m: 1200, dwelling_m: 750, forest: conifer, natura: exclude, landscape: allow}    # NOe ROG / SRW Windkraft: 1 200 m Wohnbauland, 750 m dwellings (secondary); JRC 1 200
+  AT-WIE: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
+  AT-KTN: {settlement_m: 1500, dwelling_m: 1500, forest: conifer, natura: exclude, landscape: exclude} # Windkraftstandorte-VO LGBl. 46/2016 s. 3(6) 1 500 m (read); LSG, parks excluded
+  AT-STM: {settlement_m: 1000, dwelling_m: 700, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): SAPRO Windenergie 2013: 1 000 m Bauland, 700 m dwellings
+  AT-OOE: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}   # Masterplan Windkraft 2017 criteria 1 000 m (policy); JRC 800
+  AT-SBG: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed (no distance found)
+  AT-TIR: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed (2025 criteria draft only)
+  AT-VBG: {settlement_m: 100000, dwelling_m: 100000, forest: none, natura: exclude, landscape: exclude} # JRC: not allowed
+  BG: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
+  CH: {settlement_m: 500, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}      # no federal distance (noise, LSV; cantonal plans); JRC 500 m
+  CZ: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No distance; noise 40 dB(A) night (NV 272/2011) -> 740 m
+  EE: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No national rule; noise target 40 dB(A) night (Reg. 71/2016) -> 740 m
+  ES: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No national rule -> default
+  ES-GA: {settlement_m: 925, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Ley 8/2009 DA5: max(500, 5 H) to nuclei; dispersed dwellings not covered
+  ES-CL: {settlement_m: 1000, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # Castilla y Leon: 1 000 m from urban nuclei (2022; secondary)
+  FI: {settlement_m: 1250, dwelling_m: 1250, forest: all, natura: exclude, landscape: allow}  # v13 (2026-11-27): Bill HE 70/2026: 1 250 m (Land Use Act, intended 1.1.2027); today noise 40 dB(A) -> 740 m
+  GR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): SSFW 2008: 500 m small settlements; default 740 for other settlements
+  HR: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
+  HU: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: exclude}  # landscape: National Spatial Planning Act zones closed to wind (law-firm summary, rules_research/forest_landscape_NES_2026-11-27.md); v13 (2026-11-27): OTEK s. 10/B (2024): 700 m from built-up boundary
+  IT: {settlement_m: 1110, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): DM 10/9/2010 Annex 4: 6 x H urban centres, 200 m dwellings (noise 45 dB -> 340 m; 500 m floor)
+  LT: {settlement_m: 740, dwelling_m: 740, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): RES Law: 4 x H (H = total height assumed)
+  LV: {settlement_m: 800, dwelling_m: 800, forest: all, natura: exclude, landscape: allow}      # MK Reg. 240 para 163.2: 800 m (> 2 MW) from residential buildings
+  PL: {settlement_m: 700, dwelling_m: 700, forest: conifer, natura: exclude, landscape: exclude}      # Act 20.5.2016 art. 4 as amended Dz.U. 2023 poz. 553: 10 H, local plan down to 700 m; 500 m bill vetoed 2025
+  PT: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No distance; noise Ln 45 sensitive zones -> default
+  RO: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): Health order 119/2014 / 499/2026: 1 000 m
+  SE: {settlement_m: 740, dwelling_m: 740, forest: all, natura: exclude, landscape: allow}  # v13 (2026-11-27): Noise 40 dB(A) (Naturvardsverket) -> 740 m for a park
+  SI: {settlement_m: 740, dwelling_m: 500, forest: conifer, natura: exclude, landscape: allow}  # v13 (2026-11-27): No rule found -> default
+  SK: {settlement_m: 1000, dwelling_m: 1000, forest: conifer, natura: exclude, landscape: allow}    # Vyhl. 354/2025 Annex 1 2.1a: 1 000 m from inhabited buildings (acceleration-zone criteria, read)
+
+# Walloon residual allowance (families without public geometry), multiplicative.
+residual_allowance:
+  ornithology: 0.10
+  partial_constraints: 0.15
+
+placement:
+  spacing_rotor_diameters: 5
+  link_m: 1500
+  min_turbines: 4
+  small_groups: after
+  seed_radius_m: 1300
+  horizon_radius_m: 4000
+  min_free_azimuth_deg: 130
+
+densities_mw_km2:
+  walloon_derived: 5.079       # p_nom / (5D x 7D)
+  enspreso: 5.0
+  pypsa_eur: 3.0
+
+# Walloon results used for calibration and validation
+# (pypsa-wal workflow_onwind_wal/results/tables, T185_NREL4).
+wallonia_targets:
+  region_area_km2: 16905.4
+  s0_pypsa_eur_km2: 3756.53
+  reference: {eligible_km2: 418.0, gross_mw: 8172, net_mw: 6252}
+  all_policy_relaxed: {eligible_km2: 862.2, gross_mw: 13368}
+  no_landscape: {eligible_km2: 506.9, gross_mw: 9356}   # Wallonia has no WDPA landscape sites
+  habitat_setback_km2_t136: 10232.3   # 500 + 136/2 = 568 m
+  aviation_km2: 1266.8
+  slope_removed_pct_of_s5: 20.6

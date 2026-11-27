@@ -1,0 +1,6 @@
+# Existing building heating stock, GW heat output, CH and NO (replaces upstream's
+# rows). Built by scripts/build_existing_heating_ch_no.py from BFE 2024 (CH), NVE /
+# Energifakta 2024 and SSB 11561 2023 (NO); m = 1.650. Docs: docs/existing_2025.md
+country,gas boiler,coal boiler,oil boiler,resistive heater,air heat pump,ground heat pump,biomass boiler
+CH,8.732,0.0,8.657,2.226,2.908,2.469,3.439
+NO,0.038,0.0,1.607,17.639,5.837,1.322,1.581

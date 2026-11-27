@@ -1736,6 +1736,25 @@ ev_flexibility:
   bev_energy: 0.06
   v2g: false
 
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_only_cf
+existing_only:
+  enable: false
+  renewable_capacities_file:
+  co2_price:
+  co2_price_shares: {}
+  fuel_prices_by_country: {}
+  waste_to_energy_file:
+  existing_heating_file:
+  plant_efficiencies: false
+  gb_load_dukes: false
+
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#heating_stock_cf
+heating_stock:
+  enable: false
+  shares_file: data/heating_stock_shares_2023.csv
+  peak_multiplier: 1.65
+  coal_boilers: true
+
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#import_limits_cf
 import_limits:
   enable: false
@@ -1807,6 +1826,10 @@ patex:
   waste_to_energy: false
   non_modelled_emissions: false
   renewable_waste: false
+  shipping_override:
+    enable: false
+    shares: {}
+    source: ""
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#renewable_limits_cf
 renewable_limits:

@@ -16,6 +16,27 @@ from scripts.lib.validation.config._base import ConfigUpdater
 from scripts.lib.validation.config._schema import ConfigSchema
 
 
+class PatexShippingOverride(BaseModel):
+    """Fuel mix of international shipping from an external pathway."""
+
+    enable: bool = Field(
+        False,
+        description="Replace PatEx's fuel split of international shipping (marine "
+        "bunkers, all fuels incl. electricity and hydrogen) in the PatEx countries by "
+        "`shares`; PatEx's energy per country is kept, domestic navigation keeps "
+        "PatEx's split. Ammonia: load on the NH3 bus; gas: load on the gas bus with "
+        "combustion CO2; methanol: PyPSA-Eur's shipping methanol; oil: the residual. "
+        "Final energy, no efficiency conversion. Needs a bundle with `hydrogen / "
+        "electricity international navigation`.",
+    )
+    shares: dict[str, dict[int, float]] = Field(
+        default_factory=dict,
+        description="{ammonia|gas|methanol: {year: share of final energy}}, linear "
+        "between the years, constant outside; oil = 1 - their sum.",
+    )
+    source: str = Field("", description="Source of the shares (documentation only).")
+
+
 class PatexConfig(BaseModel):
     """PatEx → PyPSA-Eur demand soft-link."""
 
@@ -170,6 +191,13 @@ class PatexConfig(BaseModel):
         "municipal waste potential, must-burn in `renewable waste CHP` (no CO2) or, with "
         "`industry: waste_to_energy_cc`, `renewable waste CHP CC` (biogenic CO2 captured: "
         "BECCS or e-fuels). Needs `waste_to_energy` (audit #7).",
+    )
+
+
+    shipping_override: PatexShippingOverride = Field(
+        default_factory=PatexShippingOverride,
+        description="Fuel mix of international shipping from an external pathway "
+        "(e.g. IEA NZE) instead of PatEx's.",
     )
 
 

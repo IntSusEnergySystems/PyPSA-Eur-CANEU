@@ -1398,6 +1398,12 @@ rule build_existing_heating_distribution:
     """Distributes existing heating capacities to regions and sectors by population."""
     input:
         existing_heating="data/existing_infrastructure/existing_heating_raw.csv",
+        existing_heating_override=lambda w: (
+            get_config(w)["existing_only"]["existing_heating_file"]
+            if get_config(w)["existing_only"]["enable"]
+            and get_config(w)["existing_only"]["existing_heating_file"]
+            else []
+        ),
         clustered_pop_layout=resources("pop_layout.csv"),
         clustered_pop_energy_layout=resources("pop_weighted_energy_totals.csv"),
         district_heat_share=resources("district_heat_share_{horizon}.csv"),

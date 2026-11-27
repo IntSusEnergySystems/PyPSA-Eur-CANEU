@@ -21,8 +21,9 @@ Capacity limits per country for wind and solar (``renewable_limits``, T31).
   land; ``scripts/update_ground_pv_potential.py``), on top of PyPSA-Eur's per-node
   potentials.
 - Onshore wind after ``planned_until``: the country potential of
-  ``onshore_potential_file`` (JRC ENSPRESO "Reference - Large turbines"; CH: BFE 2022;
-  NO: proxy SE; audit #15); per-node potentials scaled down to it
+  ``onshore_potential_file`` (config.patex: the national-law variant v12 of
+  ``workflow_onwind_eu``; earlier JRC ENSPRESO "Reference - Large turbines", CH: BFE
+  2022, NO: proxy SE, audit #15); per-node potentials scaled down to it
   (``scale_onshore_potentials``); countries not in the file keep PyPSA-Eur's.
 - Other horizons and other resources: PyPSA-Eur's potentials, no build rate.
 

@@ -41,6 +41,19 @@ patex:
   # industries, fugitive, liming and urea) as fixed emissions, no capture (audit #10,
   # user 2026-11-19)
   non_modelled_emissions: true
+  # International shipping fuel mix (user, 2026-11-23): IEA Net Zero Roadmap 2023 update
+  # (26 Sept 2023), p. 94 milestones, 2050 shares of shipping final energy: ammonia 44 %
+  # + hydrogen 19 % -> ammonia 63 %; fossil fuels ~13 % and electricity ~2 % (chart
+  # reading, not in the table) -> gas 15 %; methanol 3 %; biofuels 19 % -> oil (PyPSA
+  # chooses fossil / bio / synthetic). From PatEx's 2025 mix (all oil): ammonia 0 until
+  # 2030, 12.6 % in 2040; gas and methanol linear 2025 -> 2050. PatEx energy kept.
+  shipping_override:
+    enable: true
+    source: IEA Net Zero Roadmap 2023 update, p. 94
+    shares:
+      ammonia: {2030: 0.0, 2040: 0.126, 2050: 0.63}
+      gas: {2025: 0.0, 2050: 0.15}
+      methanol: {2025: 0.0, 2050: 0.03}
 
 industry:
   waste_to_energy: true   # waste CHPs (needed by patex.waste_to_energy)
@@ -62,9 +75,12 @@ ev_flexibility:
 # central LTO investment, 737 EUR2025/kW_e (USD2018 700/kW_e, NEA Projected Costs of
 # Generating Electricity 2020, §8.2.2), annualised over the 10 years: reported costs
 # only, the capacity being fixed (docs/energy.md).
+# No "not used within N years of its end" rule (user, 2026-11-23): a reactor counts at a
+# horizon if it still runs after that year (min_remaining_years 0; fork default 4).
 nuclear_fleet:
   enable: true
   default_lifetime: 50
+  min_remaining_years: 0
   optional_extension: false
   extension_investment: 737
   must_run_margin: 0.10
@@ -101,18 +117,36 @@ interconnection_limits:
 # Rooftop PV: 50 % of the technical potential of JRC 2026 (building level) per
 # country, GB and NO from ENSPRESO / Multiconsult (user, 2026-11-12;
 # scripts/update_rooftop_pv_potential.py).
+# No single-axis tracking PV (solar-hsat) (user, 2026-11-27): utility PV is fixed-tilt
+# `solar` only; upstream's list without "solar-hsat".
+electricity:
+  renewable_carriers:
+  - solar
+  - onwind
+  - "offwind-ac"
+  - "offwind-dc"
+  - "offwind-float"
+  - hydro
+
 renewable_limits:
   enable: true
   planned_file: data/renewables_planned_2030.csv
   ground_pv_file: data/ground_pv_potential.csv
-  # onshore wind after 2030: JRC ENSPRESO "Reference - Large turbines" per country
-  # (audit #15, user 2026-11-19); CH: BFE 2022, NO: proxy SE; per-node potentials
-  # scaled down to it (docs/energy.md)
-  onshore_potential_file: data/onshore_wind_potential.csv
+  # onshore wind after 2030: the pypsa-wal method on European data, national-law variant
+  # v13 per country (user 2026-11-27; v12 before; workflow_onwind_eu, docs/energy.md
+  # "Cross-check with the pypsa-wal method"); CY, MT: ENSPRESO. Per-node potentials
+  # scaled down to it. Previous cap (audit #15, user 2026-11-19): JRC ENSPRESO
+  # "Reference - Large turbines", CH BFE 2022, NO proxy SE: data/onshore_wind_potential.csv
+  onshore_potential_file: data/onshore_wind_potential_national_v13.csv
   rooftop_pv_file: data/rooftop_pv_potential.csv
   rooftop_pv_share: 0.5
   # existing PV: national rooftop shares instead of 50/50 (audit #6, docs/energy.md)
   existing_rooftop_share_file: data/existing_rooftop_share.csv
+
+# existing building heating: peak_multiplier x peak heat load per decentral heat bus,
+# JRC-IDEES 2023 technology shares, coal boilers kept (scripts/_heating_stock.py)
+heating_stock:
+  enable: true
 
 # Gross imports per fuel capped at PatEx's, summed over the modelled countries
 # (patex.import_limits); biogas and bioliquids imports added for that.
@@ -199,6 +233,8 @@ plotting:
     aviation electricity: "#5fa3c7"
     electricity cooling: "#6fc7d9"  # PatEx soft-link: electric space cooling (audit #5b)
     shipping electricity: "#4f7fa8"
+    shipping ammonia: "#46caf0"  # patex.shipping_override
+    shipping gas: "#e05b09"
     H2 for rail: "#8b4f7d"
     gas for cooking: "#c27c4e"  # PatEx soft-link: non-electric cooking (T18)
     oil for cooking: "#8f7a5a"

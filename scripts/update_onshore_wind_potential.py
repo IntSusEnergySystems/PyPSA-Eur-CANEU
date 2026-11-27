@@ -5,6 +5,17 @@ audit #15) from JRC ENSPRESO wind.
 
     python scripts/update_onshore_wind_potential.py --xlsx ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX
 
+or from the pypsa-wal method on European data (``workflow_onwind_eu/``, national-law
+variant; user 2026-11-27: "for now, we'll use v12"):
+
+    python scripts/update_onshore_wind_potential.py \
+        --onwind-eu workflow_onwind_eu/results/eu_v12/summary/countries.csv --run v12 \
+        --output data/onshore_wind_potential_national_v12.csv
+
+which takes the net GW of the variant (default ``national``) per country from
+``workflow_onwind_eu/scripts/summarize_results.py``; countries outside that run (CY, MT)
+keep the ENSPRESO value of ``data/onshore_wind_potential.csv``.
+
 Source: JRC, ENSPRESO - Wind - onshore and offshore (EU-28, NUTS0/NUTS2, CC BY 4.0;
 JRC109698 "Wind potentials for EU and neighbouring countries", 2018; Ruiz et al.,
 Energy Strategy Reviews 26, 2019), file ``ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX`` from
@@ -79,13 +90,34 @@ def onshore_potential(xlsx: str) -> pd.DataFrame:
     return pd.DataFrame({"country": gw.index, "cap_gw": gw.round(3).values, "source": SOURCE})
 
 
+def onwind_eu_potential(countries_csv: str, run: str, variant: str) -> pd.DataFrame:
+    d = pd.read_csv(countries_csv)
+    d = d[d["variant"] == variant]
+    if d.empty:
+        raise ValueError(f"no variant '{variant}' in {countries_csv}")
+    src = (f"pypsa-wal method on European data (workflow_onwind_eu), national-law variant "
+           f"'{variant}', run {run}: net capacity of the placed 4 MW turbines (x 0.9 x 0.85)")
+    return pd.DataFrame({"country": d["country"].values, "cap_gw": d["net_gw"].round(3).values,
+                         "source": src})
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--xlsx", required=True)
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--xlsx")
+    g.add_argument("--onwind-eu", help="countries.csv of workflow_onwind_eu/scripts/summarize_results.py")
+    p.add_argument("--run", default="", help="run name recorded in the source column")
+    p.add_argument("--variant", default="national")
     p.add_argument("--output", default=str(OUTPUT))
     args = p.parse_args()
-    out = onshore_potential(args.xlsx)
-    extra = pd.DataFrame(EXTRA, columns=["country", "cap_gw", "source"])
-    out = pd.concat([out, extra]).sort_values("country").reset_index(drop=True)
+    if args.onwind_eu:
+        out = onwind_eu_potential(args.onwind_eu, args.run, args.variant)
+        base = pd.read_csv(OUTPUT)   # ENSPRESO for the countries outside the run
+        out = pd.concat([out, base[~base.country.isin(out.country)]])
+        out = out.sort_values("country").reset_index(drop=True)
+    else:
+        out = onshore_potential(args.xlsx)
+        extra = pd.DataFrame(EXTRA, columns=["country", "cap_gw", "source"])
+        out = pd.concat([out, extra]).sort_values("country").reset_index(drop=True)
     out.to_csv(args.output, index=False)
     print(out[["country", "cap_gw"]].to_string(index=False))

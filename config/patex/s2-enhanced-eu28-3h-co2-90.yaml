@@ -1,0 +1,37 @@
+# Climact's S2-enhanced scenario (EU27 run, split over the 25 PatEx countries with
+# `patex-pypsa downscale-eu`, T38) on the 28 countries of levers2-eu28-bz-bio (25 PatEx
+# + CH GB NO, bidding zones, bio self-sufficient, no DAC), 3-hourly, CO2 −50 % 2030,
+# −70 % 2035, −90 % 2040 and 2050 (co2-cap-90-2040-24h), myopic 2030 → 2035 → 2040 →
+# 2050 (user, 2026-11-25). Existing heating stock (heating_stock, config.patex.yaml)
+# retires by upstream's lifetimes. Add last (sets the run name):
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/s2-enhanced-eu28-3h-co2-90.yaml
+
+run:
+  name: patex-s2enh-eu28-bz-co2-90-3h-2023-shift-bio
+
+planning_horizons: [2030, 2035, 2040, 2050]
+
+patex:
+  coupling_dir: ../PATEX2PYPSA/runs/S2-enhanced
+  # 0.4 °C per decade from the 2023 weather year (Copernicus ESOTC, as
+  # 24h-2023-shift.yaml): 2035 0.48, 2050 1.08, rounded like 2030 and 2040
+  # (rules/patex.smk reads exact keys: every horizon needs one)
+  temperature_shift:
+    2030: 0.3
+    2035: 0.5
+    2040: 0.7
+    2050: 1.1
+
+clustering:
+  temporal:
+    averaging: 3h
+
+solving:
+  # EU28 3h, one horizon: MaxRSS 126-137 GB on 80 cores / 152000M (CLUSTER_NIC6.md)
+  mem_mb: 140000
+  solver_options:
+    gurobi-default:
+      threads: 32

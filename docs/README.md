@@ -13,6 +13,8 @@ the reasons behind each choice are in the "Why" section of each sector file and 
 | Transport (road, rail, aviation, navigation, EV fleet) | [transport.md](transport.md) |
 | Industry (carriers, feedstock, process emissions, plastics) | [industry.md](industry.md) |
 | Agriculture | [agriculture.md](agriculture.md) |
+| EU-level PatEx runs split over countries (S2, S2-enhanced): method, inputs, checks | [downscaling.md](downscaling.md) |
+| Base-year run 2025 on existing capacities, official demand, no PatEx (`existing_only`) | [existing_2025.md](existing_2025.md) |
 | Energy system (base load, CO2 intensities, CO2 budget, power, imports, nuclear, wind and solar limits, cross-border transmission, CO2 storage, waste) | [energy.md](energy.md) |
 
 ## Rule of the link
@@ -82,6 +84,7 @@ keep PyPSA-Eur's values.
 | `plastics_eol_co2` | false | CO2 of plastics not burned for energy (false = PatEx convention) |
 | `waste_to_energy` | false (true in config.patex.yaml) | PatEx's non-renewable waste-to-energy burned in waste CHPs as a must-burn ([industry.md](industry.md)) |
 | `non_modelled_emissions` | false (true in config.patex.yaml) | CO2 of the 1990 baseline scope without a flow in the model (CRF 1.A.1.c, 1.B, 3.G/H) as fixed emissions, no capture ([energy.md](energy.md), audit #10) |
+| `shipping_override` | enable false (true in config.patex.yaml) | fuel mix of international shipping from `shares` (IEA NZE 2023: ammonia, gas, methanol; oil the rest), PatEx energy kept ([transport.md](transport.md)) |
 | `import_limits` | true | with `import_limits.enable`: import caps per fuel = PatEx imports of the modelled countries |
 | `phev_fleet_factor` | 0 | weight of a plug-in hybrid in the EV fleet (chargers, EV batteries) |
 

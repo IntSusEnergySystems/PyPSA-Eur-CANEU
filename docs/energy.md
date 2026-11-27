@@ -571,8 +571,9 @@ uranium supply at the cost-data fuel price. Rules per reactor and horizon `h`:
 - one extension of `extension_years` (10) after it, unless the official end date is
   already an extension (`end_date_includes_extension`, e.g. Doel 4 / Tihange 3 2035,
   Borssele 2033, Krško 2043, Paks 50 years, the British AGRs, Almaraz 2030);
-- not used at `h` if its retirement year after extension is within `min_remaining_years`
-  (4) after `h`; reactors under construction from their expected grid connection;
+- usable at `h` if its retirement year after extension is more than `min_remaining_years`
+  after `h` (fork default 4; `config.patex.yaml`: 0, i.e. any reactor still running after
+  `h`); reactors under construction from their expected grid connection;
 - in its extension (`optional_extension`): `true` (default) the model decides whether to
   keep it (extendable up to its capacity, never more than it kept at the previous
   horizon); `false` it is kept at full capacity (fixed) to the end of its extension;
@@ -588,16 +589,28 @@ Nuclear scenario S3 (user, 2026-11-19, of four computed outside the model: S1 of
 end dates only, S2 + reactors under construction, S3 + one 10-year extension, S4 +
 planned new build): official end dates, reactors under construction from their expected
 grid connection, one extension, no new build (nuclear is not extendable). This is the
-configuration above, with the 4-year rule.
+configuration above (since 2026-11-23 without the 4-year rule, below).
 
 Why every reactor runs its whole extension, `config.patex.yaml` (audit #11, user
 2026-11-19): with a free choice the LP kept fractions of reactors (2030 NWE run, 31
 French 900 MW units in extension: none kept whole, 25 trimmed by 1–10 % to lower the
 must-run floor, 6 cut deep, e.g. Cruas 3 65 of 915 MW). A unit decision would need
 integers (MILP: no prices without a second solve). Whether reactors get an extension is
-a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons,
-10-year extensions and `min_remaining_years` 4, no reactor is in extension at two
-horizons, so the myopic "cannot come back" rule never binds.
+a scenario choice (nuclear scenarios S1–S4), not the model's. With 10-year horizons and
+10-year extensions a reactor is in its extension (retirement year ≤ `h` < retirement
+year + 10, with `min_remaining_years` 0) at one horizon at most, so the myopic "cannot
+come back" rule never binds.
+
+No minimum remaining operation (user, 2026-11-23): until then a reactor was left out of a
+horizon when its extended end fell within 4 years after it (5 until 2026-11-07), e.g. the
+French 900 MW units ending 2041–2044 were absent from 2040 although they run that year.
+`min_remaining_years: 0` in `config.patex.yaml` counts every reactor that still runs after
+the horizon year. Fleet from `data/nuclear_fleet.csv` (net GW, EU28 + CH + NO modelled
+countries), rule 4 → 0: 2030 98.3 → 100.5 (CH, HU, NL units ending 2032–2034), 2040
+54.5 → 79.1 (26 units ending 2041–2044: FR +19.0, SE +2.3, CH +1.2, ES +1.0, SI +0.7, SK
++0.5), 2050 18.4 → 22.4 (FR +3.9, units ending 2051–2053). Each horizon stands for a
+single year in the myopic run, so a reactor running in that year belongs to it; the
+extension investment is still annualised over the whole 10-year extension.
 
 Why 737 EUR/kW_e for one extension: OECD NEA, *Projected Costs of Generating Electricity
 2020 Edition* (IEA/NEA, Dec. 2020), §8.2.2 and Table 8.1: overnight LTO investment of
@@ -624,7 +637,8 @@ Ireland). Sites outside every onshore region (Loviisa, on an island) keep the ne
 bus.
 
 Why: user's rules (2026-11-07): every country can use its installed nuclear, one 10-year
-extension, not used within 4 years of its end (5 until 2026-11-07); default lifetime 50 years where no official
+extension, not used within 4 years of its end (5 until 2026-11-07; rule dropped
+2026-11-23, above); default lifetime 50 years where no official
 end date or lifetime exists (France's regulator allows operation 10 years after each 4th
 periodic review, i.e. to about 50 years for the 900 MW fleet; no country sets a legal
 lifetime); dates that are already an extension get no second one.
@@ -730,8 +744,14 @@ Why (user's decisions, 2026-11-09):
   not modelled (fixed `correction_factor`);
 - solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
   below;
-- onshore wind after 2030 (audit #15, user 2026-11-19): JRC ENSPRESO "Reference – Large
-  turbines" per country (`data/onshore_wind_potential.csv`, below). Until then
+- onshore wind after 2030: since 2026-11-27 (user, "for now") the national-law variant
+  v12 of the pypsa-wal method on European data per country
+  (`data/onshore_wind_potential_national_v12.csv`, from
+  `workflow_onwind_eu/scripts/summarize_results.py` and
+  `scripts/update_onshore_wind_potential.py --onwind-eu`; CY, MT: ENSPRESO; method and
+  results in "Cross-check with the pypsa-wal method" below); before (audit #15, user
+  2026-11-19): JRC ENSPRESO "Reference – Large turbines" per country
+  (`data/onshore_wind_potential.csv`, below). Until then
   PyPSA-Eur's potential (eligible CORINE land × 3 MW/km²), checked only for BE, NL, LU
   (15.3, 46.9, 2.3 GW against ENSPRESO 18, 49, 2). Over the EU28 the two differ widely
   (PyPSA-Eur DE 488, DK 80, FI 683, SE 943, PL 419 GW; ENSPRESO 144, 55, 31, 138, 105),
@@ -765,6 +785,10 @@ offshore wind in 2030 (its NO sheet has onshore wind, 5.2 GW, so a value, not a 
 against 3 GW in ENTSO-E's 2030 offshore data (`offshore_wind_goals.csv`). By the 2030
 rule (planned fleet, never national goals; audit #8) the National Trends+ value is kept;
 Norway's 30 GW goal applies from 2040.
+
+No single-axis tracking PV (user, 2026-11-27): `config.patex.yaml` removes `solar-hsat`
+from `electricity.renewable_carriers`, so utility PV is fixed-tilt `solar` only and the
+paragraph below applies only to runs that keep it.
 
 Single-axis tracking PV in the ground cap (audit #19, 2026-11-19): the ground-PV cap is
 land converted at fixed-tilt density (1 ha/MW on farmland), so `solar-hsat` counts × the
@@ -802,6 +826,176 @@ ENSPRESO / PyPSA-Eur (137.7 / 942.5) × Norway's PyPSA-Eur potential (790.3 GW).
 also had no Norwegian setback rule and adopted 500 m from comparable countries
 (JRC109698 Annex 1; Sweden's there is 1,000 m, so the proxy is on the strict side).
 Balkan countries: PyPSA-Eur's potential (logged as "no cap").
+
+**Cross-check with the pypsa-wal method** (user, 2026-11-23; `workflow_onwind_eu/`, not
+read by the model): pypsa-wal's `workflow_onwind_wal` (Walloon Cadre de référence 2024
+setbacks for a 4 MW / 185 m turbine, nature, landscape, flood, slope, aviation, radar;
+machines placed 5 D apart in parks with the 130° open-horizon rule; 25 % allowance for
+unmapped constraints) transposed to European data (GHSL R2023A, OSM, WDPA Nov 2026,
+GLO-90, JRC flood RP100, OurAirports, OPERA), proxies calibrated on Wallonia (within
+15 % of the Walloon workflow's own result there; method, data, calibration in
+`workflow_onwind_eu/README.md`). Net GW, the same rules in every country; `walloon` =
+Walloon zoning everywhere (farmland only near motorways / railways / waterways, no
+natural land), `generic` = farmland, conifers and open natural land everywhere,
+`no landscape` = generic without IUCN V / AONB / NSA areas, `national` = each
+jurisdiction's own rules (German Land, UK nation, Belgian region, else country; user
+2026-11-24): distances from settlements and from isolated dwellings, admitted forest,
+landscape areas, per `national_rules` in `workflow_onwind_eu/config.yaml` with their
+sources (research notes in `workflow_onwind_eu/rules_research/`). Where the law sets no
+distance (noise limits or local planning: NL, Flanders, LU, IE, England, Wales,
+Scotland, NO) the JRC ENSPRESO value is used; Bavaria 1 000 m instead of 10 H; forest
+outside Germany conifers only; Natura 2000 excluded (user's choices):
+
+| GW | walloon | generic | no landscape | national | ENSPRESO high restr. / reference / low restr. |
+|---|---|---|---|---|---|
+| BE | 8.5 | 17.1 | 17.1 | 10.5 | 1.0 / 18.5 / 24.1 |
+| DE | 130.3 | 279.2 | 366.1 | 267.9 | 86.1 / 144.1 / 462.5 |
+| DK | 21.9 | 64.8 | 65.0 | 9.6 | 12.6 / 54.7 / 83.0 |
+| FR | 137.7 | 440.4 | 540.0 | 665.7 | 296.0 / 906.4 / 1051.2 |
+| GB | 67.8 | 256.6 | 329.4 | 317.5 | 165.9 / 230.0 / 436.4 |
+| IE | 16.9 | 99.6 | 99.6 | 80.2 | 70.9 / 146.5 / 163.5 |
+| LU | 1.0 | 2.1 | 2.1 | 2.4 | 0.2 / 1.9 / 2.4 |
+| NL | 13.3 | 16.6 | 16.6 | 30.1 | 3.9 / 48.9 / 48.9 |
+| NO | 26.6 | 595.0 | 621.9 | 498.6 | (model cap: proxy SE, 115.5) |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1383.9 | 636.5 / 1550.8 / 2272.0 |
+
+Version v13 (2026-11-27, `results/eu_v13`, used as the PatEx cap after 2030,
+`data/onshore_wind_potential_national_v13.csv`): distances to settlements and dwellings
+re-researched for every jurisdiction (`workflow_onwind_eu/rules_research/setbacks_synthesis_2026-11-27.md`:
+statute or binding plan > official guideline > national night noise limit met by a 3 x 3
+park, ISO 9613-2, 106 dB(A) > default 740 m / 500 m); forest and landscape law checked
+(`rules_research/forest_landscape_*_2026-11-27.md`; Hungary's landscape-protection zones
+excluded). 28 countries 4 943 -> 4 732 GW (NO -66, RO -50, LT -40, FI -35 with the 1 250 m
+bill, CZ -27, IT -18; SE +39 with 740 m). Restriction ladder (`results/ladder_v13`, page
+`workflow_onwind_eu/ladder_page/`, data `scripts/ladder_page_data.py`), 28 countries, GW,
+forest within 3 km of a main road / without road condition: A technical 10 325 / 14 216,
+B + nature law 7 740 / 10 438, C + forest, landscape and zoning law 5 975 / 7 839,
+D + open horizon (v13) 4 732 / 6 515, E no forest 4 175, F landscape areas everywhere and
+Natura 2000 + 500 m 3 816.
+
+Column `national`: version v12 (2026-11-27, `results/eu_v12`, all 28 countries; user
+2026-11-26). Changes from v11: (1) existing wind-farm sites no longer eligible whatever the
+rules (`existing_sites_m` removed: repowering under the same rules as new parks);
+(2) transitional woodland-shrub (CORINE 29; in FI / SE mostly clear-cuts and regrowth of
+production forest) follows the forest rule (`transitional_as_forest`: eligible only where
+the jurisdiction admits some forest, within 3 km of a main road); (3) military and defence
+areas excluded (`military`, `scripts/prepare_military.py`): OpenStreetMap military areas
+(landuse=military; military=training_area, range, danger_area, airfield, base, ...), and
+in Sweden the Forsvarsmakten 2026 stop areas for wind turbines and for tall objects, areas
+needing freedom from obstacles and national interests on land (consultation zones such as
+low-flying areas and weather-radar influence areas not excluded); FI, EE, DE and NO
+publish no defence GIS (text rules only: FI statement radius 40 km around radars, EE
+height limits within 15 km of radars, DE helicopter routes classified); (4) OpenStreetMap
+dwellings in every country without an official register (`sources.dwelling_points`):
+centroid of a house-sized footprint (40-500 m2, not of a non-residential type) with an
+address or a residential building tag; where national address registers are imported in
+OpenStreetMap (AT, CH, CZ, DE, DK, EE, LT, LU, NO, PL, SI, SK: addressed footprints 49-90 %
+of the house-sized ones) the points replace the GHSL proxy, elsewhere (8-35 %) they are
+added to it. Every house-sized footprint would flag farm buildings (large French turbines
+within 500 m of one: 13.8 %, against a 500 m statutory distance). Attribution (v12 with one
+change undone, `results/eu_v12x`), 28 countries, GW: OSM dwellings -1106 (FI
+-310, PL -153, NO -111, IE -93: scattered rural and holiday houses), transitional
+woodland-shrub -687 (SE -331, FI -201), military -71 (SE -57), existing sites
+-21. Net GW v11 -> v12: AT 25.0 -> 14.0, BE 11.9 -> 10.5, BG 99.5 -> 94.7, CH 12.5 -> 6.1, CZ 104.1 -> 82.6, DE 297.8 -> 267.9, DK 18.6 -> 9.6, EE 108.8 -> 82.3, ES 875.4 -> 838.9, FI 720.3 -> 121.6, FR 739.5 -> 665.7, GB 370.7 -> 317.5, GR 84.7 -> 77.9, HR 39.7 -> 36.2, HU 179.0 -> 172.8, IE 181.7 -> 80.2, IT 232.5 -> 215.2, LT 169.2 -> 103.7, LU 2.3 -> 2.4, LV 206.0 -> 173.1, NL 28.9 -> 30.1, NO 630.2 -> 498.6, PL 313.9 -> 160.2, PT 149.2 -> 134.5, RO 311.3 -> 308.4, SE 926.0 -> 415.3, SI 8.9 -> 4.3, SK 26.6 -> 18.0. 28 countries 6874 -> 4943 GW (no
+forest anywhere: 4341; ENSPRESO reference 4835; ENSPRESO 2 reference
+1304, without GB). Large turbines on v12-eligible land (`results/turbines_v12`):
+DE-NI 92 %, DE-BB 77 %, FR 85 %, ES 73 %, PL 52 % (dwellings alone 20 %: most predate
+the 700 m rule), FI 26 %, SE 15 % (forest far from main roads).
+
+v11 (user, 2026-11-26): every admitted forest type only
+within 3 km of a motorway / trunk / primary road in every jurisdiction
+(`forest_mainroad_m`; until v10 only conifers, and forest of every type without a road
+condition in seven German Laender, FI, SE, LV); landscape protection areas excluded in
+Germany (LSG, although BNatSchG 26(3) opens them until the WindBG targets are met) and
+Poland (OChK), for social acceptance: 784 of 6 780 large German turbines (11.6 %) and 58 of
+469 large Polish ones (12.4 %) stand in them, about half the rate their share of the land
+would give. Large turbines on eligible land (rules only): DE 66.6 %, PL 67 %, FI 48 %,
+SE 39 %, LV 0 % (13 turbines, peat and forest). Net GW v10 -> v11: DE 407.8 -> 297.8,
+PL 394.2 -> 313.9, FI 1255.1 -> 720.3, SE 1590.8 -> 926.0, LV 232.0 -> 206.0; eligible land
+DE 23.1 -> 15.4 %, PL 21.4 -> 16.7 %, FI 63.0 -> 26.4 %, SE 56.5 -> 24.7 %, LV 63.6 ->
+47.7 %. 28 countries: 8 290 -> 6 874 GW (ENSPRESO reference 4 835).
+
+v10: Denmark's
+dwellings: OpenStreetMap address nodes (imported from DAR) on a house-sized building
+footprint (40-500 m2, not of a non-residential type; 81 % of the Danish footprints are
+untyped, so size does the sorting; `prepare_dwellings.py osm_bld` / `osm_select`), 1.95 M
+positions. Large Danish turbines within 4 x their own height (the statutory minimum to
+dwellings) / with two or more such dwellings (the owner's house is exempt): every address
+68 / 41 %, house-sized footprints 21 / 8 %, GHSL proxy 12 %; the GHSL proxy at 1 000 m2
+misses isolated farmhouses (median distance to the nearest "dwelling" 1 020 m against
+668 m). DK 62.2 -> 18.6 GW, eligible land 24.8 -> 4.2 % of the country.
+
+**The other 19 model countries** (v10, `results/eu_v10`; AT by Land, ES with Galicia and
+Castilla y Leon): same method and calibrations; rules in `national_rules` (statutory where
+found: PL 700 m, the local-plan floor of the 10 H act as amended in 2023; LV 800 m;
+SK 1 000 m; Carinthia 1 500 m; else JRC109698 Table 2, lowered to the 25th percentile of
+the large turbines with a 500 m floor: Burgenland, EE, HU, IT); forest of every type in
+FI, SE (turbines in production forest far from main roads) and LV (admitted by law);
+Polish protected landscape areas counted as landscape (allowed; both changed in v11). Net GW, national /
+ENSPRESO reference: AT 25.0 / 15.0, BG 99.5 / 155.0, CH 12.5 / 16.0 (BFE 2022), CZ
+104.1 / 92.7, EE 108.8 / 27.3, ES 875.4 / 1098.3, FI 1255.1 / 31.3, GR 84.7 / 264.2,
+HR 39.7 / 53.5, HU 179.0 / 132.9, IT 232.5 / 291.5, LT 169.2 / 128.3, LV 232.0 / 79.5,
+PL 394.2 / 105.3, PT 149.2 / 101.8, RO 311.3 / 386.6, SE 1590.8 / 137.7, SI 8.9 / 6.7,
+SK 26.6 / 45.2. Not mapped: Estonia's defence height limits (radar), Nordic reindeer
+herding and military zones, Italy's aree idonee, Spain's regional rules outside Galicia
+and Castilla y Leon. Slope 15 % excludes many existing ridge turbines in the south
+(share of the large turbines above: GR 50 %, PT 22 %, IT 13 %; existing sites stay
+eligible through repowering). No OPERA radar listed for AT, BG, IT.
+
+Version v9 (2026-11-26, `results/nwe9_v9`; runs on nic6). Since v7:
+dwelling points from official registers where the cap can bind, replacing the GHSL proxy
+inside their jurisdiction (`sources.dwelling_points`, `scripts/prepare_dwellings.py`):
+NL Kadaster BAG (dwellings in use, 7.42 M positions; CBS 8.34 M dwellings 2026),
+Flanders Digitaal Vlaanderen GRAR (addresses in use, 2.70 M), Wallonia SPW ICAR (every
+address, 1.52 M, as pypsa-wal), LU OpenStreetMap addresses (0.17 M); register points in
+economic zones and within 30 m of a turbine (turbine sites have addresses) dropped.
+Denmark kept the GHSL proxy in v9 (every OpenStreetMap address: 66 % of the large turbines
+within 4 x their own height of one, against 12 % with GHSL); replaced in v10 (above).
+VOR beacons (OurAirports VOR / VOR-DME / VORTAC) excluded within 3 km (0.1 % of the large
+turbines closer; 0.3 % within 5 km). Effect: BE 19.2 -> 11.9 GW (Flanders 9.0 -> 3.8:
+87 % of its large turbines stand within 500 m of an address, so new parks fit almost
+only on repowered sites; Wallonia 9.9 -> 7.8, Walloon workflow 6.25), NL 40.3 -> 28.9,
+LU 2.6 -> 2.3, others within 1 GW. Official planning studies (Guidehouse for BMWK 2022
+per Land, VITO 2024 for Flanders) give 2-10x less eligible land; they are references,
+not calibration targets (user, 2026-11-25).
+
+Version v7 (2026-11-25, `results/nwe9_v7_s15`), calibrated on the
+existing large turbines (OpenStreetMap 2026-11, height >= 100 m or rotor >= 80 m;
+`scripts/sample_turbines.py`, `turbines_on_eligible.py`), user's choices 2026-11-25:
+GHSL dwelling threshold 1 000 m2 per 100 m cell (French law, no turbine within 500 m of
+a habitation: 6 % of the French turbines within 500 m of such a cell, 34 % at the
+Walloon-calibrated 375 m2), settlement distance only from built-up clusters >= 5 ha,
+dwelling distance >= 500 m where not statutory, flood-risk areas admitted, airports
+6 km (ICAO obstacle surfaces; 0.3 % of the turbines closer), slope 15 % (~95th
+percentile of the turbines), altitude <= 1 500 m (highest turbine 1 486 m, FR), existing
+wind-farm sites (300 m around every turbine) eligible and repowered first, exempt from
+the open-horizon rule, whose arcs they then occupy. Share of the existing large turbines
+on eligible land before that override: FR 85 %, most German Laender 75-95 % (BY 67,
+SN 33: 10 H / 1 000 m rules younger than the fleet), England 75, Scotland 49 and
+Ireland 24 (peat bogs and conifers far from main roads, excluded), Flanders 11 (500 m).
+In Wallonia the national variant (9.9 GW) exceeds the Walloon workflow (6.25): the
+European calibrations replace proxies that were fitted on Walloon maps there.
+Versions v2 (2026-11-24, table of the previous edition): national 996.8 GW without NO.
+
+v2 reading (superseded): Flanders 1.5 and Northern Ireland 0.4 GW (600 m and
+1 500 m applied to every dwelling) are about at or below what is already built there,
+so these distances are stricter than practice; GB-SCT 22.8 GW rests on the JRC's 2 km
+(local recommendations, not in NPF4). DK 24.3 (740 m = 4 x total height from every
+neighbouring dwelling) is less than half of ENSPRESO's 54.7 (600 m from settlements).
+
+Wallonia alone: 6.1 (walloon) and 13.2 (generic) against ENSPRESO 14.6 and the Walloon
+workflow's 6.25. Reading: the method agrees with ENSPRESO's reference where its generic
+rules match ENSPRESO's land classes (BE, DK, GB, IE between generic and reference), the
+Walloon zoning law cuts every country to a quarter of ENSPRESO, and three countries
+stand apart: FR (ENSPRESO 906 vs at most 540, with a similar 500 m setback: ENSPRESO
+keeps more land, the reason is not traced), NL (16.6 vs 48.9 with the same 400 m: ENSPRESO
+measures it from settlements, the Walloon rule from every dwelling, farms included, and
+the Dutch countryside is dotted with them), DE (generic 279-366 vs reference 144:
+ENSPRESO's German setbacks for large turbines are 1 000 m in most Länder, 700-1 250 m
+elsewhere, JRC109698 Table 2, against 400 m from dwellings here). The
+placed-machine density (net 11 MW/km² of eligible land in DE) is about twice ENSPRESO's
+5 MW/km². PyPSA-Eur's default eligibility rebuilt on the same grid matches the model's
+own potential within 1-8 %.
 
 **One limit, spread over the nodes** (`scale_onshore_potentials`, user 2026-11-19): after
 2030, where a country's cap is below the sum of its per-node, per-class onshore

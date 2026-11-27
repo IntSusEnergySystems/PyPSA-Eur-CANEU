@@ -1,0 +1,36 @@
+# Non-renewable waste burned in power and heat plants, 2023 [TWh/a] and its CO2 [Mt/a]
+# (existing_only.waste_to_energy_file; scripts/build_existing_waste_to_energy.py).
+# EU + NO: Eurostat energy balances (nrg_bal_c), TI_EHG_E, W6100 industrial waste x
+# 143 t/TJ, W6220 non-renewable municipal waste x 91.7 t/TJ (IPCC 2006 Vol. 2 Ch. 2
+# Table 2.2). GB: DESNZ DUKES 2024 Table 6.1, non-renewable waste transformation input
+# 2023 (1924.47 ktoe). CH: BFE Schweizerische Statistik der erneuerbaren Energien 2023
+# (Sept 2024), 50 % of the waste burned in KVA (6428 GWh). GB, CH at the municipal factor.
+country,waste to energy fuel,waste to energy co2
+AT,4.4863,1.6145
+BE,5.5151,2.1225
+BG,0.0752,0.0387
+CH,6.428,2.122
+CZ,0.9889,0.378
+DE,33.3308,11.6786
+DK,6.1955,2.0453
+EE,0.4065,0.1349
+ES,3.335,1.221
+FI,3.1286,1.0847
+FR,14.5454,5.1171
+GB,22.3816,7.3886
+GR,0.1019,0.0525
+HR,0.0,0.0
+HU,1.2664,0.5516
+IE,1.0889,0.3595
+IT,10.0481,3.3664
+LT,0.6719,0.2836
+LU,0.1955,0.0645
+LV,0.0,0.0
+NL,9.0619,3.0575
+NO,1.9417,0.641
+PL,2.6759,0.9581
+PT,0.8953,0.2997
+RO,0.0016,0.0008
+SE,9.38,3.1387
+SI,0.114,0.0587
+SK,0.3753,0.1514

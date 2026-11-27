@@ -192,6 +192,8 @@ def build_layers(cfg, region_geom, grid, variant=None, country=None):
     clc = grid.warp(ROOT / src["corine"], Resampling.nearest, dtype="int16", src_crs="EPSG:3035")
     natura = grid.warp(ROOT / src["natura"], Resampling.nearest, dtype="uint8") > 0
     L["natura"] = natura
+    if any(v.get("natura_buffer_m") for v in cfg["variants"].values()):
+        L["_d_natura"] = grid.dist(natura)
 
     # PyPSA-Eur default eligibility (S0), for reference.
     s0 = np.isin(clc, [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
@@ -438,6 +440,9 @@ def set_variant(cfg, L, variant, region=None):
         r = cfg["national_rules"][jurisdiction(region)]
         if v.get("forest"):   # sensitivity: one forest rule for every jurisdiction
             r = {**r, "forest": v["forest"]}
+        # ladder steps (variant key rule_overrides): the same rule in every jurisdiction,
+        # e.g. {forest: all, natura: allow, landscape: allow, zoning: null}
+        r = {**r, **(v.get("rule_overrides") or {})}
         settlement_m, dwelling_m = r["settlement_m"], r["dwelling_m"]
         forest = FOREST_CODES[r["forest"]]
         natura, landscape = r["natura"] == "exclude", r["landscape"] == "exclude"
@@ -480,7 +485,9 @@ def set_variant(cfg, L, variant, region=None):
     if v.get("rules") == "national" and not r.get("zoning"):
         # the rule decides on the forest types (none / conifer / all); every admitted
         # forest only near a main road (user, 2026-11-26)
-        near = L["_dist_mainroad"] <= v["forest_mainroad_m"]
+        # forest_mainroad_m null: admitted forest without road condition (ladder switch)
+        near = (L["_dist_mainroad"] <= v["forest_mainroad_m"]) if v.get("forest_mainroad_m") \
+            else np.ones_like(clc, bool)
         conif &= (r["forest"] != "none") & near
         L["_rule"]["forest_mainroad_m"] = v["forest_mainroad_m"]
         forest = [c for c in forest if r["forest"] == "all"]
@@ -496,7 +503,12 @@ def set_variant(cfg, L, variant, region=None):
             ok |= (clc == 29) & (r["forest"] != "none") & near
         ok |= np.isin(clc, nat)
     L["landcover_ok"] = ok
-    L["nature"] = L["_pa_nature"] | (L["natura"] if natura else False)
+    # ladder keys: pa_nature false -> national nature designations not excluded;
+    # natura_buffer_m -> Natura 2000 excluded with a buffer (ENSPRESO 2: 500 m)
+    nat = L["natura"]
+    if natura and v.get("natura_buffer_m"):
+        nat = L["_d_natura"] <= v["natura_buffer_m"] if "_d_natura" in L else nat
+    L["nature"] = (L["_pa_nature"] if v.get("pa_nature", True) else np.zeros_like(nat)) | (nat if natura else False)
     L["landscape"] = L["_landscape"] if landscape else np.zeros_like(ok)
 
 
@@ -528,13 +540,15 @@ def ladder(L, cell_km2):
     return elig, out, family
 
 
-def place(cfg, grid, elig, villages, existing=None):
+def place(cfg, grid, elig, villages, existing=None, overrides=None, horizon=True):
     """Turbine layout on the eligible cells. With ``existing`` (existing wind-farm
     sites), a first pass repowers those sites, exempt from the open-horizon rule (the
     parks already stand); their machines then occupy the villages' horizon, and the
     second pass places new parks on the other cells under the rule."""
-    p = cfg["placement"]
+    p = {**cfg["placement"], **(overrides or {})}
     t = cfg["turbine"]
+    if not horizon:   # ladder: no open-horizon rule
+        villages = np.zeros((0, 2))
     D = float(t["rotor_diameter_m"])
     rows, cols = np.nonzero(elig)
     if len(rows) == 0:
@@ -615,11 +629,13 @@ def main():
     result = {"region": a.region, "country": regions.loc[a.region, "country"],
               "area_km2": round(geom.area / 1e6, 1), "overrides": a.override, "variants": {}}
     p_nom = cfg["turbine"]["p_nom_mw"]
-    allow = (1 - cfg["residual_allowance"]["ornithology"]) * (1 - cfg["residual_allowance"]["partial_constraints"])
     L = build_layers(cfg, geom, grid, country=result["country"])
     for variant in a.variant:
         t0 = time.time()
         set_variant(cfg, L, variant, a.region)
+        vv = cfg["variants"][variant]
+        ra = {**cfg["residual_allowance"], **(vv.get("residual_allowance") or {})}
+        allow = (1 - ra["ornithology"]) * (1 - ra["partial_constraints"])
         result["s0_pypsa_eur_km2"] = round(float((L["s0"] & L["inside"]).sum() * cell_km2), 1)
         elig, lad, fam = ladder(L, cell_km2)
         r = {"ladder_km2": {k: round(v, 1) for k, v in lad.items()},
@@ -629,7 +645,8 @@ def main():
         r["area_x_density_mw"] = {k: round(area * d, 0) for k, d in cfg["densities_mw_km2"].items()}
         if not a.no_placement:
             pl = place(cfg, grid, elig, L["villages"],
-                       existing=L["existing_site"] if L["existing_site"].any() else None)
+                       existing=L["existing_site"] if L["existing_site"].any() else None,
+                       overrides=vv.get("placement"), horizon=vv.get("horizon", True))
             xy = pl.pop("xy", None)
             r["placement"] = pl
             r["gross_mw"] = round(pl["n_turbines"] * p_nom, 0)

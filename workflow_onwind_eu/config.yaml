@@ -127,6 +127,45 @@ variants:
   national_x_t29: {<<: *national, transitional_as_forest: false}  # CLC 29 natural_open again
   national_x_military: {<<: *national, military: false}           # no military layer
   national_x_osm: {<<: *national, dwelling_registers: false}      # GHSL dwellings everywhere
+  # Restriction ladder (user, 2026-11-27; after pypsa-wal's Walloon constraint ladder): each
+  # step adds rules to the previous one; distances to settlements, dwellings and
+  # infrastructure, airports, radars, VOR, military, altitude and the wind screen are the
+  # v13 national ones in every step. Suffix _road: admitted forest only within
+  # forest_mainroad_m of a main road; _free: no road condition (E, F have no forest).
+  # A technical: every forest type, no nature / landscape exclusion, no zoning, no
+  #   open-horizon rule, no allowance.
+  ladA_road: &ladA
+    <<: *national
+    rule_overrides: {forest: all, natura: allow, landscape: allow, zoning: null}
+    pa_nature: false
+    horizon: false
+    residual_allowance: {ornithology: 0.0, partial_constraints: 0.0}
+  ladA_free: {<<: *ladA, forest_mainroad_m: null}
+  # B + nature law: Natura 2000 and national nature designations, bird allowance 10 %.
+  ladB_road: &ladB
+    <<: *national
+    rule_overrides: {forest: all, landscape: allow, zoning: null}
+    horizon: false
+    residual_allowance: {ornithology: 0.10, partial_constraints: 0.0}
+  ladB_free: {<<: *ladB, forest_mainroad_m: null}
+  # C + forest, landscape and zoning law per jurisdiction (national_rules), partial-
+  #   constraint allowance 15 %.
+  ladC_road: &ladC
+    <<: *national
+    horizon: false
+  ladC_free: {<<: *ladC, forest_mainroad_m: null}
+  # D + open-horizon rule = the national variant (reference).
+  ladD_road: *national
+  ladD_free: {<<: *national, forest_mainroad_m: null}
+  # E + no forest (nor transitional woodland-shrub) anywhere.
+  ladE: &ladE
+    <<: *national
+    forest: none
+  # F + landscape areas excluded everywhere, Natura 2000 with a 500 m buffer (ENSPRESO 2).
+  ladF:
+    <<: *ladE
+    rule_overrides: {landscape: exclude}
+    natura_buffer_m: 500
   national_noforest:     # sensitivity (user, 2026-11-26): national, no forest anywhere
     <<: *national          # (CLC 23-25, and 29 under transitional_as_forest)
     forest: none

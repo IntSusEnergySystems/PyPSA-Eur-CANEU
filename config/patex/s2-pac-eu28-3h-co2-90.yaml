@@ -1,0 +1,14 @@
+# Climact's S2 scenario (EU27 run) split over the 25 PatEx countries with the shares of
+# the PAC country runs (`patex-pypsa downscale-pac`, T38b, docs/downscaling.md), same
+# settings as s2-enhanced-eu28-3h-co2-90.yaml. Add after it (sets the run name):
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/s2-enhanced-eu28-3h-co2-90.yaml \
+#                config/patex/s2-pac-eu28-3h-co2-90.yaml
+
+run:
+  name: patex-s2pac-eu28-bz-co2-90-3h-2023-shift-bio
+
+patex:
+  coupling_dir: ../PATEX2PYPSA/runs/S2-pac

@@ -838,19 +838,47 @@ outside Germany conifers only; Natura 2000 excluded (user's choices):
 
 | GW | walloon | generic | no landscape | national | ENSPRESO high restr. / reference / low restr. |
 |---|---|---|---|---|---|
-| BE | 8.5 | 17.1 | 17.1 | 11.9 | 1.0 / 18.5 / 24.1 |
-| DE | 130.3 | 279.2 | 366.1 | 297.8 | 86.1 / 144.1 / 462.5 |
-| DK | 21.9 | 64.8 | 65.0 | 18.6 | 12.6 / 54.7 / 83.0 |
-| FR | 137.7 | 440.4 | 540.0 | 739.5 | 296.0 / 906.4 / 1051.2 |
-| GB | 67.8 | 256.6 | 329.4 | 370.7 | 165.9 / 230.0 / 436.4 |
-| IE | 16.9 | 99.6 | 99.6 | 181.7 | 70.9 / 146.5 / 163.5 |
-| LU | 1.0 | 2.1 | 2.1 | 2.3 | 0.2 / 1.9 / 2.4 |
-| NL | 13.3 | 16.6 | 16.6 | 28.9 | 3.9 / 48.9 / 48.9 |
-| NO | 26.6 | 595.0 | 621.9 | 630.2 | (model cap: proxy SE, 115.5) |
-| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1651.4 | 636.5 / 1550.8 / 2272.0 |
+| BE | 8.5 | 17.1 | 17.1 | 10.5 | 1.0 / 18.5 / 24.1 |
+| DE | 130.3 | 279.2 | 366.1 | 267.9 | 86.1 / 144.1 / 462.5 |
+| DK | 21.9 | 64.8 | 65.0 | 9.6 | 12.6 / 54.7 / 83.0 |
+| FR | 137.7 | 440.4 | 540.0 | 665.7 | 296.0 / 906.4 / 1051.2 |
+| GB | 67.8 | 256.6 | 329.4 | 317.5 | 165.9 / 230.0 / 436.4 |
+| IE | 16.9 | 99.6 | 99.6 | 80.2 | 70.9 / 146.5 / 163.5 |
+| LU | 1.0 | 2.1 | 2.1 | 2.4 | 0.2 / 1.9 / 2.4 |
+| NL | 13.3 | 16.6 | 16.6 | 30.1 | 3.9 / 48.9 / 48.9 |
+| NO | 26.6 | 595.0 | 621.9 | 498.6 | (model cap: proxy SE, 115.5) |
+| 8 countries without NO | 397.5 | 1176.3 | 1435.8 | 1383.9 | 636.5 / 1550.8 / 2272.0 |
 
-Column `national`: version v11 (2026-11-26; DE, PL, FI, SE, LV `results/eu_v11`, DK
-`results/dk_v10`, others as v9). v11 (user, 2026-11-26): every admitted forest type only
+Column `national`: version v12 (2026-11-27, `results/eu_v12`, all 28 countries; user
+2026-11-26). Changes from v11: (1) existing wind-farm sites no longer eligible whatever the
+rules (`existing_sites_m` removed: repowering under the same rules as new parks);
+(2) transitional woodland-shrub (CORINE 29; in FI / SE mostly clear-cuts and regrowth of
+production forest) follows the forest rule (`transitional_as_forest`: eligible only where
+the jurisdiction admits some forest, within 3 km of a main road); (3) military and defence
+areas excluded (`military`, `scripts/prepare_military.py`): OpenStreetMap military areas
+(landuse=military; military=training_area, range, danger_area, airfield, base, ...), and
+in Sweden the Forsvarsmakten 2026 stop areas for wind turbines and for tall objects, areas
+needing freedom from obstacles and national interests on land (consultation zones such as
+low-flying areas and weather-radar influence areas not excluded); FI, EE, DE and NO
+publish no defence GIS (text rules only: FI statement radius 40 km around radars, EE
+height limits within 15 km of radars, DE helicopter routes classified); (4) OpenStreetMap
+dwellings in every country without an official register (`sources.dwelling_points`):
+centroid of a house-sized footprint (40-500 m2, not of a non-residential type) with an
+address or a residential building tag; where national address registers are imported in
+OpenStreetMap (AT, CH, CZ, DE, DK, EE, LT, LU, NO, PL, SI, SK: addressed footprints 49-90 %
+of the house-sized ones) the points replace the GHSL proxy, elsewhere (8-35 %) they are
+added to it. Every house-sized footprint would flag farm buildings (large French turbines
+within 500 m of one: 13.8 %, against a 500 m statutory distance). Attribution (v12 with one
+change undone, `results/eu_v12x`), 28 countries, GW: OSM dwellings -1106 (FI
+-310, PL -153, NO -111, IE -93: scattered rural and holiday houses), transitional
+woodland-shrub -687 (SE -331, FI -201), military -71 (SE -57), existing sites
+-21. Net GW v11 -> v12: AT 25.0 -> 14.0, BE 11.9 -> 10.5, BG 99.5 -> 94.7, CH 12.5 -> 6.1, CZ 104.1 -> 82.6, DE 297.8 -> 267.9, DK 18.6 -> 9.6, EE 108.8 -> 82.3, ES 875.4 -> 838.9, FI 720.3 -> 121.6, FR 739.5 -> 665.7, GB 370.7 -> 317.5, GR 84.7 -> 77.9, HR 39.7 -> 36.2, HU 179.0 -> 172.8, IE 181.7 -> 80.2, IT 232.5 -> 215.2, LT 169.2 -> 103.7, LU 2.3 -> 2.4, LV 206.0 -> 173.1, NL 28.9 -> 30.1, NO 630.2 -> 498.6, PL 313.9 -> 160.2, PT 149.2 -> 134.5, RO 311.3 -> 308.4, SE 926.0 -> 415.3, SI 8.9 -> 4.3, SK 26.6 -> 18.0. 28 countries 6874 -> 4943 GW (no
+forest anywhere: 4341; ENSPRESO reference 4835; ENSPRESO 2 reference
+1304, without GB). Large turbines on v12-eligible land (`results/turbines_v12`):
+DE-NI 92 %, DE-BB 77 %, FR 85 %, ES 73 %, PL 52 % (dwellings alone 20 %: most predate
+the 700 m rule), FI 26 %, SE 15 % (forest far from main roads).
+
+v11 (user, 2026-11-26): every admitted forest type only
 within 3 km of a motorway / trunk / primary road in every jurisdiction
 (`forest_mainroad_m`; until v10 only conifers, and forest of every type without a road
 condition in seven German Laender, FI, SE, LV); landscape protection areas excluded in

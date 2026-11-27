@@ -28,11 +28,12 @@ if [ ! -s resources/dwellings/${key}_bld.parquet ] || [ ! -e resources/military/
   $OSMIUM export $T/mil.osm.pbf -f geojsonseq --geometry-types=polygon -o resources/military/$key.geojsonseq --overwrite
   if [ ! -s resources/dwellings/${key}_bld.parquet ]; then
     $OSMIUM tags-filter $T/$c-d.osm.pbf w/building r/building -o $T/bld.osm.pbf --overwrite
-    $OSMIUM export $T/bld.osm.pbf -f geojsonseq --geometry-types=polygon -o $T/bld.geojsonseq --overwrite
+    # PostgreSQL COPY format (hex WKB + the two tags of the config): read in chunks
+    $OSMIUM export $T/bld.osm.pbf -f pg -c scripts/cluster/osmium_export_bld.json --geometry-types=polygon -o $T/bld.pg --overwrite
     $OSMIUM tags-filter $T/$c-d.osm.pbf n/addr:housenumber -o $T/adn.osm.pbf --overwrite
-    $OSMIUM export $T/adn.osm.pbf -f geojsonseq --geometry-types=point -o $T/adn.geojsonseq --overwrite
+    $OSMIUM export $T/adn.osm.pbf -f pg -c scripts/cluster/osmium_export_bld.json --geometry-types=point -o $T/adn.pg --overwrite
     rm -f $T/*.osm.pbf
-    $PY -I scripts/prepare_dwellings.py osm_bld $T/bld.geojsonseq $T/adn.geojsonseq $key
+    $PY -I scripts/prepare_dwellings.py osm_bld $T/bld.pg $T/adn.pg $key
   fi
 fi
 rm -rf "$T"

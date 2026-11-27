@@ -139,44 +139,44 @@ def osm(path, key, out):
     save(xs, ys, 4326, key, out)
 
 
-def osm_buildings(bld_path, addr_path, key, out, batch=1_000_000):
-    """Building footprints and address nodes of an OSM extract (osmium export), for a
-    dwelling layer by building type: <key>_bld.parquet, one row per footprint: centroid
-    x, y (EPSG:3035), building tag, footprint m2, own address (addr:housenumber on the
-    footprint), n_addr = address nodes inside it. Streamed in Arrow batches (Germany,
-    France: tens of millions of footprints)."""
-    import pyogrio
+def read_pg(path, batch):
+    """Chunks (geometry array EPSG:4326, tags Series of JSON text) of an osmium export in
+    PostgreSQL COPY format (-f pg: hex WKB, then the tags kept by the export config)."""
+    import csv
     import shapely
-    from pyogrio.raw import open_arrow
+    for t in pd.read_csv(path, sep="\t", header=None, quoting=csv.QUOTE_NONE, dtype=str,
+                         chunksize=batch, na_filter=False):
+        yield shapely.from_wkb(t[0].to_numpy()), (t[t.columns[-1]] if t.shape[1] > 1 else None)
+
+
+def osm_buildings(bld_path, addr_path, key, out, batch=1_000_000):
+    """Building footprints and address nodes of an OSM extract (osmium export -f pg,
+    tags building and addr:housenumber only), for a dwelling layer by building type:
+    <key>_bld.parquet, one row per footprint: centroid x, y (EPSG:3035), building tag,
+    footprint m2, own address (addr:housenumber on the footprint), n_addr = address nodes
+    inside it. Read in chunks without GDAL (its GeoJSONSeq reader kept every OSM tag in
+    memory: > 15 GB for Bulgaria, 2026-11-26)."""
+    import shapely
     tr = Transformer.from_crs(4326, 3035, always_xy=True)
     proj = lambda g: shapely.transform(g, lambda c: np.c_[tr.transform(c[:, 0], c[:, 1])])
-    a = pyogrio.read_dataframe(addr_path, columns=[])
-    a = a[a.geometry.geom_type == "Point"]
-    ax, ay = tr.transform(a.geometry.x.to_numpy(), a.geometry.y.to_numpy())
-    apts = shapely.points(ax, ay)
+    apts = np.concatenate([proj(g[shapely.get_type_id(g) == 0]) for g, _ in read_pg(addr_path, batch)])
     atree = shapely.STRtree(apts)
     print(f"{key}: {len(apts)} address nodes")
-    del a
-    fields = [c for c in pyogrio.read_info(bld_path)["fields"] if c in ("building", "addr:housenumber")]
     parts, n_in = [], 0
-    with open_arrow(bld_path, columns=fields, batch_size=batch, use_pyarrow=True) as (meta, reader):
-        gcol = meta["geometry_name"] or "wkb_geometry"
-        for rb in reader:
-            t = rb.to_pandas()
-            g = proj(shapely.from_wkb(t[gcol].to_numpy()))
-            poly = np.isin(shapely.get_type_id(g), [3, 6])
-            g, t = g[poly], t[poly]
-            c = shapely.centroid(g)
-            # address nodes inside each footprint
-            ib, ia = atree.query(g, predicate="contains")
-            n_addr = np.bincount(ib, minlength=len(g))
-            n_in += len(np.unique(ia))
-            parts.append(pd.DataFrame({
-                "x": np.round(shapely.get_x(c)), "y": np.round(shapely.get_y(c)),
-                "building": t["building"].fillna("yes").to_numpy() if "building" in t else "yes",
-                "area_m2": np.round(shapely.area(g)).astype("float32"),
-                "has_addr": t["addr:housenumber"].notna().to_numpy() if "addr:housenumber" in t else False,
-                "n_addr": n_addr.astype("int32")}))
+    for g, tags in read_pg(bld_path, batch):
+        poly = np.isin(shapely.get_type_id(g), [3, 6])
+        g, tags = proj(g[poly]), tags[poly]
+        c = shapely.centroid(g)
+        # address nodes inside each footprint
+        ib, ia = atree.query(g, predicate="contains")
+        n_in += len(np.unique(ia))
+        parts.append(pd.DataFrame({
+            "x": np.round(shapely.get_x(c)), "y": np.round(shapely.get_y(c)),
+            "building": tags.str.extract(r'"building"\s*:\s*"([^"]*)"')[0].fillna("yes").to_numpy(),
+            "area_m2": np.round(shapely.area(g)).astype("float32"),
+            "has_addr": tags.str.contains('"addr:housenumber"', regex=False).to_numpy(),
+            "n_addr": np.bincount(ib, minlength=len(g)).astype("int32")}))
+        parts[-1]["building"] = parts[-1]["building"].astype("category")
     bd = pd.concat(parts, ignore_index=True)
     bd["building"] = bd["building"].astype("category")
     out.mkdir(parents=True, exist_ok=True)

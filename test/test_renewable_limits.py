@@ -219,8 +219,10 @@ def test_onshore_cap_after_the_planned_year():
     assert "onwind" not in country_caps(2040, {**CFG, "offshore_goal_year": 2040}, goals(), planned())
 
 
-def test_onshore_file_in_the_repository():
-    df = pd.read_csv(ROOT / "data" / "onshore_wind_potential.csv")
+@pytest.mark.parametrize("name", ["onshore_wind_potential.csv",
+                                  "onshore_wind_potential_national_v12.csv"])
+def test_onshore_file_in_the_repository(name):
+    df = pd.read_csv(ROOT / "data" / name)
     assert {"country", "cap_gw", "source"} <= set(df.columns)
     assert not df.country.duplicated().any()
     planned = pd.read_csv(ROOT / "data" / "renewables_planned_2030.csv").set_index("country")

@@ -786,6 +786,10 @@ against 3 GW in ENTSO-E's 2030 offshore data (`offshore_wind_goals.csv`). By the
 rule (planned fleet, never national goals; audit #8) the National Trends+ value is kept;
 Norway's 30 GW goal applies from 2040.
 
+No single-axis tracking PV (user, 2026-11-27): `config.patex.yaml` removes `solar-hsat`
+from `electricity.renewable_carriers`, so utility PV is fixed-tilt `solar` only and the
+paragraph below applies only to runs that keep it.
+
 Single-axis tracking PV in the ground cap (audit #19, 2026-11-19): the ground-PV cap is
 land converted at fixed-tilt density (1 ha/MW on farmland), so `solar-hsat` counts × the
 land factor of upstream's own solar potential constraint

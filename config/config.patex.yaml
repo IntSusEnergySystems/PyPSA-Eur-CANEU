@@ -117,6 +117,17 @@ interconnection_limits:
 # Rooftop PV: 50 % of the technical potential of JRC 2026 (building level) per
 # country, GB and NO from ENSPRESO / Multiconsult (user, 2026-11-12;
 # scripts/update_rooftop_pv_potential.py).
+# No single-axis tracking PV (solar-hsat) (user, 2026-11-27): utility PV is fixed-tilt
+# `solar` only; upstream's list without "solar-hsat".
+electricity:
+  renewable_carriers:
+  - solar
+  - onwind
+  - "offwind-ac"
+  - "offwind-dc"
+  - "offwind-float"
+  - hydro
+
 renewable_limits:
   enable: true
   planned_file: data/renewables_planned_2030.csv

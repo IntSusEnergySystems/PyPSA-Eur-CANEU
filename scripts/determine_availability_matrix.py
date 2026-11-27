@@ -30,18 +30,10 @@ import atlite
 import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import xarray as xr
 from atlite.gis import shape_availability
 from rasterio.plot import show
 
-from scripts._ground_pv import (
-    BROWNFIELD_CORRIDORS,
-    FARMLAND,
-    MAX_SLOPE,
-    farmland_shares,
-    ground_pv_availability,
-)
 from scripts._helpers import configure_logging, load_cutout, set_scenario_config
 
 logger = logging.getLogger(__name__)
@@ -74,11 +66,6 @@ if __name__ == "__main__":
 
     res = params.get("excluder_resolution", 100)
     excluder = atlite.ExclusionContainer(crs=3035, res=res)
-    # ground-mounted PV land rules (patex.enable; scripts/_ground_pv.py): farmland and
-    # brownfield / corridors, replacing the `corine` list of the technology
-    ground_pv = "ground_pv_wdpa" in snakemake.input.keys()
-    if ground_pv:
-        params = {**params, "corine": None, "luisa": False, "natura": False}
 
     if params["natura"]:
         excluder.add_raster(snakemake.input.natura, nodata=0, allow_no_overlap=True)
@@ -143,55 +130,7 @@ if __name__ == "__main__":
     start = time.time()
 
     kwargs = dict(nprocesses=nprocesses, disable_progressbar=noprogress)
-    if ground_pv:
-        inp = snakemake.input
-        protected = [
-            dict(raster=inp.natura, nodata=0, allow_no_overlap=True),
-            dict(raster=inp.ground_pv_wdpa, codes=[1], nodata=0, allow_no_overlap=True),
-        ]
-        farm = atlite.ExclusionContainer(crs=3035, res=res)
-        farm.add_raster(inp.corine, codes=FARMLAND, invert=True, crs=3035)
-        for d in protected:
-            farm.add_raster(**d)
-        farm.add_raster(inp.ground_pv_hnv, codes=[1], nodata=0, allow_no_overlap=True)
-        brown = atlite.ExclusionContainer(crs=3035, res=res)
-        brown.add_raster(inp.corine, codes=BROWNFIELD_CORRIDORS, invert=True, crs=3035)
-        for d in protected:
-            brown.add_raster(**d)
-        brown.add_raster(
-            # excluded where MAX_SLOPE < slope
-            inp.ground_pv_slope, codes=functools.partial(np.less, MAX_SLOPE),
-            crs=4326, nodata=0, allow_no_overlap=True,
-        )
-        a_farm = cutout.availabilitymatrix(regions, farm, **kwargs)
-        a_brown = cutout.availabilitymatrix(regions, brown, **kwargs)
-        # country of each region: the country shape holding its representative point
-        shapes = gpd.read_file(inp.country_shapes)[["name", "geometry"]]
-        points = gpd.GeoDataFrame(geometry=regions.representative_point())
-        country = gpd.sjoin(
-            points, shapes.to_crs(regions.crs), how="left", predicate="within"
-        )["name"]
-        country = country[~country.index.duplicated()].fillna(
-            pd.Series(regions.index.str[:2], index=regions.index)
-        )
-        shares = farmland_shares(country, pd.read_csv(inp.ground_pv_shares))
-        density = snakemake.params.renewable["solar"]["capacity_per_sqkm"]
-        availability = ground_pv_availability(a_farm, a_brown, shares, density)
-        area = xr.DataArray(
-            cutout.grid.to_crs(3035).area.values.reshape(cutout.shape) / 1e6,
-            [cutout.coords["y"], cutout.coords["x"]],
-        )
-        potential = (availability * area).sum(["x", "y"]) * density / 1e3
-        logger.info(
-            "ground PV potential of solar [GW]: "
-            + ", ".join(
-                f"{c} {v:.1f}"
-                for c, v in potential.to_pandas().groupby(country).sum().items()
-            )
-        )
-        excluder = farm  # plot: farmland
-    else:
-        availability = cutout.availabilitymatrix(regions, excluder, **kwargs)
+    availability = cutout.availabilitymatrix(regions, excluder, **kwargs)
 
     duration = time.time() - start
     logger.info(

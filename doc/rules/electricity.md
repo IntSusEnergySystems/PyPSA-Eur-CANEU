@@ -18,4 +18,4 @@ and hydro power. Their outputs are attached to the clustered network by
 
 ## Renewable potentials and profiles
 
-{{ rules("build_ship_raster", "build_natura_raster", "build_ground_pv_masks", "determine_availability_matrix", "determine_availability_matrix_MD_UA", "build_renewable_profiles", "build_solar_rooftop_potentials", "build_country_runoff", "build_hydro_profile") }}
+{{ rules("build_ship_raster", "build_natura_raster", "determine_availability_matrix", "determine_availability_matrix_MD_UA", "build_renewable_profiles", "build_solar_rooftop_potentials", "build_country_runoff", "build_hydro_profile") }}

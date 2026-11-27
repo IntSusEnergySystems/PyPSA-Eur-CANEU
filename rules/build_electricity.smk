@@ -334,61 +334,14 @@ def input_ua_md_availability_matrix(w):
     return {}
 
 
-def ground_pv_rules(w):
-    """Ground-mounted PV land rules for solar and solar-hsat (patex.enable,
-    scripts/_ground_pv.py, docs/energy.md "Ground-mounted PV potential")."""
-    return w.technology in ("solar", "solar-hsat") and bool(
-        config_provider("patex", "enable")(w)
-    )
-
-
-# Hand-made inputs (data/ is not tracked; docs/energy.md "Data and how to rebuild"):
-# WDPA from scripts/prepare_ground_pv_wdpa.py, EEA HNV farmland 2012 (100 m) renamed
-GROUND_PV_WDPA = "data/ground_pv/wdpa_designated.gpkg"
-GROUND_PV_HNV = "data/ground_pv/hnv_farmland_2012.tif"
-
-
-rule build_ground_pv_masks:
-    """Rasterises WDPA protected areas (100 m) and the GEBCO slope for the ground-PV land rules."""
-    input:
-        wdpa=GROUND_PV_WDPA,
-        gebco=ancient(rules.retrieve_gebco.output["gebco"]),
-        country_shapes=resources("country_shapes.geojson"),
-    output:
-        wdpa=resources("ground_pv_wdpa.tif"),
-        slope=resources("ground_pv_slope.tif"),
-    log:
-        logs("build_ground_pv_masks.log"),
-    benchmark:
-        benchmarks("build_ground_pv_masks")
-    threads: 1
-    resources:
-        mem_mb=16000,
-    script:
-        scripts("build_ground_pv_masks.py")
-
-
-def input_ground_pv(w):
-    if not ground_pv_rules(w):
-        return {}
-    return {
-        "ground_pv_wdpa": resources("ground_pv_wdpa.tif"),
-        "ground_pv_slope": resources("ground_pv_slope.tif"),
-        "ground_pv_hnv": GROUND_PV_HNV,
-        "ground_pv_shares": "data/ground_pv_potential.csv",
-    }
-
-
 rule determine_availability_matrix:
     """Computes the share of each cutout grid cell available to a renewable technology from land use data."""
     input:
         unpack(input_ua_md_availability_matrix),
-        unpack(input_ground_pv),
         corine=ancient(rules.retrieve_corine.output["tif_file"]),
         natura=lambda w: (
             f"{NATURA_DATASET['folder']}/natura.tiff"
             if config_provider("renewable", w.technology, "natura")(w)
-            or ground_pv_rules(w)
             else []
         ),
         luisa=lambda w: (

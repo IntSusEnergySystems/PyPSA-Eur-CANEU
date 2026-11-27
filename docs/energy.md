@@ -744,8 +744,14 @@ Why (user's decisions, 2026-11-09):
   not modelled (fixed `correction_factor`);
 - solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
   below;
-- onshore wind after 2030 (audit #15, user 2026-11-19): JRC ENSPRESO "Reference – Large
-  turbines" per country (`data/onshore_wind_potential.csv`, below). Until then
+- onshore wind after 2030: since 2026-11-27 (user, "for now") the national-law variant
+  v12 of the pypsa-wal method on European data per country
+  (`data/onshore_wind_potential_national_v12.csv`, from
+  `workflow_onwind_eu/scripts/summarize_results.py` and
+  `scripts/update_onshore_wind_potential.py --onwind-eu`; CY, MT: ENSPRESO; method and
+  results in "Cross-check with the pypsa-wal method" below); before (audit #15, user
+  2026-11-19): JRC ENSPRESO "Reference – Large turbines" per country
+  (`data/onshore_wind_potential.csv`, below). Until then
   PyPSA-Eur's potential (eligible CORINE land × 3 MW/km²), checked only for BE, NL, LU
   (15.3, 46.9, 2.3 GW against ENSPRESO 18, 49, 2). Over the EU28 the two differ widely
   (PyPSA-Eur DE 488, DK 80, FI 683, SE 943, PL 419 GW; ENSPRESO 144, 55, 31, 138, 105),

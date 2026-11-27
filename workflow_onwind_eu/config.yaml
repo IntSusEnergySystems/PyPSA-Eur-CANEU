@@ -122,6 +122,11 @@ variants:
     conifer_corridor_m: null
     natural_open: true
     landscape: true        # overridden per jurisdiction
+  # attribution of the v12 changes (2026-11-27): v12 with one change undone
+  national_x_existing: {<<: *national, existing_sites_m: 300}     # existing sites eligible again
+  national_x_t29: {<<: *national, transitional_as_forest: false}  # CLC 29 natural_open again
+  national_x_military: {<<: *national, military: false}           # no military layer
+  national_x_osm: {<<: *national, dwelling_registers: false}      # GHSL dwellings everywhere
   national_noforest:     # sensitivity (user, 2026-11-26): national, no forest anywhere
     <<: *national          # (CLC 23-25, and 29 under transitional_as_forest)
     forest: none

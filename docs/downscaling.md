@@ -12,7 +12,10 @@ PatEx-PyPSA branch: shares of country runs ([downscaling_pac.md](downscaling_pac
 T38b) and a fit of country levers ([lever_fit.md](lever_fit.md), T39). This one is on
 branch `feature/eu-downscale`; run overlays `config/patex/s2-downscale-eu28-3h-co2-90.yaml`
 and `config/patex/s2-enhanced-downscale-eu28-3h-co2-90.yaml`. Variant with no-regression
-floors: [below](#no-regression-variant---no-regression).
+floors: [below](#no-regression-variant---no-regression), run overlays
+`config/patex/s2-downscale-nr-eu28-3h-co2-98.yaml` and
+`config/patex/s2-enhanced-downscale-nr-eu28-3h-co2-98.yaml` (2050 cap −98 % of 1990,
+user 2026-11-30).
 
 ## Pipeline
 

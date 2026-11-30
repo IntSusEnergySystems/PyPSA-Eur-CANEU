@@ -11,7 +11,8 @@ country-level export; nothing changes in this fork.
 PatEx-PyPSA branch: shares of country runs ([downscaling_pac.md](downscaling_pac.md),
 T38b) and a fit of country levers ([lever_fit.md](lever_fit.md), T39). This one is on
 branch `feature/eu-downscale`; run overlays `config/patex/s2-downscale-eu28-3h-co2-90.yaml`
-and `config/patex/s2-enhanced-downscale-eu28-3h-co2-90.yaml`.
+and `config/patex/s2-enhanced-downscale-eu28-3h-co2-90.yaml`. Variant with no-regression
+floors: [below](#no-regression-variant---no-regression).
 
 ## Pipeline
 
@@ -94,7 +95,13 @@ depends on the share of heat pumps (the country-level export does the same, audi
    - ceiling per country = PyPSA-Eur upstream maximum
      (`build_district_heat_share`): per node max(urban fraction × `potential` (0.6),
      today's share), the urban fraction raised to today's share where lower; nodes
-     weighted by population;
+     weighted by population. Upstream takes today's share from `energy_totals`
+     (`energy_totals_year`), spreads it over the nodes by urban population and closes the
+     gap to the maximum along `sector.district_heating.progress`; with
+     `patex.district_heating` the PatEx share replaces that path, so only the maximum
+     and the node split are used here. Where PatEx's base-year share is above this
+     maximum (different source and year), the plain method lowers it; the no-regression
+     variant raises the ceiling to it (below);
    - each country keeps its previous district heat, capped at ceiling × its useful heat;
    - an EU increase is shared in proportion to each country's room,
      (ceiling − share) × useful heat, so no country passes its ceiling; an EU decrease is
@@ -132,6 +139,44 @@ carrier, with PatEx's calibration rates (frozen at the last observed year, so
 lever-independent) taken from a reference run with known levers. The result is checked
 with a PatEx run at the inferred levers (carrier shares must match) and passed to the
 export with `--levers-file`.
+
+## No-regression variant (`--no-regression`)
+
+Option of `downscale-eu` (user, 2026-11-30; default off). A country's transition
+indicators never step back from one year written to the next (base year, then each
+extra year and horizon), so that the split cannot move a country that is ahead (e.g.
+in rail and bus use, in district heating) backwards while the EU moves forward:
+
+| Indicator | Direction | Where it is enforced |
+|---|---|---|
+| Collective passenger modes: (rail + bus) / (rail + bus + cars + two-wheel), energy; rail includes freight (no split in the bundle) | not lower | the four mode totals: RAS with floors |
+| Electric share of each electricity column of `fallback.ENERGY_SHARES` (cars, other road passenger, light road freight, road, rail, building space / water heat, cooking; not bunkers) | not lower | fuel shares: RAS with a floor on electricity |
+| Electric share of industry energy (energy group, without feedstock) | not lower | industry fuel shares |
+| District heat share of useful heat | not lower | district heat allocation; ceiling raised to the country's base-year share |
+| Useful heat per driver (space: per capita × normal HDD; water: per capita), each building use | not higher | bounded split of the useful heat |
+
+Rules:
+
+- **Monotonic**: the floor (ceiling) is the country's value of the previous year.
+- **Where the EU run itself steps back**, no country steps back more than the EU: floors
+  are multiplied by the EU's own ratio (≤ 1), heat-intensity ceilings by the EU's own
+  rise (≥ 1).
+- **Active set**: countries beyond their bound are set to it and the rest of the EU
+  total is shared over the other countries as in the plain method (RAS or
+  proportional), repeated until no country is beyond. Every category still sums to the
+  EU (same checks). If the bounds cannot all hold, they are scaled together by the
+  largest common factor that fits (bisection, logged).
+
+Limits:
+
+- The electric share of building heat is a share of final heat. From the base year to
+  the first year written, final heat changes basis (PatEx's country efficiencies, then
+  the EU decentral efficiency), so the share can dip slightly in that first step (logged
+  floor factor); from the first horizon on it holds.
+- The heat-intensity ceiling keeps countries with low useful heat per HDD today (mostly
+  south and south-east Europe) from converging upwards, so part of their heat moves to
+  high-intensity countries. Low intensity there reflects building use and under-heating
+  as much as efficiency: this is the main effect of the variant and a scenario choice.
 
 ## Checks
 

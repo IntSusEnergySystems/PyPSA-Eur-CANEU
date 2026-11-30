@@ -153,19 +153,27 @@ in rail and bus use, in district heating) backwards while the EU moves forward:
 | Electric share of each electricity column of `fallback.ENERGY_SHARES` (cars, other road passenger, light road freight, road, rail, building space / water heat, cooking; not bunkers) | not lower | fuel shares: RAS with a floor on electricity |
 | Electric share of industry energy (energy group, without feedstock) | not lower | industry fuel shares |
 | District heat share of useful heat | not lower | district heat allocation; ceiling raised to the country's base-year share |
-| Useful heat per driver (space: per capita × normal HDD; water: per capita), each building use | not higher | bounded split of the useful heat |
 
 Rules:
 
-- **Monotonic**: the floor (ceiling) is the country's value of the previous year.
+- **Monotonic**: the floor is the country's value of the previous year. Floors are lower
+  bounds only: countries behind still catch up faster than the EU.
 - **Where the EU run itself steps back**, no country steps back more than the EU: floors
-  are multiplied by the EU's own ratio (≤ 1), heat-intensity ceilings by the EU's own
-  rise (≥ 1).
-- **Active set**: countries beyond their bound are set to it and the rest of the EU
+  are multiplied by the EU's own ratio (≤ 1).
+- **Active set**: countries below their floor are set to it and the rest of the EU
   total is shared over the other countries as in the plain method (RAS or
-  proportional), repeated until no country is beyond. Every category still sums to the
-  EU (same checks). If the bounds cannot all hold, they are scaled together by the
+  proportional), repeated until no country is below. Every category still sums to the
+  EU (same checks). If the floors cannot all hold, they are scaled together by the
   largest common factor that fits (bisection, logged).
+
+Not an indicator: **useful heat per capita (× HDD)**. Tried and dropped (user,
+2026-11-30): a ceiling on it ("not higher than the previous year, or than the EU's own
+rise") stops countries with low values today from converging upwards, so the gap
+between countries is frozen and the EU total moves to the high-intensity countries.
+Low values reflect comfort, income and climate (hot water, services space heat in
+south and south-east Europe) more than efficiency; residential space heat would not
+have been affected. A renovation indicator would need heat per m², which the bundle
+does not carry.
 
 Limits:
 
@@ -173,10 +181,8 @@ Limits:
   the first year written, final heat changes basis (PatEx's country efficiencies, then
   the EU decentral efficiency), so the share can dip slightly in that first step (logged
   floor factor); from the first horizon on it holds.
-- The heat-intensity ceiling keeps countries with low useful heat per HDD today (mostly
-  south and south-east Europe) from converging upwards, so part of their heat moves to
-  high-intensity countries. Low intensity there reflects building use and under-heating
-  as much as efficiency: this is the main effect of the variant and a scenario choice.
+- District heat stays at the EU total of every year: a country held at its floor takes
+  district heat from the countries above theirs.
 
 ## Checks
 

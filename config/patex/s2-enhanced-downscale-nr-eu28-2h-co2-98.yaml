@@ -1,0 +1,29 @@
+# Climact's S2-enhanced scenario (no-regression downscaling, T38; CO2 -98 % in 2050) at 2h resolution, for Lemaitre4
+# (UCLouvain, 6 GB per requested core, 128 cores / 748 GB per node; CLUSTER_NIC6.md). Same
+# stack as the 3h run, with this file last instead of its 3h overlay:
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/s2-enhanced-eu28-3h-co2-90.yaml config/patex/s2-enhanced-downscale-nr-eu28-2h-co2-98.yaml
+# Memory scaled from the 3h solve (MaxRSS 124-141 GB on nic6, 2026-11-30) by the number of
+# snapshots; job 40 cores / 240000M, Gurobi threads = cores - 1. Check with seff and adjust.
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-co2-98-2h-2023-shift-bio
+
+patex:
+  coupling_dir: ../PATEX2PYPSA/runs/S2-enhanced-downscale-nr
+
+co2_budget:
+  upper:
+    2050: 0.02
+
+clustering:
+  temporal:
+    averaging: 2h
+
+solving:
+  mem_mb: 230000
+  solver_options:
+    gurobi-default:
+      threads: 39

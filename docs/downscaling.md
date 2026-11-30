@@ -199,6 +199,7 @@ Limits:
 | Useful heat: Σ countries (final × efficiency) = EU | 1e-6 |
 | District heat share of useful heat ≤ ceiling, every country | 1e-6 |
 | No NaN, no negative value | — |
+| Continuity (warning, does not stop the build): per target, category and country, the change from the last observed year (base, history) to the first downscaled year against the EU's change; flagged when the ratios differ by > 0.3 and the deviation is ≥ 0.2 % of the EU value of the category | — |
 
 The fork's own checks still apply after a run (`check_network_ledger.py`: network vs
 bundle per country and carrier).

@@ -3,13 +3,14 @@
 # the solve gives the lowest reachable emissions and the slack = the gap to the cap. Reuses
 # the 2030-2040 networks and resources of patex-s2enhdsnr-eu28-bz-co2-98-3h-2023-shift-bio (copied with their mtimes, target
 # solved_2050 only). Add last, after s2-enhanced-downscale-nr-eu28-3h-co2-98.yaml.
-# nic6: 80 cores / 152000M, Gurobi threads = cores - 1 (CÉCI rule, CLUSTER_NIC6.md).
+# Lemaitre4: 26 cores / 156000M (6000 MB per core; 2050 peak 124-141 GB on nic6), Gurobi
+# threads = cores - 1 (CLUSTER_NIC6.md "Lemaitre4 rules").
 
 run:
   name: patex-s2enhdsnr-eu28-bz-co2-98-3h-2023-shift-bio-co2slack
 
 solving:
-  mem_mb: 148000
+  mem_mb: 150000
   options:
     load_sinks:
       enable: true
@@ -17,4 +18,4 @@ solving:
         co2: 10000
   solver_options:
     gurobi-default:
-      threads: 79
+      threads: 25

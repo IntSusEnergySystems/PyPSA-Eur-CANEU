@@ -93,7 +93,7 @@ keep PyPSA-Eur's values.
 Run configs: `config/config.patex.yaml` (settings common to every PatEx run) plus overlays
 in `config/patex/`: region and bundle (`levers2-nwe-bz.yaml`), CO2 cap and resolution
 (`co2-cap-90-2040-24h.yaml`), then a run overlay (run name and run-specific settings, e.g.
-`24h-2023-shift.yaml`). On nic6 only (`CLUSTER_NIC6.md`):
+`24h-2023-shift.yaml`). On the cluster only, Lemaitre4 since 2026-12-01 (`CLUSTER_NIC6.md`):
 `pixi run snakemake --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml`.
 
 ## Checks

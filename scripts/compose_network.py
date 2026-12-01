@@ -226,6 +226,20 @@ if __name__ == "__main__":
         n = prepare_perfect_foresight(n, n_previous, params, current_horizon)
         apply_phase_outs(n, phase_outs, horizons)
 
+    # PatEx soft-link: one CO2 intensity per fuel on every link, brownfield vintages and
+    # fuels made from biogenic / captured carbon included (scripts/_carbon_coherence.py)
+    if params.patex["enable"] and params.patex["co2_intensity"]:
+        from scripts._carbon_coherence import FUELS, make_carbon_coherent
+
+        make_carbon_coherent(
+            n,
+            {
+                c: costs.at[c, "CO2 intensity"]
+                for c in FUELS
+                if c in costs.index and "CO2 intensity" in costs.columns
+            },
+        )
+
     apply_co2_budget_constraints(
         n, inputs=inputs, params=params, nyears=nyears, current_horizon=current_horizon
     )

@@ -174,6 +174,31 @@ into the cost table, so every PyPSA-Eur link burning these carriers uses them. B
 synthetic fuels are carbon-neutral in both models. Lignite (power only) keeps PyPSA-Eur's
 value: PatEx has no lignite carrier.
 
+**One intensity on every link** (`scripts/_carbon_coherence.py`, applied in
+`compose_network` after brownfield, 2026-12-01). Writing the intensities into the cost
+table reaches only the links built from it in the current horizon. Two kinds of link
+kept another value, so a fuel's carbon in did not equal its carbon out:
+- links brought over by brownfield keep the CO2 efficiencies of their build horizon,
+  while PatEx's intensities move from horizon to horizon (gas, coal and oil plants of
+  earlier vintages, a few 1e-4 tCO2/MWh off);
+- electrobiofuels and biomass-to-liquid take technology-data's oil carbon (0.2571
+  tCO2/MWh of oil) out of the atmosphere, while each MWh of oil burns at PatEx's higher
+  value: the bio-oil was not carbon-neutral and the model created CO2 (Mt-scale in the
+  EU28 runs). Biomass-to-methanol differed by 0.0002 t/MWh.
+
+Two rules on the composed network: a link burning a fuel (every other carbon port a CO2
+bus) gets CO2 ports that add up to the fuel's intensity, its capture split kept; a link
+making a fuel from a carrier whose carbon is not tracked (biomass, biogas, hydrogen) and
+drawing its carbon from one CO2 bus (atmosphere or stored CO2) draws exactly the carbon
+of its outputs (fuel × intensity + CO2 it captures or emits). Links whose carbon goes to
+products (naphtha) or comes from crude (`oil refining`) are left alone.
+
+Why: the model's carbon balance must close, otherwise the CO2 cap is met against
+invented emissions. Check on a solved EU28 network: per link, carbon in − carbon out = 0
+after the rules (before: electrobiofuels only, apart from the vintages); Fischer-Tropsch,
+methanation, methanolisation, biogas upgrading and imports were already coherent and are
+unchanged. Takes effect at the next solve.
+
 Why: PyPSA-Eur keeps its CO2 accounting and decides CCS, but with PatEx's numbers wherever
 they exist (user's decision, 2026-11-03). PyPSA-Eur's own values (gas 0.198, oil 0.2571,
 coal 0.3361 tCO2/MWh) are a few % below PatEx's. The factors are computed from PatEx at

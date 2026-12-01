@@ -1,0 +1,20 @@
+# 2050 diagnostic of Climact's S2 (no-regression split) at CO2 -98 % (infeasible on 2026-11-30): a CO2 slack, i.e. a sink on
+# the "co2 atmosphere" bus at 10 000 EUR/t (upstream solving.options.load_sinks, sign -1), so
+# the solve gives the lowest reachable emissions and the slack = the gap to the cap. Reuses
+# the 2030-2040 networks and resources of patex-s2dsnr-eu28-bz-co2-98-3h-2023-shift-bio (copied with their mtimes, target
+# solved_2050 only). Add last, after s2-downscale-nr-eu28-3h-co2-98.yaml.
+# nic6: 80 cores / 152000M, Gurobi threads = cores - 1 (CÉCI rule, CLUSTER_NIC6.md).
+
+run:
+  name: patex-s2dsnr-eu28-bz-co2-98-3h-2023-shift-bio-co2slack
+
+solving:
+  mem_mb: 148000
+  options:
+    load_sinks:
+      enable: true
+      carriers:
+        co2: 10000
+  solver_options:
+    gurobi-default:
+      threads: 79

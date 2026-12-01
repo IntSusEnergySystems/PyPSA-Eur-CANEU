@@ -48,3 +48,57 @@ def test_by_horizon_holds_earlier_value():
     assert by_horizon({2030: 0.07, 2040: 0.18}, 2045) == 0.18
     with pytest.raises(ValueError):
         by_horizon({2030: 0.07}, 2025)
+
+
+# --- generated weights (scripts/build_ev_charging_weights.py, ported from PyPSA-Wal) ---
+
+from pathlib import Path
+
+import yaml
+
+from scripts._ev_flexibility_config import EVFlexibilityConfig
+from scripts.build_ev_charging_weights import (
+    DEFAULT_HORIZONS,
+    location_shares,
+    smart_ceiling_from_data,
+    weights,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+EVFLEX_OVERLAY = ROOT / "config" / "patex" / "ev-flex-high.yaml"
+
+
+def test_defaults_are_the_generator_output_for_current_commitments():
+    w = weights("Current commitments", DEFAULT_HORIZONS)
+    defaults = EVFlexibilityConfig()
+    assert defaults.market_share == w["market_share"]
+    assert defaults.charging_weights == w["charging_weights"]
+
+
+def _overlay() -> dict:
+    return yaml.safe_load(EVFLEX_OVERLAY.read_text())["ev_flexibility"]
+
+
+def test_evflex_overlay_is_exactly_what_the_generator_produces():
+    w = weights("Current commitments - High Flex", DEFAULT_HORIZONS, extrapolate=True)
+    overlay = _overlay()
+    assert set(overlay) == {"market_share", "charging_weights"}  # only the EV weights
+    assert overlay["market_share"] == w["market_share"]
+    assert overlay["charging_weights"] == w["charging_weights"]
+
+
+def test_evflex_overlay_is_valid_and_sums_to_one():
+    cfg = EVFlexibilityConfig(**_overlay())
+    assert set(cfg.market_share) == set(DEFAULT_HORIZONS)
+    for h, block in cfg.charging_weights.items():
+        assert sum(block.values()) == pytest.approx(1.0, abs=1e-9), h
+
+
+def test_evflex_market_share_stays_under_the_steerable_ceiling_and_rises():
+    ceiling = smart_ceiling_from_data(location_shares())  # 1 - public charging
+    shares = [_overlay()["market_share"][h] for h in DEFAULT_HORIZONS]
+    assert max(shares) < ceiling
+    assert shares == sorted(shares)
+    w = weights("Current commitments - High Flex", DEFAULT_HORIZONS, extrapolate=True)
+    natural_abs = w["audit"]["natural_abs"].tolist()  # absolute natural share falls
+    assert natural_abs == sorted(natural_abs, reverse=True)

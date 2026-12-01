@@ -80,7 +80,7 @@ keep PyPSA-Eur's values.
 | `heating_efficiencies` | true | PatEx's final-to-useful heat efficiencies: heat demand = PatEx useful heat ([buildings.md](buildings.md)) |
 | `base_load` | true | residual electricity load (required by `energy_totals`) |
 | `cooling` | true (false by default) | PatEx residential and services electric cooling as its own load with the Hotmaps cooling profiles, today's (JRC-IDEES) out of the measured load (audit #5b) |
-| `data_centers` | enable false; eu_total {2024: 68, 2030: 114}, tyndp_scenario NT, share_year 2040 | data-centre electricity as a flat load of its own (EU27), today's (JRC 2022, IE CSO) out of the base load; Commission / IEA EU total, TYNDP 2026 growth and country shares ([energy.md](energy.md)) |
+| `data_centers` | enable false; eu_total {2024: 68, 2030: 114}, tyndp_scenario NT, share_year 2040, in_patex_base_load false | data-centre electricity as a flat load of its own (EU27) on top of PatEx's base load, today's (JRC 2022, IE CSO) out of the measured load's shape; Commission / IEA EU total, TYNDP 2026 growth and country shares ([energy.md](energy.md)) |
 | `gb_load_dukes` | true (false by default) | GB load of the weather year scaled to DUKES "electricity available" ([energy.md](energy.md)) |
 | `temperature_shift` | {} (run 24h-2023-shift: {2030: 0.3, 2040: 0.7}) | °C added to the weather year's temperature per horizon for heat demand, cooling, COPs and DH temperatures ([energy.md](energy.md)) |
 | `co2_sequestration` | true | total CO2 sequestration cap = PatEx CO2 stored ([energy.md](energy.md)) |

@@ -108,8 +108,9 @@ def test_flat_load_energy_and_split():
     np.testing.assert_allclose(p.iloc[0], [1200 / 12 * 2 / 3, 1200 / 12 / 3])
 
 
-def test_base_load_plus_data_centres_sum():
-    """Measured − today, rescaled to PatEx − today, + horizon = PatEx − today + horizon."""
+@pytest.mark.parametrize("in_patex", [False, True])
+def test_base_load_plus_data_centres_sum(in_patex):
+    """Measured − today (shape), rescaled to PatEx (− today if in_patex), + horizon."""
     snapshots = pd.date_range("2023-01-01", periods=4, freq="h")
     weights = pd.Series(1.0, index=snapshots)
     n = pypsa.Network()
@@ -123,11 +124,15 @@ def test_base_load_plus_data_centres_sum():
     patex, today, horizon = 200.0, 20.0, 50.0  # MWh over the period
     split = node_split(n.loads_t.p_set[loads_i], weights)
     n.loads_t.p_set[loads_i] -= flat_load(today, split, weights)
+    # the flat block is out of the shape: peak / off-peak ratio of BE0 0 grows
+    shape = n.loads_t.p_set["BE0 0"]
+    assert shape.max() / shape.min() > 20 / 10
+    target = patex - today if in_patex else patex
     current = n.loads_t.p_set[loads_i].multiply(weights, axis=0).sum().sum()
-    n.loads_t.p_set[loads_i] *= (patex - today) / current
+    n.loads_t.p_set[loads_i] *= target / current
     add_data_centre_load(n, loads_i, flat_load(horizon, split, weights))
     energy = n.loads_t.p_set.multiply(weights, axis=0).sum()
-    assert energy.sum() == pytest.approx(patex - today + horizon)
+    assert energy.sum() == pytest.approx(target + horizon)
     dc = n.loads.index[n.loads.carrier == "data centres"]
     assert list(dc) == ["BE0 0 data centres", "BE0 1 data centres"]
     assert energy[dc].sum() == pytest.approx(horizon)

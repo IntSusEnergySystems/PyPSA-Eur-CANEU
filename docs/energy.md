@@ -145,21 +145,22 @@ will give another spread.
 ### Data centres (`patex.data_centers`, user, 2026-12-01)
 
 Neither model has data centres as a demand. PyPSA-Eur's measured load holds today's;
-PatEx's services electricity holds them too (floor area × kWh/m², calibrated on energy
-statistics, which book data centres under commercial and public services), but their
-growth is not modelled: PatEx has no data-centre lever. With
+PatEx has no data-centre electricity (user, 2026-12-01: its services electricity is
+floor area × kWh/m² of offices, trade and other non-residential uses, without data
+centres) and no data-centre lever. With
 `patex.data_centers.enable` (EU27 PatEx countries; default off), the base-load block
 of `prepare_sector_network` (`scripts/_patex_data_centres.py`):
 
 1. takes today's data-centre electricity out of the measured load (flat, split over the
-   country's nodes like its measured load) and out of PatEx's `electricity base load`,
-   before the rescaling: the base load keeps its PatEx total minus today's data centres;
+   country's nodes like its measured load) before the rescaling: the base load keeps
+   PatEx's total with the hourly shape of the uses PatEx covers;
 2. adds the horizon's as a flat load `<node> data centres` (carrier `data centres`),
    with the same split over nodes.
 
-The annual demand is PatEx base load − today + horizon. Same total as adding only the
-growth, but every data centre gets the flat profile, and a horizon below today's level
-cannot make a negative load.
+The annual demand is PatEx base load + the horizon's data centres. With
+`in_patex_base_load: true` (if PatEx's base load turned out to hold today's data
+centres), today's are also taken out of PatEx's base load: PatEx base load − today +
+horizon.
 
 **Today's level: JRC 2022, Ireland CSO** (`data/data_centres_today.csv`). Kamiya &
 Bertoldi (2024), *Energy Consumption in Data Centres and Broadband Communication
@@ -168,8 +169,9 @@ data-centre electricity per EU27 country in 2022, read from the figure's vector 
 (the report has no table; `PATEX_PyPSA/scripts/data_centres_tables.py`, ±0.05 TWh). EU27
 55.0 TWh, middle of the report's 45–65 TWh; DE 14.5 and FR 9.6 TWh match its text
 ("around 15", "around 10"). Ireland: CSO, *Data Centres Metered Electricity Consumption
-2024* (June 2025), Table 1, 2022 = 5.27 TWh (official metered statistic; JRC 5.38). 2022
-is the base year closest to PatEx's calibration years. One level for all 27 countries
+2024* (June 2025), Table 1, 2022 = 5.27 TWh (official metered statistic; JRC 5.38). Today's
+level shapes the measured load (taken out of it) and is the floor of each country's
+horizon value; 2022 is close to the weather year 2023 of the runs. One level for all 27 countries
 from one source; national statistics disagree with it for France (SDES 2024: 4.3 TWh for
 the sites above 1 GWh/a, 4.3–6 TWh in total).
 

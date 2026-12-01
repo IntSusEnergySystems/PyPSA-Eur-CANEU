@@ -1820,6 +1820,7 @@ patex:
       2024: 68.0
       2030: 114.0
     tyndp_scenario: NT
+    in_patex_base_load: false
     share_year: 2040
   gb_load_dukes: false
   temperature_shift: {}

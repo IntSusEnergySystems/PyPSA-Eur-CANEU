@@ -8342,18 +8342,23 @@ def main(
             if data_centres is not None and patex_country and ct in data_centres.index:
                 dc_split = node_split(n.loads_t.p_set[loads_i], weights)
                 dc_today, dc_horizon = data_centres.loc[ct, ["today", "horizon"]]
+                # out of the measured load (its shape); PatEx's base load holds no
+                # data centres (user, 2026-12-01) unless in_patex_base_load
                 n.loads_t.p_set[loads_i] -= flat_load(dc_today * 1e6, dc_split, weights)
-                if dc_today >= total:
-                    raise ValueError(
-                        f"patex.data_centers {ct}: today's data centres "
-                        f"({dc_today:.2f} TWh) >= PatEx base load ({total:.2f} TWh)"
-                    )
+                in_patex = bool(dc_cfg.get("in_patex_base_load", False))
+                if in_patex:
+                    if dc_today >= total:
+                        raise ValueError(
+                            f"patex.data_centers {ct}: today's data centres "
+                            f"({dc_today:.2f} TWh) >= PatEx base load ({total:.2f} TWh)"
+                        )
+                    total = total - dc_today
                 logger.info(
                     f"PatEx data centres {ct}: today {dc_today / nyears:.2f} TWh out of "
-                    f"the measured and PatEx base load, {dc_horizon / nyears:.2f} TWh "
-                    "as flat load"
+                    "the measured load"
+                    + (" and of PatEx's base load" if in_patex else "")
+                    + f", {dc_horizon / nyears:.2f} TWh as flat load"
                 )
-                total = total - dc_today
             # residual before rescaling: same in every horizon (audit #5)
             residual = n.loads_t.p_set[loads_i].sum(axis=1)
             monthly = residual.groupby(residual.index.month).mean()

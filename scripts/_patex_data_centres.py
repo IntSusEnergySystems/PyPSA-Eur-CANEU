@@ -3,8 +3,8 @@
 Data-centre electricity as its own flat load (``patex.data_centers``).
 
 Neither PatEx nor PyPSA-Eur has data centres as a demand: today's are inside the
-measured load and inside PatEx's services electricity (calibrated on statistics that
-book them under services), and their growth is not modelled. Method (docs/energy.md,
+measured load, PatEx has no data-centre electricity (user, 2026-12-01), and their growth
+is not modelled. Method (docs/energy.md,
 "Data centres"):
 
 - EU27 total of the horizon: Commission / IEA anchors (``eu_total``, 68 TWh in 2024,
@@ -13,8 +13,9 @@ book them under services), and their growth is not modelled. Method (docs/energy
 - Split over the EU27 countries with their TYNDP 2026 shares of ``share_year``, no
   country below today's level (JRC 2022, Ireland CSO): the countries at the floor keep
   today's value, the rest of the EU total is split over the others.
-- Today's data centres are taken out of the measured load (flat) and out of the PatEx
-  base load; the horizon's are added as a flat load ``<load> data centres`` (EirGrid:
+- Today's data centres are taken out of the measured load (flat), so the base load
+  rescaled to PatEx keeps the shape of the other uses (also out of PatEx's base load
+  with ``in_patex_base_load``); the horizon's are added as a flat load ``<load> data centres`` (EirGrid:
   flat through the day and the week), both split over a country's nodes like its
   measured load.
 """

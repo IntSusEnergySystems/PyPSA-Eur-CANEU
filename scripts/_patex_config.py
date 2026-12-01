@@ -44,8 +44,9 @@ class PatexDataCenters(BaseModel):
         False,
         description="Data centres as a flat load `<node> data centres` in the EU27 PatEx "
         "countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, "
-        "`data/data_centres_today.csv`) taken out of the measured load and of PatEx's "
-        "base load, the horizon's added: EU27 total from `eu_total`, then the relative "
+        "`data/data_centres_today.csv`) taken out of the measured load (and of PatEx's "
+        "base load with `in_patex_base_load`), the horizon's added: EU27 total from "
+        "`eu_total`, then the relative "
         "growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split "
         "with the TYNDP shares of `share_year`, no country below today's level. Split "
         "over a country's nodes like its measured load. Needs `base_load`.",
@@ -60,6 +61,13 @@ class PatexDataCenters(BaseModel):
         "NT",
         description="TYNDP 2026 scenario of the growth after `eu_total` and of the "
         "country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+    )
+    in_patex_base_load: bool = Field(
+        False,
+        description="Whether PatEx's `electricity base load` holds today's data centres. "
+        "False (user, 2026-12-01: PatEx has no data-centre electricity): today's are "
+        "taken out of the measured load only (its shape), demand = PatEx base load + "
+        "horizon's data centres. True: also taken out of PatEx's base load.",
     )
     share_year: int = Field(
         2040,
@@ -134,7 +142,7 @@ class PatexConfig(BaseModel):
     data_centers: PatexDataCenters = Field(
         default_factory=PatexDataCenters,
         description="Data-centre electricity as its own flat load, today's taken out "
-        "of the base load.",
+        "of the measured load's shape.",
     )
     gb_load_dukes: bool = Field(
         False,

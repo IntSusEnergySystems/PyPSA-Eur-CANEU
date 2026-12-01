@@ -2313,7 +2313,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M); replaces `sector.bev_dsm_availability`.",
+          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M; High Flex, extrapolated past 2036); replaces `sector.bev_dsm_availability`.",
           "type": "object"
         },
         "avail_max": {
@@ -17265,7 +17265,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M); replaces `sector.bev_dsm_availability`.",
+          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M; High Flex, extrapolated past 2036); replaces `sector.bev_dsm_availability`.",
           "type": "object"
         },
         "avail_max": {

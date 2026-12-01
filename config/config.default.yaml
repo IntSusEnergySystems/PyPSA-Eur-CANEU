@@ -1652,12 +1652,12 @@ ev_flexibility:
   enable: false
   market_share:
     2020: 0.005
-    2025: 0.01
-    2030: 0.07
-    2035: 0.172
-    2040: 0.18
-    2045: 0.18
-    2050: 0.18
+    2025: 0.03
+    2030: 0.131
+    2035: 0.27
+    2040: 0.355
+    2045: 0.433
+    2050: 0.493
   avail_max:
     2020: 0.4
     2025: 0.4
@@ -1691,47 +1691,47 @@ ev_flexibility:
       cloudy_noPV: 0.0429
       work: 0.0896
     2025:
-      natural: 0.6969
-      sunny_PV: 0.0498
-      sunny_noPV: 0.0498
-      cloudy_PV: 0.0498
-      cloudy_noPV: 0.0498
-      work: 0.1039
+      natural: 0.6908
+      sunny_PV: 0.0508
+      sunny_noPV: 0.0508
+      cloudy_PV: 0.0508
+      cloudy_noPV: 0.0508
+      work: 0.106
     2030:
-      natural: 0.5054
-      sunny_PV: 0.0909
-      sunny_noPV: 0.0909
-      cloudy_PV: 0.0909
-      cloudy_noPV: 0.0909
-      work: 0.131
+      natural: 0.4652
+      sunny_PV: 0.0983
+      sunny_noPV: 0.0983
+      cloudy_PV: 0.0983
+      cloudy_noPV: 0.0983
+      work: 0.1416
     2035:
-      natural: 0.3416
-      sunny_PV: 0.1331
-      sunny_noPV: 0.1331
-      cloudy_PV: 0.1331
-      cloudy_noPV: 0.1331
-      work: 0.126
+      natural: 0.2601
+      sunny_PV: 0.1496
+      sunny_noPV: 0.1496
+      cloudy_PV: 0.1496
+      cloudy_noPV: 0.1496
+      work: 0.1415
     2040:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.237
+      sunny_PV: 0.1571
+      sunny_noPV: 0.1571
+      cloudy_PV: 0.1571
+      cloudy_noPV: 0.1571
+      work: 0.1346
     2045:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.2651
+      sunny_PV: 0.1513
+      sunny_noPV: 0.1513
+      cloudy_PV: 0.1513
+      cloudy_noPV: 0.1513
+      work: 0.1297
     2050:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.2957
+      sunny_PV: 0.145
+      sunny_noPV: 0.145
+      cloudy_PV: 0.145
+      cloudy_noPV: 0.145
+      work: 0.1243
   charging_profile_file: data/ev_charging/elia_charging_daily_profiles_local.csv
   bev_energy: 0.06
   v2g: false

@@ -57,8 +57,8 @@ PyPSA-Eur's defaults make half of the EV fleet a flexible battery (`bev_dsm_avai
 half of all EV charging can be shifted, and EVs can feed the grid. With the option:
 
 1. **Flexible share = Elia's market share** (smart charging steered by the system, V1M +
-   V2M) of the fleet, "Current commitments": 0.07 in 2030, 0.172 in 2035, 0.18 from
-   2040 (Elia's last year, 2036, held). That share of the EV demand keeps PyPSA-Eur's
+   V2M) of the fleet, "Current commitments – High Flex" extrapolated past 2036 (below):
+   0.131 in 2030, 0.27 in 2035, 0.355 in 2040, 0.493 in 2050. That share of the EV demand keeps PyPSA-Eur's
    driving profile on the `EV battery` bus behind the `BEV charger`; the charger
    (`bev_charge_rate` 11 kW) and the EV battery store are sized on that share of the
    fleet (`bev_energy` 60 kWh, Elia), with PyPSA-Eur's minimum state of charge in the
@@ -71,8 +71,9 @@ half of all EV charging can be shifted, and EVs can feed the grid. With the opti
    (low voltage with the distribution grid), shaped by Elia's daily charging curves:
    natural charging V0 (as soon as plugged in) and local smart charging V1H (home, by
    tariff and PV self-consumption, four sky × PV variants; work), weighted per horizon
-   (`charging_weights`, natural 0.51 in 2030, 0.33 from 2040; home variants equal;
-   work 0.13 / 0.12). Curves of the Elia vintage nearest to the horizon (2026, 2036),
+   (`charging_weights`, renormalised over the non-market share: natural 0.47 in 2030,
+   0.24 in 2040, 0.30 in 2050, i.e. 0.40 / 0.15 / 0.15 of the whole fleet; home variants
+   equal; work 0.14 / 0.13 / 0.12). Curves of the Elia vintage nearest to the horizon (2026, 2036),
    in each country's local time (standard time; summer time ignored, ≤ 1 h).
 3. **Plugged-in availability** of the flexible fleet: PyPSA-Eur's traffic-based shape
    with Elia's max / mean (0.40 / 0.32 until 2030, 0.48 / 0.35 from 2035) and a floor
@@ -85,18 +86,19 @@ Data: `data/ev_charging/elia_charging_daily_profiles_local.csv` (Elia's curves i
 time) and `data/ev_charging/elia_adeqflex2025/` (Elia's tables: operation-mode shares,
 availability, daily profiles, location shares), as compiled for PyPSA-Wal. The weights
 (`market_share`, `charging_weights`) are the output of `scripts/build_ev_charging_weights.py`
-(ported from PyPSA-Wal) for "Current commitments", all three modes from the same Elia
-scenario and year; `test/test_ev_flexibility.py` checks the defaults against it. Never set
-one of the two keys alone or by hand.
+(ported from PyPSA-Wal), all three modes from the same Elia scenario and year;
+`test/test_ev_flexibility.py` checks the defaults against it. Never set one of the two
+keys alone or by hand.
 
-#### Ambitious case: overlay `config/patex/ev-flex-high.yaml` (PyPSA-Wal `scen_evflex`)
+#### Market share and charging weights: Elia High Flex, extrapolated (PyPSA-Wal `scen_evflex`)
 
-Elia's most flexible case, "Current commitments – High Flex", to 2036, then extrapolated
-to 2050, generated with
-`build_ev_charging_weights.py --scenario "Current commitments - High Flex" --extrapolate --write config/patex/ev-flex-high.yaml`
-(PyPSA-Wal `docs/ev-charging-softlink.md` §4.6). Only the two weight keys change;
-availability, battery, minimum state of charge and V2G (off) stay as above, so a diff with
-the base run is the EV-flexibility sensitivity.
+Default since 2026-12-01 (user): Elia's most flexible case, "Current commitments – High
+Flex", to 2036, then extrapolated to 2050:
+`build_ev_charging_weights.py --scenario "Current commitments - High Flex" --extrapolate`
+(PyPSA-Wal `docs/ev-charging-softlink.md` §4.6). Before, the defaults were "Current
+commitments" with 2036 held (market share 0.07 / 0.172 / 0.18 / 0.18 in 2030 / 35 / 40 /
+50; the script without options). Only these two keys changed; availability, battery,
+minimum state of charge and V2G (off) did not.
 
 | Horizon | Basis | Market share | Natural (abs.) | Local (abs.) |
 |---|---|---:|---:|---:|
@@ -116,18 +118,16 @@ the base run is the EV-flexibility sensitivity.
   ≤ 0.70: an assumption (the rest stays on PV self-consumption and tariff timers, V1H).
   Sensitivity of the 2050 market share: ceiling 0.60 / 0.70 / 0.80 → 0.455 / 0.493 / 0.523
   (printed by the script).
-- **Why.** The base case holds Elia's 2036 value, so it says nothing about 2040 and 2050,
-  the S2 horizons. Other TSOs assume more system-steered charging after 2035: German NEP
+- **Why.** Holding Elia's 2036 value says nothing about 2040 and 2050, the S2 horizons. Other TSOs assume more system-steered charging after 2035: German NEP
   2037/2045 (2025 edition, first draft, Table 6) has 20-35 % of households acting on market
   prices in 2037 and 30-55 % in 2045 (EVs, heat pumps and home batteries together); TYNDP
   2024 (Scenarios Methodology Report, Jan. 2025, §7.2) makes the whole passenger fleet an
   optimised battery with 15-50 % V2G. Up to 2035 Elia matches RTE (Bilan prévisionnel 2023,
   ch. 2, p. 85: 8 % dynamically steered in 2030, 16 % in 2035).
-- **Effect.** Charger power and EV battery scale with the market share (×2.7 in 2050).
+- **Effect.** Charger power and EV battery scale with the market share (×2.7 in 2050
+  against "Current commitments").
   V2G stays off: it would be sized on the market share and is far above Elia's V2H + V2M
   (≤ 0.02).
-- **Use.** Add the overlay last, with a run name of its own (it sets none), e.g.
-  `--config 'run={"name": "<base run>-evflex"}'`.
 
 ### Rail, aviation and shipping electricity, hydrogen rail (`add_patex_transport_loads`)
 
@@ -234,7 +234,7 @@ Why:
   proxy for a private charger; Eurostat `ilc_lvho01`, 2023), varies widely: IE 90 %,
   NL 79 %, BE 77 %, FR 65 %, LU 59 %, EU 52 %, IT 41 %, DE 37 %, ES 34 %. Elia is kept
   for every country because (i) the availability only applies to the flexible share
-  (7–18 %), cars steered by an aggregator that almost certainly have a private charger
+  (13–49 %), cars steered by an aggregator that almost certainly have a private charger
   whatever the housing mix; (ii) a country correction (±0.1 on availability) is small
   next to the change from PyPSA-Eur's defaults; (iii) the flexible share is a market and
   policy assumption, not a mobility statistic; (iv) BE and NL are close in housing.

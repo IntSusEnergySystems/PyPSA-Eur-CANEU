@@ -13,9 +13,10 @@ patex:
   enable: true
   coupling_dir: ../PATEX2PYPSA/runs/levers2
 
-# EV flexibility (T16): Elia AdeqFlex 2025 "Current commitments" (defaults of the
-# section): only the market share of the EV fleet is flexible (7 % in 2030, 18 % from
-# 2040), the rest charges on Elia's curves; Elia plugged-in availability, 60 kWh, no V2G.
+# EV flexibility (T16): Elia AdeqFlex 2025 "Current commitments - High Flex", extrapolated
+# past 2036 (defaults of the section, PyPSA-Wal scen_evflex; user, 2026-12-01): only the
+# market share of the EV fleet is flexible (13 % in 2030, 36 % in 2040, 49 % in 2050), the
+# rest charges on Elia's curves; Elia plugged-in availability, 60 kWh, no V2G.
 # PHEVs not counted in the fleet (patex.phev_fleet_factor: 0, default).
 ev_flexibility:
   enable: true

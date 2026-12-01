@@ -142,6 +142,75 @@ and German measurements. (4) No cooling flexibility (building inertia, cold stor
 (5) The weather year 2013 has few hot days in north-western Europe; the 2023 cutout run
 will give another spread.
 
+### Data centres (`patex.data_centers`, user, 2026-12-01)
+
+Neither model has data centres as a demand. PyPSA-Eur's measured load holds today's;
+PatEx's services electricity holds them too (floor area × kWh/m², calibrated on energy
+statistics, which book data centres under commercial and public services), but their
+growth is not modelled: PatEx has no data-centre lever. With
+`patex.data_centers.enable` (EU27 PatEx countries; default off), the base-load block
+of `prepare_sector_network` (`scripts/_patex_data_centres.py`):
+
+1. takes today's data-centre electricity out of the measured load (flat, split over the
+   country's nodes like its measured load) and out of PatEx's `electricity base load`,
+   before the rescaling: the base load keeps its PatEx total minus today's data centres;
+2. adds the horizon's as a flat load `<node> data centres` (carrier `data centres`),
+   with the same split over nodes.
+
+The annual demand is PatEx base load − today + horizon. Same total as adding only the
+growth, but every data centre gets the flat profile, and a horizon below today's level
+cannot make a negative load.
+
+**Today's level: JRC 2022, Ireland CSO** (`data/data_centres_today.csv`). Kamiya &
+Bertoldi (2024), *Energy Consumption in Data Centres and Broadband Communication
+Networks in the EU*, JRC135926, EUR 31841 EN, doi:10.2760/706491 (CC BY 4.0), Figure 2:
+data-centre electricity per EU27 country in 2022, read from the figure's vector bars
+(the report has no table; `PATEX_PyPSA/scripts/data_centres_tables.py`, ±0.05 TWh). EU27
+55.0 TWh, middle of the report's 45–65 TWh; DE 14.5 and FR 9.6 TWh match its text
+("around 15", "around 10"). Ireland: CSO, *Data Centres Metered Electricity Consumption
+2024* (June 2025), Table 1, 2022 = 5.27 TWh (official metered statistic; JRC 5.38). 2022
+is the base year closest to PatEx's calibration years. One level for all 27 countries
+from one source; national statistics disagree with it for France (SDES 2024: 4.3 TWh for
+the sites above 1 GWh/a, 4.3–6 TWh in total).
+
+**Horizon: Commission / IEA total, TYNDP 2026 growth and country shares.**
+
+- EU27 total: 68 TWh in 2024 and 114 TWh in 2030 (European Commission, COM(2026) 500,
+  *Report on the energy efficiency of data centres in the EU*, 21 September 2026, from
+  IEA (2025) *Energy and AI*), linear between them (`eu_total`). After 2030: × the
+  relative growth of the EU27 sum of the TYNDP 2026 Scenarios (ENTSO-E / ENTSOG, draft,
+  June 2026, Energy Demand Dashboard, Energy Transition Model category "Datacenters &
+  ICT", electricity; CC BY 4.0; `data/data_centres_tyndp2026.csv`), linear between its
+  years 2030, 2035, 2040, 2050 (`tyndp_scenario`: NT; HEV / LEV only 2035 and 2040,
+  other years from NT). EU27: 114 TWh in 2030, 158 in 2035, 190 in 2040, 234 in 2050.
+- Split over the EU27 countries with their TYNDP shares of `share_year` (2040), no
+  country below today's level: those at the floor keep today's value, the rest of the
+  total goes to the others (`split_with_floor`). Countries outside the EU27 (CH, GB, NO,
+  Balkans) are not changed: the Commission total is EU27, and TYNDP has no GB or NO.
+
+**Why not TYNDP's levels as they are.** TYNDP 2026 NT (sum of the national submissions,
+largely connection pipelines) gives 220 TWh for the EU27 in 2030, about twice the
+Commission / IEA 114 TWh, and holds inconsistencies: IE 2030 = 2.0 TWh while 7.7 TWh were
+metered in 2025 (CSO), constant values for AT, HU, LV, CH (placeholders), round values for
+FR, DK equal in 2040 and 2050. The Commission's figure is the EU's official reference;
+TYNDP is the only consistent per-country set to 2050 and gives the geography and the
+later growth. 2040 shares rather than 2030 because of the 2030 inconsistencies.
+
+**Why flat.** EirGrid, *All-Island Resource Adequacy Assessment 2025–2034, Inputs &
+Assumptions for Ireland* (2025), Table 6: data-centre demand "flat throughout the day on
+the basis of analysis of consumption patterns", the same on weekdays and weekends. The
+cooling share is small (EU average PUE 1.36 in 2024, COM(2026) 500), so no temperature
+dependence.
+
+**Limits.** (1) The split over nodes follows the measured load; data centres cluster
+(Dublin, Frankfurt, Amsterdam, Paris). (2) Ireland stays at its 2022 level in 2030 (its TYNDP
+2040 share of 114 TWh is lower), 6.8 TWh in 2035, 8.2 in 2040: below its 2025 metered
+7.7 TWh until about 2037, and EirGrid expects 14.6 TWh in 2034 (press, not checked in
+the document).
+(3) No flexibility (load shifting, backup generators) and no waste heat to district
+heating. (4) TYNDP 2026 is a draft; the final edition may change the shares. (5) Today's
+level for France: JRC vs SDES (above).
+
 ## CO2 accounting rule
 
 **Process emissions come from PatEx; every other emission is computed by PyPSA-Eur from

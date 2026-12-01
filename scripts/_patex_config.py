@@ -37,6 +37,37 @@ class PatexShippingOverride(BaseModel):
     source: str = Field("", description="Source of the shares (documentation only).")
 
 
+class PatexDataCenters(BaseModel):
+    """Data-centre electricity as its own flat load (docs/energy.md)."""
+
+    enable: bool = Field(
+        False,
+        description="Data centres as a flat load `<node> data centres` in the EU27 PatEx "
+        "countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, "
+        "`data/data_centres_today.csv`) taken out of the measured load and of PatEx's "
+        "base load, the horizon's added: EU27 total from `eu_total`, then the relative "
+        "growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split "
+        "with the TYNDP shares of `share_year`, no country below today's level. Split "
+        "over a country's nodes like its measured load. Needs `base_load`.",
+    )
+    eu_total: dict[int, float] = Field(
+        default_factory=lambda: {2024: 68.0, 2030: 114.0},
+        description="EU27 data-centre electricity [TWh/a] per year, linear between the "
+        "years (Commission COM(2026) 500, from IEA 2025: 68 TWh in 2024, 114 TWh in "
+        "2030); after the last year, the relative growth of the TYNDP EU27 sum.",
+    )
+    tyndp_scenario: Literal["NT", "HEV", "LEV"] = Field(
+        "NT",
+        description="TYNDP 2026 scenario of the growth after `eu_total` and of the "
+        "country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+    )
+    share_year: int = Field(
+        2040,
+        description="TYNDP year whose country shares split the EU27 total (2040: the "
+        "2030 values hold inconsistencies, e.g. IE below today's metered level).",
+    )
+
+
 class PatexConfig(BaseModel):
     """PatEx → PyPSA-Eur demand soft-link."""
 
@@ -99,6 +130,11 @@ class PatexConfig(BaseModel):
         "of inside the rescaled base load; today's electric cooling (JRC-IDEES, weather "
         "year) is taken out of the measured load with the same profiles (audit #5b). "
         "Fallback countries keep cooling in their base load. Needs `base_load`.",
+    )
+    data_centers: PatexDataCenters = Field(
+        default_factory=PatexDataCenters,
+        description="Data-centre electricity as its own flat load, today's taken out "
+        "of the base load.",
     )
     gb_load_dukes: bool = Field(
         False,

@@ -1814,6 +1814,13 @@ patex:
   heating_efficiencies: true
   base_load: true
   cooling: false
+  data_centers:
+    enable: false
+    eu_total:
+      2024: 68.0
+      2030: 114.0
+    tyndp_scenario: NT
+    share_year: 2040
   gb_load_dukes: false
   temperature_shift: {}
   phev_fleet_factor: 0.0

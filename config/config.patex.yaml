@@ -233,6 +233,7 @@ plotting:
     rail electricity: "#7ab33a"
     aviation electricity: "#5fa3c7"
     electricity cooling: "#6fc7d9"  # PatEx soft-link: electric space cooling (audit #5b)
+    data centres: "#5b6c8f"  # patex.data_centers
     shipping electricity: "#4f7fa8"
     shipping ammonia: "#46caf0"  # patex.shipping_override
     shipping gas: "#e05b09"

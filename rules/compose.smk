@@ -278,6 +278,11 @@ def get_compose_inputs(w):
                 sector_inputs["patex_cooling_today"] = resources(
                     "patex_cooling_today.csv"
                 )
+            if cfg["patex"]["data_centers"]["enable"]:
+                sector_inputs["patex_data_centres_tyndp"] = (
+                    "data/data_centres_tyndp2026.csv"
+                )
+                sector_inputs["patex_data_centres_today"] = "data/data_centres_today.csv"
             if cfg["patex"]["temperature_shift"].get(int(horizon), 0.0):
                 # horizon's climate: shifted heat demand and cooling profiles
                 sector_inputs["hourly_heat_demand_horizon"] = resources(

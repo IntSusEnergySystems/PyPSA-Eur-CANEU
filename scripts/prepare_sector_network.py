@@ -8286,6 +8286,33 @@ def main(
                 axis=1, min_count=1
             )
 
+        # patex.data_centers: today's out of the measured load and of PatEx's base
+        # load, the horizon's as a flat load of their own (EU27 countries)
+        data_centres = None
+        dc_cfg = patex.get("data_centers") or {}
+        if dc_cfg.get("enable"):
+            from scripts._patex_data_centres import (
+                add_data_centre_load,
+                data_centre_demand,
+                flat_load,
+                node_split,
+            )
+
+            data_centres = data_centre_demand(
+                pd.read_csv(inputs.patex_data_centres_tyndp),
+                pd.read_csv(inputs.patex_data_centres_today, index_col=0)["twh"],
+                {int(y): float(v) for y, v in dc_cfg["eu_total"].items()},
+                int(current_horizon),
+                dc_cfg["tyndp_scenario"],
+                int(dc_cfg["share_year"]),
+            )
+            logger.info(
+                f"patex.data_centers {current_horizon}: EU27 "
+                f"{data_centres['horizon'].sum():.1f} TWh (today "
+                f"{data_centres['today'].sum():.1f} TWh)"
+            )
+            data_centres = data_centres * nyears
+
         def cooling_load(ct, loads_i, energy, shapes):
             """MW per load of ``loads_i``: ``energy`` [TWh] per sector × its shape."""
             return sum(
@@ -8311,6 +8338,22 @@ def main(
                     n.loads_t.p_set[loads_i] -= cooling_load(
                         ct, loads_i, today, cooling_shapes
                     )
+            dc_split = None
+            if data_centres is not None and patex_country and ct in data_centres.index:
+                dc_split = node_split(n.loads_t.p_set[loads_i], weights)
+                dc_today, dc_horizon = data_centres.loc[ct, ["today", "horizon"]]
+                n.loads_t.p_set[loads_i] -= flat_load(dc_today * 1e6, dc_split, weights)
+                if dc_today >= total:
+                    raise ValueError(
+                        f"patex.data_centers {ct}: today's data centres "
+                        f"({dc_today:.2f} TWh) >= PatEx base load ({total:.2f} TWh)"
+                    )
+                logger.info(
+                    f"PatEx data centres {ct}: today {dc_today / nyears:.2f} TWh out of "
+                    f"the measured and PatEx base load, {dc_horizon / nyears:.2f} TWh "
+                    "as flat load"
+                )
+                total = total - dc_today
             # residual before rescaling: same in every horizon (audit #5)
             residual = n.loads_t.p_set[loads_i].sum(axis=1)
             monthly = residual.groupby(residual.index.month).mean()
@@ -8355,6 +8398,10 @@ def main(
                     n,
                     loads_i,
                     cooling_load(ct, loads_i, patex_cooling, cooling_shapes_horizon),
+                )
+            if dc_split is not None:
+                add_data_centre_load(
+                    n, loads_i, flat_load(dc_horizon * 1e6, dc_split, weights)
                 )
 
     # PatEx soft-link: rail, aviation and shipping electricity and hydrogen rail

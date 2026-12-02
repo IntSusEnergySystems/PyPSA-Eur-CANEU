@@ -70,6 +70,13 @@ with α = 0.5 and T = 2050 (user, 2026-11-25), t0 the base year. Drivers:
 | industry (energy, feedstock, process emissions), ammonia production | base shares (fixed) | no: where industry sits is structure, not a lag |
 | supply (imports, domestic production by fuel) | base shares (fixed) | no |
 
+Industry solid waste (kiln and boiler fuel) is an energy-group carrier like the others;
+the bundle turns it into CO2 (`waste fuel emission`, own bus in this fork since
+2026-12-02). Its subset burned in cement and lime kilns (`solid waste kilns` →
+`waste fuel emission kilns`, not in the energy balance) keeps each country's base-year
+share of its solid waste, scaled to the EU total and capped at the country's solid waste
+(`downscale.split_subset`).
+
 ### Fuel shares: catch-up
 
 Within each total, a country's fuel share follows the EU with the rule of

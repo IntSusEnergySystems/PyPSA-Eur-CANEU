@@ -1,0 +1,20 @@
+# Climact's S2-enhanced scenario (no-regression downscaling, T38) at 2h, horizons 2030-2040 only (2050 at -98 %
+# infeasible on 2026-11-30; user, 2026-12-02), with data centres (patex.data_centers, user
+# 2026-12-02) and every develop change since 2026-11-30 (industry waste fuel CO2 bus, EV High
+# Flex, existing batteries, interconnection caps, gas retirement at 37 years). Lemaitre4.
+# Add last, after s2-enhanced-downscale-nr-eu28-2h-co2-98.yaml:
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/s2-enhanced-eu28-3h-co2-90.yaml config/patex/s2-enhanced-downscale-nr-eu28-2h-co2-98.yaml \
+#                config/patex/s2-enhanced-downscale-nr-eu28-2h-2040-dc.yaml
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-2h-2023-shift-bio-dc
+
+planning_horizons: [2030, 2035, 2040]
+
+patex:
+  data_centers:
+    enable: true
+# job size from s2-enhanced-downscale-nr-eu28-2h-co2-98.yaml (40 cores / 240000M, threads 39)

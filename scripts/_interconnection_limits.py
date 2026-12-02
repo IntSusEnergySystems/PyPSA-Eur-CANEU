@@ -6,6 +6,17 @@ Everything in usable physical capacity: AC lines × ``s_max_pu`` (0.7) + DC link
 
     cap(border, h) = factor[h] × ( base(border) + Σ ΔTYNDP(border, projects up to h) )
 
+for horizons up to ``needs_base_year`` (2030), and after it, with ``needs_file`` set (the
+needs rule, user 2026-12-02; ENTSO-E TYNDP 2024 system needs, additional to the 2030
+grid, linear from 0 in 2030 to their 2040 and 2050 values, in MW one for one):
+
+    cap(border, h)  = max( planned(border, h),
+                           planned(border, 2030) + border_multiplier × need(border, h) )
+    Σ_borders usable ≤ Σ planned(border, 2030) + budget_multiplier × Σ need(border, h)
+
+with planned = base + ΔTYNDP; a border with no need (zero or not on ENTSO-E's maps) takes
+the mean need of the modelled borders. The max keeps every TYNDP project buildable.
+
 - ``base``: usable capacity of the lines and DC links crossing the border in PyPSA-Eur's
   grid (OSM grid + the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing); their
   ``s_nom`` / ``p_nom`` is the original grid at every horizon; ``compose_network``
@@ -52,6 +63,7 @@ import pypsa
 logger = logging.getLogger(__name__)
 
 LIMIT_TYPE = "interconnection_limit"
+BUDGET_TYPE = "interconnection_budget"
 #: buses of the first country AC-connected to the second count as the second
 AREA_COUNTRY = {"GB": "IE"}
 
@@ -159,14 +171,32 @@ def base_capacity(n: pypsa.Network) -> pd.Series:
     ).groupby(level=0).sum()
 
 
+def needs_at(needs: pd.DataFrame, horizon: int, base_year: int) -> pd.Series:
+    """ENTSO-E's need per border [MW] at ``horizon``: linear from 0 in ``base_year``
+    through the table's years after it, constant after the last one."""
+    t = needs[needs["year"] > base_year]
+    by_year = t.assign(border=border_key(t).values).pivot_table(
+        index="border", columns="year", values="need_mw", aggfunc="sum").fillna(0.0)
+    by_year[base_year] = 0.0
+    by_year = by_year.reindex(sorted(by_year.columns), axis=1)
+    years = list(by_year.columns)
+    if horizon >= years[-1]:
+        return by_year[years[-1]]
+    hi = next(y for y in years if y >= horizon)
+    lo = years[years.index(hi) - 1]
+    w = (horizon - lo) / (hi - lo)
+    return (1 - w) * by_year[lo] + w * by_year[hi]
+
+
 def apply_interconnection_limits(
     n: pypsa.Network, horizon: int, cfg: dict, projects: pd.DataFrame,
     ntc: pd.DataFrame | None = None,
     base: pd.Series | None = None,
+    needs: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Write one cap per border with a line or link; return the table logged.
+    """Write one cap per border with a line or link (and, under the needs rule, one
+    budget over all of them); return the table logged.
     ``base``: the grid as built, computed before brownfield (else from ``n``)."""
-    factor = factor_at(cfg["factor"], horizon)
     if base is None:
         base = base_capacity(n)
     increase = project_increase(projects, horizon, cfg)
@@ -182,7 +212,29 @@ def apply_interconnection_limits(
         )
     table = pd.DataFrame({"base": base, "tyndp_increase": increase}).fillna(0.0)
     table = table.loc[base.index]
-    table["cap"] = factor * (table["base"] + table["tyndp_increase"])
+    table["planned"] = table["base"] + table["tyndp_increase"]
+    base_year = cfg.get("needs_base_year", 2030)
+    budget = None
+    if needs is not None and horizon > base_year:
+        # needs rule: planned grid of the base year + multiples of ENTSO-E's needs
+        start = table["base"] + project_increase(projects, base_year, cfg).reindex(
+            table.index).fillna(0.0)
+        need = needs_at(needs, horizon, base_year).reindex(table.index).fillna(0.0)
+        mean = need[need > 0].mean() if (need > 0).any() else 0.0
+        table["start"] = start
+        table["need"] = need
+        table["cap"] = pd.concat(
+            [table["planned"], start + cfg["border_multiplier"] * need.where(need > 0, mean)],
+            axis=1,
+        ).max(axis=1)
+        budget = start.sum() + cfg["budget_multiplier"] * need.sum()
+        rule = (f"needs rule, need x{cfg['border_multiplier']} per border (mean "
+                f"{mean:.0f} where none), budget {start.sum():.0f} + "
+                f"{cfg['budget_multiplier']} x {need.sum():.0f} = {budget:.0f}")
+    else:
+        factor = factor_at(cfg["factor"], horizon)
+        table["cap"] = factor * table["planned"]
+        rule = f"factor {factor}"
     if ntc is not None:
         table["ntc_2030"] = one_value(ntc, cfg["direction"]).groupby(
             border_key(ntc).values).sum().reindex(table.index)
@@ -195,53 +247,73 @@ def apply_interconnection_limits(
             sense="<=",
             constant=row["cap"],
         )
+    if budget is not None:
+        n.add(
+            "GlobalConstraint",
+            "interconnection budget",
+            type=BUDGET_TYPE,
+            carrier_attribute=",".join(table.index),
+            sense="<=",
+            constant=budget,
+        )
     logger.info(
-        f"interconnection_limits {horizon} (factor {factor}) [MW usable]:\n"
+        f"interconnection_limits {horizon} ({rule}) [MW usable]:\n"
         + table.round(0).to_string()
     )
     return table
 
 
+def _usable(n: pypsa.Network, line: pd.Index, link: pd.Index):
+    """Usable capacity of these lines and DC links: (expression of the extendable ones
+    or None, capacity of the fixed ones, existing usable capacity)."""
+    lines, links = n.lines, n.links
+    ext_line = line[lines.loc[line, "s_nom_extendable"]]
+    ext_link = link[links.loc[link, "p_nom_extendable"]]
+    # extendable components' variable covers their floor; fixed ones are constants
+    fixed = (
+        (lines.loc[line.difference(ext_line), "s_nom"]
+         * lines.loc[line.difference(ext_line), "s_max_pu"]).sum()
+        + links.loc[link.difference(ext_link), "p_nom"].sum()
+    )
+    existing = fixed + (
+        (lines.loc[ext_line, ["s_nom", "s_nom_min"]].max(axis=1)
+         * lines.loc[ext_line, "s_max_pu"]).sum()
+        + links.loc[ext_link, ["p_nom", "p_nom_min"]].max(axis=1).sum()
+    )
+    terms = []
+    if len(ext_line):
+        s_nom = n.model["Line-s_nom"]
+        terms.append(
+            (s_nom.sel({s_nom.dims[0]: ext_line})
+             * lines.loc[ext_line, "s_max_pu"].values).sum()
+        )
+    if len(ext_link):
+        p_nom = n.model["Link-p_nom"]
+        terms.append(p_nom.sel({p_nom.dims[0]: ext_link}).sum())
+    lhs = None
+    for t in terms:
+        lhs = t if lhs is None else lhs + t
+    return lhs, fixed, existing
+
+
 def add_interconnection_constraints(n: pypsa.Network) -> None:
-    """New usable capacity ≤ cap − existing usable capacity, per border."""
-    glcs = n.global_constraints[n.global_constraints.type == LIMIT_TYPE]
+    """New usable capacity ≤ cap − existing usable capacity, per border; under the
+    needs rule also over all borders together (budget)."""
+    glcs = n.global_constraints[n.global_constraints.type.isin([LIMIT_TYPE, BUDGET_TYPE])]
     if glcs.empty:
         return
     borders = crossing(n)
-    lines, links = n.lines, n.links
     for name, glc in glcs.iterrows():
-        line = borders["Line"].index[borders["Line"] == glc.carrier_attribute]
-        link = borders["Link"].index[borders["Link"] == glc.carrier_attribute]
-        ext_line = line[lines.loc[line, "s_nom_extendable"]]
-        ext_link = link[links.loc[link, "p_nom_extendable"]]
-        # extendable components' variable covers their floor; fixed ones are constants
-        fixed = (
-            (lines.loc[line.difference(ext_line), "s_nom"]
-             * lines.loc[line.difference(ext_line), "s_max_pu"]).sum()
-            + links.loc[link.difference(ext_link), "p_nom"].sum()
-        )
-        existing = fixed + (
-            (lines.loc[ext_line, ["s_nom", "s_nom_min"]].max(axis=1)
-             * lines.loc[ext_line, "s_max_pu"]).sum()
-            + links.loc[ext_link, ["p_nom", "p_nom_min"]].max(axis=1).sum()
-        )
+        keys = glc.carrier_attribute.split(",")
+        line = borders["Line"].index[borders["Line"].isin(keys)]
+        link = borders["Link"].index[borders["Link"].isin(keys)]
+        lhs, fixed, existing = _usable(n, line, link)
         if existing > glc.constant + 1e-6:
             logger.warning(
                 f"{name}: existing {existing:.0f} MW usable above the cap "
                 f"{glc.constant:.0f} MW: kept, no new capacity"
             )
-        terms = []
-        if len(ext_line):
-            s_nom = n.model["Line-s_nom"]
-            terms.append(
-                (s_nom.sel({s_nom.dims[0]: ext_line})
-                 * lines.loc[ext_line, "s_max_pu"].values).sum()
-            )
-        if len(ext_link):
-            p_nom = n.model["Link-p_nom"]
-            terms.append(p_nom.sel({p_nom.dims[0]: ext_link}).sum())
-        if not terms:
+        if lhs is None:
             continue
-        lhs = terms[0] if len(terms) == 1 else terms[0] + terms[1]
         rhs = max(glc.constant, existing) - fixed
         n.model.add_constraints(lhs, "<=", rhs, name=f"GlobalConstraint-{name}")

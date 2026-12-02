@@ -1786,6 +1786,10 @@ interconnection_limits:
     2040: 1.5
     2045: 1.5
     2050: 1.5
+  needs_file: data/interconnection_needs_tyndp2024.csv
+  needs_base_year: 2030
+  budget_multiplier: 1.5
+  border_multiplier: 2.5
   in_service_links:
     TYNDP2022_286: 500.0
   ntc_file: data/interconnection_ntc_2030.csv

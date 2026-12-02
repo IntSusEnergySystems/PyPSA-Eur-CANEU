@@ -103,16 +103,18 @@ co2_storage:
   enable: true
 
 # Cross-border capacity per border (T30, user 2026-11-09), in usable physical capacity
-# (AC x s_max_pu + DC, existing and new): <= factor x (PyPSA-Eur's grid + TYNDP 2024
-# transfer-capacity increase of the projects commissioned 2026..horizon). NTCs logged only.
+# (AC x s_max_pu + DC, existing and new). 2030: PyPSA-Eur's grid + TYNDP 2024 projects
+# commissioned 2026..2030 (factor 1.0). After 2030 (needs rule, user 2026-12-02): ENTSO-E
+# TYNDP 2024 system needs (additional to the 2030 grid, MW one for one, linear 2030 ->
+# 2040 -> 2050): per border <= max(planned grid, 2030 cap + 2.5 x need), all borders
+# together <= 2030 caps + 1.5 x sum of needs. NTCs logged only. docs/energy.md.
 interconnection_limits:
   enable: true
   factor:
     2030: 1.0
-    2035: 1.5
-    2040: 1.5
-    2045: 1.5
-    2050: 1.5
+  needs_file: data/interconnection_needs_tyndp2024.csv
+  budget_multiplier: 1.5
+  border_multiplier: 2.5
 
 # Wind and solar caps per country (T31, user 2026-11-09): offshore wind at each
 # country's offshore goal (TEN-E, January 2023) at every horizon, instead of PyPSA-Eur's

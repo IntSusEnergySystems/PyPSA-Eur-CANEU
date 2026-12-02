@@ -67,6 +67,12 @@ def get_compose_inputs(w):
             and cfg["interconnection_limits"]["ntc_file"]
             else []
         ),
+        interconnection_needs=(
+            cfg["interconnection_limits"]["needs_file"]
+            if cfg["interconnection_limits"]["enable"]
+            and cfg["interconnection_limits"]["needs_file"]
+            else []
+        ),
         offshore_wind_goals=(
             cfg["renewable_limits"]["offshore_goals_file"]
             if cfg["renewable_limits"]["enable"]

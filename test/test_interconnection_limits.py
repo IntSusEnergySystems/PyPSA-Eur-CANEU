@@ -138,3 +138,83 @@ def test_project_files_in_the_repository():
     assert not p["zone1"].isin(["OBZ", "BolEnergy"]).any()
     t = pd.read_csv(ROOT / "data" / "interconnection_ntc_2030.csv")
     assert (t["country0"] < t["country1"]).all()
+
+
+def needs():
+    """ENTSO-E needs over the 2030 grid: BE-NL 400 MW in 2040, 800 MW in 2050."""
+    return pd.DataFrame({"country0": ["BE", "BE"], "country1": ["NL", "NL"],
+                         "year": [2040, 2050], "need_mw": [400.0, 800.0]})
+
+
+def test_needs_linear_from_the_base_year():
+    from scripts._interconnection_limits import needs_at
+
+    assert needs_at(needs(), 2035, 2030)["BE-NL"] == pytest.approx(200)
+    assert needs_at(needs(), 2045, 2030)["BE-NL"] == pytest.approx(600)
+    assert needs_at(needs(), 2060, 2030)["BE-NL"] == pytest.approx(800)
+
+
+NEEDS_CFG = {**CFG, "factor": {2030: 1.0}, "needs_base_year": 2030,
+             "border_multiplier": 2.5, "budget_multiplier": 1.5}
+
+
+@pytest.mark.parametrize(
+    "horizon, cap",
+    [
+        (2030, 700 + 1000),                     # planned grid (factor 1.0)
+        (2040, max(700 + 1500, 1700 + 2.5 * 400)),  # 2030 cap + 2.5 x need
+        (2050, 1700 + 2.5 * 800),
+    ],
+)
+def test_needs_rule_border_cap(horizon, cap):
+    n = network()
+    table = apply_interconnection_limits(n, horizon, NEEDS_CFG, projects(), needs=needs())
+    assert table.loc["BE-NL", "cap"] == pytest.approx(cap)
+
+
+def test_needs_rule_keeps_planned_projects():
+    """With a small need the planned grid (project 2, 2036) stays buildable."""
+    small = needs().assign(need_mw=[10.0, 10.0])
+    table = apply_interconnection_limits(network(), 2040, NEEDS_CFG, projects(),
+                                         needs=small)
+    assert table.loc["BE-NL", "cap"] == pytest.approx(700 + 1500)
+
+
+def test_needs_rule_budget_binds():
+    """One border: the budget (2030 cap + 1.5 x need) is below the border cap
+    (2030 cap + 2.5 x need), so the solve stops at the budget."""
+    n = network()
+    apply_interconnection_limits(n, 2040, NEEDS_CFG, projects(), needs=needs())
+    budget = n.global_constraints.loc["interconnection budget", "constant"]
+    assert budget == pytest.approx(1700 + 1.5 * 400)
+    assert solve(n) == pytest.approx(budget)
+
+
+def test_border_without_need_takes_the_mean():
+    n = network()
+    n.add("Bus", "DE0 0", country="DE", carrier="AC")
+    n.add("Line", "be-de", bus0="BE0 0", bus1="DE0 0", x=0.1, s_nom=1000,
+          s_max_pu=0.7, s_nom_extendable=True, s_nom_min=1000)
+    table = apply_interconnection_limits(n, 2040, NEEDS_CFG, projects(), needs=needs())
+    assert table.loc["BE-DE", "cap"] == pytest.approx(700 + 2.5 * 400)
+    assert table.loc["BE-DE", "need"] == 0
+
+
+def test_needs_parsed_from_the_map_tooltips():
+    from scripts.update_interconnection_needs import needs as parse
+
+    tip = "Link: {}<br>Range: {}\n"
+    text = "".join(tip.format(l, r) for l, r in [
+        ("FR-GB", ">5000 MW"), ("GB-FR", "1001-2000 MW"),   # larger direction kept
+        ("BE-NLNO", "501-1000 MW"),                          # offshore node -> NL
+        ("DKE-DKW", "1-500 MW"),                             # inside DK: dropped
+        ("NI-IE", "1-500 MW"),                               # Northern Ireland -> IE
+        ("LVBO", "Offshore node")])
+    t = parse(text, total=10000).set_index(["country0", "country1"])["need_mw"]
+    assert t.to_dict() == {("FR", "GB"): 10000 - 750 - 250 - 250, ("BE", "NL"): 750}
+
+
+def test_needs_file_in_the_repository():
+    t = pd.read_csv(ROOT / "data" / "interconnection_needs_tyndp2024.csv")
+    assert set(t["year"]) == {2030, 2040, 2050}
+    assert (t["country0"] < t["country1"]).all() and (t["need_mw"] > 0).all()

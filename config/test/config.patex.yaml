@@ -37,17 +37,14 @@ import_limits:
   enable: true
   bio_imports: [biogas, bioliquids]
 
-# Cross-border capacity per border (T30, user 2026-11-09), in usable physical capacity
-# (AC x s_max_pu + DC, existing and new): <= factor x (PyPSA-Eur's grid + TYNDP 2024
-# transfer-capacity increase of the projects commissioned 2026..horizon). NTCs logged only.
+# Cross-border capacity per border (T30, needs rule after 2030), as config.patex.yaml.
 interconnection_limits:
   enable: true
   factor:
     2030: 1.0
-    2035: 1.5
-    2040: 1.5
-    2045: 1.5
-    2050: 1.5
+  needs_file: data/interconnection_needs_tyndp2024.csv
+  budget_multiplier: 1.5
+  border_multiplier: 2.5
 
 # Wind and solar caps per country (T31, user 2026-11-09): offshore wind at each
 # country's offshore goal (TEN-E, January 2023) at every horizon, instead of PyPSA-Eur's

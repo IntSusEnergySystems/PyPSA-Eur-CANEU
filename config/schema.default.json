@@ -3205,6 +3205,33 @@
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
           "type": "object"
         },
+        "needs_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "data/interconnection_needs_tyndp2024.csv",
+          "description": "ENTSO-E TYNDP 2024 system needs per border (`scripts/update_interconnection_needs.py`): cross-border capacity increases additional to the 2030 grid, 2040 and 2050. Horizons after `needs_base_year` follow the needs rule instead of `factor` (empty: `factor` at every horizon)."
+        },
+        "needs_base_year": {
+          "default": 2030,
+          "description": "Grid the needs are counted from (ENTSO-E: the 2030 grid); the needs are linear from 0 in this year to their 2040 and 2050 values.",
+          "type": "integer"
+        },
+        "budget_multiplier": {
+          "default": 1.5,
+          "description": "New usable capacity over all modelled borders, above their `needs_base_year` cap, <= this \u00d7 the sum of ENTSO-E's needs on those borders.",
+          "type": "number"
+        },
+        "border_multiplier": {
+          "default": 2.5,
+          "description": "Per border: cap = max(planned grid of the horizon, cap of `needs_base_year` + this \u00d7 ENTSO-E's need on the border); borders without a need (zero or not on ENTSO-E's maps) take the mean need of the modelled borders.",
+          "type": "number"
+        },
         "in_service_links": {
           "additionalProperties": {
             "type": "number"
@@ -17638,6 +17665,33 @@
           },
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
           "type": "object"
+        },
+        "needs_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "data/interconnection_needs_tyndp2024.csv",
+          "description": "ENTSO-E TYNDP 2024 system needs per border (`scripts/update_interconnection_needs.py`): cross-border capacity increases additional to the 2030 grid, 2040 and 2050. Horizons after `needs_base_year` follow the needs rule instead of `factor` (empty: `factor` at every horizon)."
+        },
+        "needs_base_year": {
+          "default": 2030,
+          "description": "Grid the needs are counted from (ENTSO-E: the 2030 grid); the needs are linear from 0 in this year to their 2040 and 2050 values.",
+          "type": "integer"
+        },
+        "budget_multiplier": {
+          "default": 1.5,
+          "description": "New usable capacity over all modelled borders, above their `needs_base_year` cap, <= this \u00d7 the sum of ENTSO-E's needs on those borders.",
+          "type": "number"
+        },
+        "border_multiplier": {
+          "default": 2.5,
+          "description": "Per border: cap = max(planned grid of the horizon, cap of `needs_base_year` + this \u00d7 ENTSO-E's need on the border); borders without a need (zero or not on ENTSO-E's maps) take the mean need of the modelled borders.",
+          "type": "number"
         },
         "in_service_links": {
           "additionalProperties": {

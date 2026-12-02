@@ -226,6 +226,9 @@ if __name__ == "__main__":
             if params.interconnection_limits["ntc_file"]
             else None,
             base=interconnection_base,
+            needs=pd.read_csv(inputs.interconnection_needs)
+            if params.interconnection_limits["needs_file"]
+            else None,
         )
 
     if foresight == "perfect":

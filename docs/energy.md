@@ -1177,13 +1177,20 @@ A standalone option of this fork (default off; on in `config.patex.yaml`). Every
 stated in **usable physical capacity**: AC lines × `s_max_pu` (0.7, PyPSA-Eur's N-1 proxy)
 + DC links, existing and new together:
 
-    cap(border, h) = factor[h] × ( base(border) + Σ ΔTYNDP(border, projects up to h) )
+    2030:        cap(border) = factor × planned(border, 2030)          (factor 1.0)
+    after 2030:  cap(border, h) = max( planned(border, h),
+                                       planned(border, 2030) + 2.5 × need(border, h) )
+                 Σ_borders usable(h) ≤ Σ planned(border, 2030) + 1.5 × Σ need(border, h)
+
+    planned(border, h) = base(border) + Σ ΔTYNDP(border, projects up to h)
 
 | Term | Source | Content |
 |---|---|---|
 | `base` | PyPSA-Eur's grid | lines and DC links crossing the border: OSM grid (v0.7, Feb 2026) plus the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing (`transmission_projects`); their original `s_nom` / `p_nom`, the same at every horizon; plus `in_service_links` (Greenlink, below) |
 | ΔTYNDP | TYNDP 2024 transmission projects (`data/interconnection_projects_tyndp2024.csv`, `scripts/update_interconnection_projects.py`) | transfer-capacity increase per border of each project that crosses it (internal projects excluded, below), larger of its two directions (`direction`), counted from its commissioning year |
-| `factor` | config, per horizon | 1.0 in 2030, 1.5 from 2035 (user's choice) |
+| `factor` | config, per horizon | 1.0 in 2030; used up to `needs_base_year` only when `needs_file` is set (otherwise at every horizon, the rule before 2026-12-02: 1.5 from 2035) |
+| `need` | ENTSO-E TYNDP 2024 system needs (`data/interconnection_needs_tyndp2024.csv`, `scripts/update_interconnection_needs.py`) | cross-border capacity increase that minimises system cost, additional to the 2030 grid, in MW one for one; linear from 0 in 2030 to the 2040 and 2050 values (2035 = half of 2040); a border without need takes the mean need of the modelled borders |
+| multipliers | config (`border_multiplier`, `budget_multiplier`) | 2.5 per border, 1.5 over all borders (user's choice, 2026-12-02) |
 
 Projects counted: status in planning, in permitting or under construction
 (`project_statuses: [2, 3, 4]`; "under consideration" left out); commissioned after
@@ -1256,8 +1263,8 @@ Why (user, 2026-11-09):
   HU–SK, and these caps do not bind;
 - cross-border capacity is cheap flexibility; nearly free expansion (`vopt`, up to
   20 GW per line) understates storage, demand response and backup needs, the flexibility
-  CAN asks about. 2030 follows the planned grid, later horizons may go to 1.5 × the
-  grid planned for that horizon;
+  CAN asks about. 2030 follows the planned grid; after 2030 the growth is tied to
+  ENTSO-E's own estimate of the cost-optimal grid (needs rule, below);
 - PyPSA-Wal lessons (`set_NTCs.py`): compare transfer values with usable capacity, cap
   rather than pin (pinned borders: 96–99 % loading, 12.3 bn EUR/a congestion rent in
   2050), count every element of a border.
@@ -1276,6 +1283,47 @@ here raise the planned grid by 9.8 % from today's to 2030 (215.8 → 236.9 GW us
 No ENTSO-E file reached gives 2020 NTCs (TYNDP 2020 starts in 2025, the TYNDP 2018 site
 is offline). The reference grid holds advanced projects only; ENTSO-E's system-needs
 studies give the capacity needed beyond it.
+
+**Needs rule after 2030** (user, 2026-12-02). The flat factor 1.5 had no source, and
+after 2030 it carried almost all the growth (above). There is no EU interconnection
+target after 2030 (15 % of the generation capacity importable per country by 2030,
+Regulation (EU) 2018/1999), so the reference is ENTSO-E's TYNDP 2024 system needs study
+(Infrastructure Gaps Report, version for ACER opinion, April 2025, p. 9, 17, 28): starting
+from the 2030 grid (161 GW = 126 GW in 2025 + 35 GW of projects under construction or
+advanced), +88 GW of cross-border capacity would minimise system cost in 2030, +108 GW in
+2040 and +224 GW in 2050 (including 20 GW of offshore hybrid corridors in 2040). The
+starting grid matches this model's 2030 cap (today's grid + the TYNDP projects up to 2030),
+so the needs are added to it; ENTSO-E's 2030 need is not used (2030 follows the plan).
+
+- *Per border.* ENTSO-E publishes the increases per border only as classes on the maps of
+  its System Needs Study Explorer; their segment data (`systemneeds-map-<year>.js`,
+  `data/interconnection_needs/`, README) give each link's class (larger direction), taken
+  at its middle; the links of the open class ">5000 MW" share what is left of the total
+  (2040: FI–SE and FR–GB, about 13 GW each; 2050: six links, about 10.3 GW each). Map nodes
+  → countries (offshore nodes count for their country, NI → IE, links inside a country
+  dropped). The sum reproduces the report's totals (88 / 107 / 220 GW over cross-border
+  pairs, against 88 / 108 / 224 GW with the links inside countries). On the 58 modelled
+  borders: 90 GW in 2040, 186 GW in 2050.
+- *MW one for one.* ENTSO-E's needs are transfer capacities, the model's capacities are
+  physical (AC × 0.7). On the 2030 grid the model has 1.88 × ENTSO-E's capacity (237 GW
+  against 126 GW of NTC on the modelled borders): the gap comes from loop flows and from
+  congestion inside zones, which apply to the existing grid. A MW added in the model is a
+  MW of transfer (reactances are not updated, `skip_iterations`), and most needs are new
+  HVDC and hybrid links, where both units agree; a relative conversion would turn FI–SE's
+  13 GW into 35 GW. So the needs are added in MW as they are.
+- *Budget.* New usable capacity over all modelled borders ≤ 1.5 × ENTSO-E's need on them:
+  +68 GW in 2035, +135 GW in 2040, +279 GW in 2050 above the 2030 caps (237 GW).
+- *Per border.* Cap = the 2030 cap + 2.5 × the border's need, so that the budget is spread
+  over several borders instead of the cheapest few; never below the grid planned for the
+  horizon (TYNDP projects after 2030 stay buildable). Borders without need (zero or not on
+  the maps: AT–DE, CZ–DE, GB–NO, NL–NO, LT–PL, EE–LV ... 18 in 2040) take the mean need of
+  the modelled borders with one (2.2 GW in 2040, 3.3 GW in 2050), so +5.5 GW in 2040. Sum of
+  the border caps: 399 / 562 / 726 GW in 2035 / 2040 / 2050, so both layers can bind.
+
+Caveats: the per-border needs are estimates within ENTSO-E's classes (the open class most
+uncertain); ENTSO-E's needs come from its own scenarios (National Trends, ENTSO-E area),
+not from a 100 % renewable 2040; the mean on borders without need is generous for small
+borders (FR–LU: 0.35 GW + 5.5 GW).
 
 Limits: TYNDP publishes no line ratings or coordinates per project, only the transfer-
 capacity increase: exact for DC projects (converter rating), below the physical rating

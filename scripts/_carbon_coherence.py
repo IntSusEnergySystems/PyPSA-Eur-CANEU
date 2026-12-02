@@ -40,7 +40,13 @@ CO2_CARRIERS = ("co2", "co2 stored")
 #: fuels whose CO2 intensity is set from the cost table
 FUELS = ("gas", "oil", "coal", "lignite", "methanol")
 #: other buses holding carbon the rules must not touch
-OTHER_CARBON = ("process emissions", "non-sequestered HVC", "oil primary", "co2 sequestered")
+OTHER_CARBON = (
+    "process emissions",
+    "industry waste fuel emissions",
+    "non-sequestered HVC",
+    "oil primary",
+    "co2 sequestered",
+)
 
 
 def _ports(links: pd.DataFrame) -> list[tuple[str, str]]:

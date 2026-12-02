@@ -15,6 +15,10 @@ from scripts._helpers import configure_logging, set_scenario_config
 
 logger = logging.getLogger(__name__)
 
+#: PatEx industry solid waste CO2 [MtCO2/a]: all, and the part burned in cement and
+#: lime kilns (a subset)
+WASTE_FUEL_COLUMNS = ["waste fuel emission", "waste fuel emission kilns"]
+
 if __name__ == "__main__":
     if "snakemake" not in globals():
         from scripts._helpers import mock_snakemake
@@ -79,6 +83,11 @@ if __name__ == "__main__":
         nodal_df["methane feedstock"] = nodal_df["methane"]
         # burnt liquids (PatEx only) are spread like the naphtha (chemical sites)
         nodal_df["oil for industry"] = nodal_df["naphtha"]
+        # industry solid waste CO2 (PatEx only, bundles from 2026-12-02; before, it was
+        # inside `process emission`): spread like the process emissions (kiln sites)
+        waste_cols = [c for c in WASTE_FUEL_COLUMNS if c in patex_industry]
+        for column in waste_cols:
+            nodal_df[column] = nodal_df["process emission"]
         # hydrogen is spread like its gross uses: PatEx has no chlor-alkali
         # by-product, and the net value (uses - by-product) can be negative at a
         # node or for a whole country, which would flip the signs of the split
@@ -96,7 +105,7 @@ if __name__ == "__main__":
         # the PatEx-only columns are copies above: 0 for countries without PatEx
         # data, whose gas and naphtha already hold these uses
         other_nodes = nodal_df.index.difference(patex_nodes)
-        nodal_df.loc[other_nodes, ["methane feedstock", "oil for industry"]] = 0.0
+        nodal_df.loc[other_nodes, ["methane feedstock", "oil for industry", *waste_cols]] = 0.0
 
     nodal_df.index.name = "TWh/a (MtCO2/a)"
 

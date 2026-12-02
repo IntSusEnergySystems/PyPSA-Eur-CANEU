@@ -203,8 +203,18 @@ sector:
   # CO2 separated when upgrading biogas to biomethane can be captured (biogenic, nearly
   # pure: 0.145 t/MWh of biogas) for e-fuels or storage (user, 2026-11-17; off upstream)
   biogas_upgrading_cc: true
+  # Capture where it is technically sound (user, 2026-12-02; docs/energy.md "Carbon
+  # capture options"): no capture on gas CHPs (dilute flue gas, power is 100 %
+  # renewable in PAC 2.0; CAN Europe: no CCS in the power sector), capture on the
+  # concentrated CO2 stream that biomass gasification separates anyway (FT liquids,
+  # methanol; off upstream). SMR CC stays allowed (upstream default).
+  chp:
+    fuel_cc:
+    - solid biomass
+  biomass_to_liquid_cc: true
   methanol:
     regional_methanol_demand: true
+    biomass_to_methanol_cc: true
   ammonia: regional
   # Imports (T29): PyPSA-Eur's import options on, so that every fuel PatEx imports
   # can be imported; caps from PatEx (`import_limits` above). Prices: upstream's.
@@ -268,6 +278,9 @@ plotting:
     renewable waste CHP CC: "#b49c6a"
     bio carbon in products: "#c9c9c9"
     non-modelled emissions: "#5a5a5a"  # inventory CO2 without a flow (audit #10)
+    industry waste fuel emissions: "#4d4d4d"  # industry solid waste CO2, own bus
+    industry waste fuel CC: "#262626"
+    biomass to liquid CC: "#2e8b2e"
   # no methanol map: PatEx has no methanol ships (Q14), so the methanol balance of
   # PatEx countries is empty and PyPSA's explore() fails on it
   balance_map_interactive:

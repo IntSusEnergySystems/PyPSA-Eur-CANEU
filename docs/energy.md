@@ -225,7 +225,9 @@ the fuels it supplies, with PatEx's CO2 content of each fuel** (user's rule, 202
   (fossil / bio / synthetic), DAC, sequestration. PatEx's combustion emissions are not
   passed.
 - Where PyPSA-Eur cannot burn the fuel (no carrier), its CO2 is computed at export with
-  PatEx's factor and added to process emissions: industry solid waste.
+  PatEx's factor and passed as a fixed CO2 load: industry solid waste, on its own
+  `industry waste fuel emissions` bus since 2026-12-02 (before: added to process
+  emissions; [industry.md](industry.md)).
 - PatEx feedstock (gas for ammonia and olefins) is not burnt: no combustion CO2; the CO2 it
   releases is in PatEx's process emissions.
 
@@ -504,6 +506,32 @@ emissions CC`, a cement-type unit), leaks, liming and fuel burned on platforms c
 captured that way; coke ovens should mostly go with the steel transition (Q23).
 Not included: NO's industrial processes (inventory 7.5 Mt in 2018, model 1.3–1.7 Mt:
 aluminium and ferroalloys missing from the fallback industry, TODO), a demand gap.
+
+## Carbon capture options (user, 2026-12-02)
+
+Which emitters may be fitted with capture (`config.patex.yaml`), on the axis that decides
+feasibility: the CO2 concentration of the stream and the size of the emitter, not
+"combustion vs process".
+
+| Capture unit | Setting | Allowed | Why |
+|---|---|---|---|
+| `process emissions CC` (cement, lime, other process CO2) | `industry.process_emissions_cc` (default) | yes | large point sources (kilns), concentrated flue gas, the only route for process CO2 |
+| `industry waste fuel CC` (solid waste in kilns and other industry) | follows `process_emissions_cc` | yes; non-kiln share to be capped (T41) | same stack as the calcination CO2 in kilns ([industry.md](industry.md)) |
+| `biogas to gas CC` | `sector.biogas_upgrading_cc: true` (2026-11-17) | yes | CO2 already separated by the upgrading, nearly pure |
+| `biomass to liquid CC`, `biomass-to-methanol CC` | `sector.biomass_to_liquid_cc`, `sector.methanol.biomass_to_methanol_cc: true` (off upstream) | **yes** | gasification separates the excess CO2 from the syngas anyway (acid gas removal); without capture it is vented. Large central plants. The base processes are already allowed; capture changes where the biogenic CO2 stored by PatEx's total comes from, not how much |
+| BioSNG (± CC) | `sector.biosng`, `biosng_cc: false` (upstream) | no | biomass-to-methane gasification is not commercial (GoBiGas, Gothenburg, 20 MW, stopped by Göteborg Energi on 27 March 2018) |
+| `SMR CC` | `sector.SMR_cc: true` (upstream) | yes | concentrated stream, large plants; little use expected, since electrolytic hydrogen feeds e-fuels that need the CO2 (user) |
+| `urban central gas CHP CC` | `sector.chp.fuel_cc: [solid biomass]` | **no** | dilute flue gas (~4 % CO2, highest capture cost per tonne; the model prices it with the biomass capture unit); PAC 2.0 is 100 % renewable power, and CAN Europe's CCS position states "CCS must not be used in the EU power sector" (caneurope.org/position-carbon-capture-storage, read through a search snippet on 2026-12-02, page not reachable) |
+| `urban central solid biomass CHP CC`, `waste CHP CC`, `renewable waste CHP CC`, `solid biomass / gas for industry CC` | upstream defaults, `industry.waste_to_energy_cc` | yes, size cap pending (T41) | combustion flue gas: realistic only at large plants (BECCS at Stockholm Exergi Värtaverket, 0.8 Mt/a, planned end 2028; Ørsted Asnæs + Avedøre, 0.43 Mt/a, from 2027; both company pages read 2026-12-02); PyPSA-Eur applies them to every node's whole CHP fleet or industrial fuel use, at large-plant cost. IEAGHG Technical Report 2024-03 (March 2024) calls "small-scale" industry sites up to 100,000 t CO2/a and power plants up to 100 MWe, and finds the capital share of the capture cost rising as the plant is downscaled |
+| DAC, coal CC, Allam, methanol CCGT CC, methanol reforming CC | off | no | DAC: scenario (2026-11-16); others not part of the scenario |
+
+Capture rates: 0.95 for the CHP, industry and process units (technology-data
+`biomass CHP capture`, `cement capture`), 0.9 (`sector.cc_fraction`) for SMR, waste CHP and
+renewable waste CHP CC, 0.9 for biogas, BtL and biomass-to-methanol (technology-data).
+Capture on existing plants (retrofit) is not modelled: power and CHP capture is new build
+(whole plant + capture), industrial capture an add-on to all existing demand.
+
+Open (Q16, CAN): combustion BECCS capped by plant size (default) or excluded.
 
 ## CO2 budget (open, T11)
 

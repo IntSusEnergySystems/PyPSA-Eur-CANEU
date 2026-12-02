@@ -17,13 +17,16 @@ and, for ammonia, `ind_material-production-by-material[kt]`. PatEx's materials a
 | `solid biomass`, `coal`, `low-temperature heat` | solid biomass, solid fossil (incl. coke), heat |
 | `naphtha` | fossil, bio and synthetic liquids, feedstock use (olefins, other non-energy uses) |
 | `oil for industry` (new) | same liquids, burnt (e.g. steam cracker fuel) |
-| `process emission` | process emissions of every material except olefins and ammonia, **+ CO2 of solid waste fuel** |
+| `process emission` | process emissions of every material except olefins and ammonia |
+| `waste fuel emission` (new) | CO2 of the solid waste burned in industry (PatEx factor × PatEx solid waste); `waste fuel emission kilns` = the part burned in cement and lime kilns (a subset) |
 | `process emission from feedstock` | olefin (steam cracker) process emissions |
 | `ammonia` | PatEx ammonia production [kt] × 5.166 MWh/t (LHV, `industry.MWh_NH3_per_tNH3`): an **NH3 demand** |
 | `coke`, `methanol` | 0 (see below) |
 
-- Solid waste (kiln fuel in cement, ceramics, lime…) has no carrier in PyPSA-Eur: it is
-  not supplied by the network, its CO2 (PatEx factor) is added to `process emission`.
+- Solid waste (kiln fuel in cement, ceramics, lime, chemicals, paper) has no carrier in
+  PyPSA-Eur: it is not supplied by the network, its CO2 (PatEx factor) goes to its own bus
+  (`waste fuel emission`, below). Bundles exported before 2026-12-02 had it inside
+  `process emission` (the fork reads both).
 - `coke` = 0: PatEx's solid fossil carrier already includes it.
 - `methanol` = 0: PatEx has no methanol material (it is inside "chemical-other", without
   a production figure), so its energy stays in the carriers above and PyPSA-Eur is not
@@ -78,6 +81,7 @@ urban decentral heat bus where the node has no district heating (PyPSA-Eur `add_
 SE01 in the EU28 runs). There it is served by the buildings' decentral technologies;
 the report (pypsa2html D26) gives it that bus's supply mix pro rata of its load.
 | process emissions | `add_industry` | PatEx values on the `process emissions` bus; capture decided by PyPSA |
+| industry waste fuel | `add_industry_waste_fuel_emissions` | bundle `waste fuel emission` per country, spread over the nodes like the process emissions, as a constant load on an `industry waste fuel emissions` bus per node; to `co2 atmosphere` (link of the same name) or through `industry waste fuel CC` (cost, capture rate and electricity of `process emissions CC`, i.e. `cement capture`; with `industry.process_emissions_cc`). Fallback countries: EU value × their share of the UNFCCC process emissions, as `process emission` |
 | burnt oil | `add_industry` | load `oil for industry` per node, supplied from the oil bus through a link with oil combustion CO2 (like `agriculture machinery oil`); spread over nodes like the naphtha |
 | naphtha | `add_industry` | `naphtha for industry` load (feedstock only); the olefin process emissions fix the share of its carbon released at the steam cracker (factor = olefin process CO2 / naphtha) |
 | plastics end of life, waste-to-energy | `add_industry` | see below |
@@ -96,7 +100,7 @@ recycled, landfilled) and emits nothing.
 | steam cracker CO2 | `naphtha for industry` link, port 2 | PatEx olefin process emissions (unchanged) |
 | waste burned for power and heat | store `non-sequestered HVC` per node, emptied within the year by the **waste CHPs** only (no `HVC to air`): a **must-burn** of a fixed annual amount, timing and plant capacity optimised | bundle `waste to energy fuel` [TWh] per country (PatEx non-renewable waste input to power and heat plants), spread over the nodes by population; CO2 per MWh = `waste to energy co2 / fuel` (PatEx's power-sector factor of non-renewable waste) on the waste CHP's CO2 port |
 | rest of the naphtha carbon | — | kept in products, no CO2 (logged by `add_industry`) |
-| industry waste fuel (cement kilns…) | `process emissions` | PatEx factor × PatEx solid waste (unchanged, see above) |
+| industry waste fuel (cement kilns…) | `industry waste fuel emissions` bus | PatEx factor × PatEx solid waste (see above) |
 | waste incineration without energy recovery (CRF 5.C) | — | **left out on both sides**: not in the model, not in the baseline (user, 2026-11-16) |
 
 Settings: `patex.waste_to_energy: true` with `patex.plastics_eol_co2: false` and
@@ -127,7 +131,25 @@ heat-only boilers are not reproduced, only their fuel and CO2.
 
 - **Process emissions from PatEx.** PyPSA-Eur derives them from its own industrial
   production (today's volumes), so PatEx's activity changes per material would not reach
-  it. They are CO2e with a small non-CO2 share (CH4 of olefins mostly), kept as is.
+  it. They are CO2e: PatEx computes them per gas (production × `ind-process-emission-factor`,
+  calibrated on the CRF per gas) and sums them with GWP-100 (CH4 28, N2O 265) before its
+  output `ind_emissions-by-material-by-type`, which has no gas dimension any more. The
+  non-CO2 part on this bus (ammonia and olefins are outside it) is small, mostly N2O of
+  other industries and other chemicals; it is kept as CO2 (user, 2026-12-02): negligible
+  against the cap, and conservative (a little more CO2 to remove; its capture is not
+  physical). The model's CO2 accounting is CO2 only (`co2 atmosphere`, 1990 CO2-only
+  UNFCCC baseline of the cap). Figures in the private notes. A CO2-only export would need
+  PatEx's per-gas table, which is not in the run pickle (in-memory run, or per-material
+  CO2 shares from PatEx's factors).
+- **Industry waste fuel on its own bus (user, 2026-12-02).** In a cement or lime kiln the
+  fuel CO2 (coal, waste, biomass) and the calcination CO2 leave through the same stack, so
+  one capture unit treats both (Heidelberg Materials' Brevik CCS captures from the kiln
+  stack, ~0.4 Mt/a, inaugurated 18 June 2025, Heidelberg Materials press release
+  2025-06-18): capture at the `process emissions CC` cost is right for it. But it is
+  combustion CO2 of a (mostly fossil) fuel, not process CO2: on its own bus it is reported
+  with the fossil capture (pypsa2html node `iwf_ghg`), and the part burned outside kilns
+  (ceramics, chemicals, paper: smaller, dispersed sources) can be capped apart (bundle
+  `waste fuel emission kilns`; cap pending, TODO T41).
 - **Burnt oil apart from naphtha (T24).** PyPSA-Eur's `naphtha` is chemical feedstock only:
   all its carbon goes to the steam cracker CO2 and to plastics, whose end of life emits
   nothing except PatEx's waste-to-energy (audit #2). PatEx's liquids also include oil burnt in industry (mostly

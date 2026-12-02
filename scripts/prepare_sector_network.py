@@ -4946,6 +4946,93 @@ def add_biomass(
         )
 
 
+def add_industry_waste_fuel_emissions(
+    n: pypsa.Network,
+    industrial_demand: pd.DataFrame,
+    nodes: pd.Index,
+    spatial: SimpleNamespace,
+    costs: pd.DataFrame,
+    options: dict,
+    cf_industry: dict,
+    nhours: float,
+) -> None:
+    """
+    PatEx soft-link: CO2 of the solid waste burned in industry, on its own bus.
+
+    PyPSA-Eur has no carrier for industrial solid waste (refuse-derived fuel in
+    cement and lime kilns, ceramics, chemicals, paper). The bundle passes its CO2
+    (PatEx fuel x PatEx combustion factor) as ``waste fuel emission``, and the part
+    burned in cement and lime kilns as ``waste fuel emission kilns`` (a subset). One
+    constant load per node on an ``industry waste fuel emissions`` bus, sent to
+    ``co2 atmosphere`` or, with ``industry.process_emissions_cc``, through an
+    ``industry waste fuel CC`` link: in a kiln the fuel CO2 and the calcination CO2
+    leave through the same stack, so the unit, cost and capture rate are those of
+    ``process emissions CC`` (``cement capture``). Kept apart from the process
+    emissions so that it is reported as fossil fuel combustion, and so that the
+    non-kiln share (smaller, dispersed sources) can be capped. Bundles before
+    2026-12-02 had this CO2 inside ``process emission``.
+    """
+    co2 = industrial_demand.loc[nodes, "waste fuel emission"]
+    if co2.sum() <= 0:
+        return
+    carrier = "industry waste fuel emissions"
+    if options["co2_spatial"] or options["co2_network"]:
+        buses = nodes + " " + carrier
+        locations = nodes
+        p_set = -co2.set_axis(buses) / nhours
+    else:
+        buses = pd.Index([carrier])
+        locations = pd.Index(["EU"])
+        p_set = -co2.sum() / nhours
+    n.add("Carrier", carrier)
+    n.add("Bus", buses, location=locations, carrier=carrier, unit="t_co2")
+    n.add("Load", buses, bus=buses, carrier=carrier, p_set=p_set)
+    n.add(
+        "Link",
+        buses,
+        bus0=buses,
+        bus1="co2 atmosphere",
+        carrier=carrier,
+        p_nom_extendable=True,
+        efficiency=1.0,
+    )
+    kilns = industrial_demand.loc[nodes, "waste fuel emission kilns"].sum() if (
+        "waste fuel emission kilns" in industrial_demand
+    ) else float("nan")
+    logger.info(
+        "PatEx industry waste fuel: %.2f MtCO2/a on its own bus (kilns %.2f)",
+        co2.sum() / 1e6,
+        kilns / 1e6,
+    )
+    if not cf_industry["process_emissions_cc"]:
+        return
+    electricity = (
+        costs.at["cement capture", "electricity-input"]
+        + costs.at["cement capture", "compression-electricity-input"]
+    )
+    co2_nodes = (
+        spatial.co2.df.loc[locations, "nodes"].values
+        if options["co2_spatial"] or options["co2_network"]
+        else spatial.co2.nodes
+    )
+    n.add(
+        "Link",
+        buses.str.replace(" emissions", " CC"),
+        bus0=buses,
+        bus1="co2 atmosphere",
+        bus2=co2_nodes,
+        bus3=locations if options["co2_spatial"] else "",
+        carrier="industry waste fuel CC",
+        p_nom_extendable=True,
+        capital_cost=costs.at["cement capture", "capital_cost"]
+        * options["cc_capital_cost_factor"]["cement"],
+        efficiency=1 - costs.at["cement capture", "capture_rate"],
+        efficiency2=costs.at["cement capture", "capture_rate"],
+        efficiency3=-electricity if options["co2_spatial"] else 0.0,
+        lifetime=costs.at["cement capture", "lifetime"],
+    )
+
+
 def add_industry(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -5671,6 +5758,11 @@ def add_industry(
             efficiency2=costs.at["cement capture", "capture_rate"],
             efficiency3=-efficiency3,
             lifetime=costs.at["cement capture", "lifetime"],
+        )
+
+    if "waste fuel emission" in industrial_demand:
+        add_industry_waste_fuel_emissions(
+            n, industrial_demand, nodes, spatial, costs, options, cf_industry, nhours
         )
 
     if options["ammonia"]:

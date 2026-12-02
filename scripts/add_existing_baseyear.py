@@ -1003,6 +1003,23 @@ def main(
         ),
     )
 
+    # PyPSA-Eur-CANEU `existing_batteries`: battery fleet of end 2025 as a fixed vintage
+    batteries_cfg = getattr(params, "existing_batteries", None) or {}
+    if batteries_cfg.get("enable"):
+        from scripts._existing_batteries import (
+            add_existing_batteries,
+            read_existing_batteries,
+        )
+
+        add_existing_batteries(
+            n,
+            read_existing_batteries(inputs.existing_batteries),
+            pd.read_csv(inputs.clustered_pop_layout, index_col=0),
+            baseyear=baseyear,
+            build_year=int(batteries_cfg["build_year"]),
+            lifetime=float(batteries_cfg["lifetime"]),
+        )
+
     if options["heating"]:
         existing_heating = pd.read_csv(
             inputs.existing_heating_distribution,

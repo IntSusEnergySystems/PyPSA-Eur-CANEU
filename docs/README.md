@@ -17,7 +17,7 @@ the reasons behind each choice are in the "Why" section of each sector file and 
 | Same, variant with the shares of a sister scenario's country runs (under comparison) | [downscaling_pac.md](downscaling_pac.md) |
 | S2, S2-enhanced as PatEx country runs with fitted country levers (under comparison) | [lever_fit.md](lever_fit.md) |
 | Base-year run 2025 on existing capacities, official demand, no PatEx (`existing_only`) | [existing_2025.md](existing_2025.md) |
-| Energy system (base load, CO2 intensities, CO2 budget, power, imports, nuclear, wind and solar limits, cross-border transmission, CO2 storage, waste) | [energy.md](energy.md) |
+| Energy system (base load, CO2 intensities, CO2 budget, power, imports, nuclear, existing batteries, wind and solar limits, cross-border transmission, CO2 storage, waste) | [energy.md](energy.md) |
 
 ## Rule of the link
 

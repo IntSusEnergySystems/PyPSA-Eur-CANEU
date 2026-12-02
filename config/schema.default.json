@@ -2677,6 +2677,31 @@
         }
       }
     },
+    "ExistingBatteriesConfig": {
+      "description": "Battery fleet of end 2025 as a fixed vintage of the first horizon (myopic).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream adds no existing battery. With `enable`, `add_existing_baseyear` adds the fleet of `file` per country (split over the nodes by population) as non-extendable stores, chargers and dischargers of `battery` (utility-scale) and `home battery` (residential and commercial). See docs/energy.md, 'Existing batteries'.",
+          "type": "boolean"
+        },
+        "file": {
+          "default": "data/existing_batteries/existing_batteries_2025.csv",
+          "description": "CSV with columns country, carrier (`battery`, `home battery`), e_nom_mwh, p_nom_mw (AC side); built by scripts/build_existing_batteries.py.",
+          "type": "string"
+        },
+        "build_year": {
+          "default": 2025,
+          "description": "Build year of the whole fleet (most of it built 2022-2025).",
+          "type": "integer"
+        },
+        "lifetime": {
+          "default": 15.0,
+          "description": "Years, store and inverter alike (typical Li-ion warranty). technology-data has 25 years for the store and 10 for the inverter, which would leave stores without inverters from 2035.",
+          "type": "number"
+        }
+      }
+    },
     "ExistingCapacitiesConfig": {
       "description": "Configuration for `existing_capacities` settings.",
       "properties": {
@@ -17438,6 +17463,31 @@
           "default": false,
           "description": "Vehicle-to-grid (Elia's V2M is not modelled).",
           "type": "boolean"
+        }
+      }
+    },
+    "existing_batteries": {
+      "description": "Battery fleet of end 2025 as a fixed vintage of the first horizon (myopic).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream adds no existing battery. With `enable`, `add_existing_baseyear` adds the fleet of `file` per country (split over the nodes by population) as non-extendable stores, chargers and dischargers of `battery` (utility-scale) and `home battery` (residential and commercial). See docs/energy.md, 'Existing batteries'.",
+          "type": "boolean"
+        },
+        "file": {
+          "default": "data/existing_batteries/existing_batteries_2025.csv",
+          "description": "CSV with columns country, carrier (`battery`, `home battery`), e_nom_mwh, p_nom_mw (AC side); built by scripts/build_existing_batteries.py.",
+          "type": "string"
+        },
+        "build_year": {
+          "default": 2025,
+          "description": "Build year of the whole fleet (most of it built 2022-2025).",
+          "type": "integer"
+        },
+        "lifetime": {
+          "default": 15.0,
+          "description": "Years, store and inverter alike (typical Li-ion warranty). technology-data has 25 years for the store and 10 for the inverter, which would leave stores without inverters from 2035.",
+          "type": "number"
         }
       }
     },

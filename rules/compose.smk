@@ -111,6 +111,13 @@ def get_compose_inputs(w):
             and horizon == horizons[0]
             else []
         ),
+        existing_batteries=(
+            cfg["existing_batteries"]["file"]
+            if cfg["existing_batteries"]["enable"]
+            and foresight != "overnight"
+            and horizon == horizons[0]
+            else []
+        ),
         heating_stock_shares=(
             cfg["heating_stock"]["shares_file"]
             if cfg["heating_stock"]["enable"]
@@ -407,6 +414,7 @@ rule compose_network:
         nuclear_fleet=config_provider("nuclear_fleet"),
         existing_only=config_provider("existing_only"),
         existing_lifetime=config_provider("existing_lifetime"),
+        existing_batteries=config_provider("existing_batteries"),
         heating_stock=config_provider("heating_stock"),
     script:
         scripts("compose_network.py")

@@ -12,6 +12,7 @@ See the docs for more details: https://pypsa-eur.readthedocs.io/en/latest/valida
 import scripts._co2_storage_config  # noqa: F401
 import scripts._distribution_grid_config  # noqa: F401
 import scripts._ev_flexibility_config  # noqa: F401
+import scripts._existing_batteries_config  # noqa: F401
 import scripts._existing_lifetime_config  # noqa: F401
 import scripts._existing_only_config  # noqa: F401
 import scripts._heating_stock_config  # noqa: F401

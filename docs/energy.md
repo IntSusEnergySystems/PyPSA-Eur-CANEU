@@ -821,6 +821,82 @@ Ember), not from the closure rule. Code: `estimate_date_out` in
 `scripts/add_existing_baseyear.py`, `scripts/_existing_lifetime_config.py`; the log line
 `existing_lifetime: closure age without DateOut ...` gives the units and GW concerned.
 
+## Existing batteries (`existing_batteries`, user, 2026-12-02)
+
+A standalone option of this fork (works without PatEx; default off; on in
+`config.patex.yaml`). Upstream adds no existing battery: `add_existing_baseyear` drops
+powerplantmatching's `Battery` rows, so in a myopic run every battery of 2030 was built
+new. With the option, the stationary fleet of end 2025
+(`data/existing_batteries/existing_batteries_2025.csv`, built by
+`scripts/build_existing_batteries.py`, sources in `data/existing_batteries/README.txt`)
+enters the first horizon as a fixed vintage, like the other technologies.
+
+**Model.** Per country and carrier, `battery` (utility-scale, AC bus) and `home battery`
+(residential and commercial, low-voltage bus), split over the nodes by population
+(`pop_layout.csv`). For each node the extendable store, charger and discharger of the
+base year are copied into a non-extendable `-2025` vintage: store `e_nom` = energy,
+charger `p_nom` = power, discharger `p_nom` = power / efficiency (the power on the AC
+side, the ratio that `add_battery_constraints` imposes on new batteries). Build year 2025,
+lifetime 15 years for store and inverter alike (`existing_batteries.lifetime`, a typical
+Li-ion warranty; technology-data has 25 years for the store and 10 for the inverter,
+which would leave the stores without inverters from 2035). The fleet is there in 2030
+and 2035 and gone in 2040. Code: `scripts/_existing_batteries.py`,
+`scripts/_existing_batteries_config.py`; log line `existing_batteries: <carrier> ... GWh /
+... GW`.
+
+**Energy.**
+- EU total and top markets: SolarPower Europe (SPE), *EU Battery Storage Market Review
+  2025* (28 January 2026): EU fleet end 2025, all segments, 77.3 GWh (Fig. 6); DE 33 %,
+  IT 24 %, BG, NL, ES 4 % each (Fig. 10); UK "nearing 16 GWh" (Box 1, used for GB). The
+  same figures as the 2025 column of the reports ([reporting.md](reporting.md)).
+- National statistics for the rest of the EU (31 % = 24.0 GWh) where they exist: PL
+  (Agencja Rynku Energii, end 2025), LU (ILR statistical report 2025), SE (Statistics
+  Sweden TAB6631, grid-connected batteries 2025, updated 2026-10-08), AT (FH Technikum
+  Wien for BMWET, PV storage *end 2024*: no 2025 edition yet, a lower bound), FR (RTE,
+  *Annual electricity review 2025*, p. 50: 1.6 GW at 31 December 2025, 140 MW of it
+  diffuse), FI (Fingrid, 24 February 2026: ~980 MW of systems ≥ 1 MW + ~70 MW smaller),
+  IE (Government of Ireland, late 2025: "over 800 MW of grid-scale battery storage").
+- The remainder of the 24.0 GWh is split over the other modelled EU countries (BE CZ DK EE
+  GR HR HU LT LV PT RO SI SK) by grid-connected PV capacity end 2025 (IRENA 2026,
+  `data/renewable_capacities_2025.csv`): about 60 % of the European fleet is
+  residential and commercial storage installed with PV. Cyprus and Malta, in SPE's EU but
+  not modelled, are neglected.
+- Outside the EU: GB from SPE (16 GWh), CH from Swissolar, *Batteriemonitor 2026* (home
+  storage 2,461 MWh; ≥ 135 MWh in front of the meter), NO 0 (no public register).
+
+**Segment** (share in `battery`): DE 16 % (Marktstammdatenregister: home storage about
+80 % of the energy at end 2025, commercial 4 % in mid-2025); IT 38.6 % (Terna Gaudì,
+stand-alone 6,901 of 17,857 MWh at 31 December 2025); GB 11 of 16 GWh grid-scale (Modo
+Energy, Q4 2025); national figures as published (SE: class < 1 MWh as `home battery`);
+others 41 %, SPE's European utility-scale share of 2025 (*European Battery Market Outlook
+2026-2030*, June 2026, Fig. 9).
+
+**Power** (energy / duration where only one is published):
+- `home battery` 2.0 h: Marktstammdatenregister, additions 2025 (≤ 30 kW: 5.8 GWh /
+  2.9 GW; 30 kW-1 MW: 0.243 GWh / 0.124 GW) and Italy's PV-coupled fleet end 2025
+  (10,956 MWh / 5,497 MW).
+- `battery`: DE 1.87 h (additions 2025 > 1 MW, 1.244 GWh / 0.667 GW); IT 3.85 h
+  (stand-alone fleet, 6,901 MWh / 1,792 MW); GB 1.62 h (Modo, 11 GWh / 6.8 GW); SE as
+  published (899 MWh / 898 MW above 1 MWh); FR and FI 1.0 h, the Swedish ratio, for
+  fleets serving system services (RTE: "still limited to the provision of system
+  services"); IE 1.1 h (EirGrid, February 2026: > 1 GW, about 1,100 MWh); 2.0 h
+  elsewhere.
+
+| | GWh | GW |
+|---|---|---|
+| `battery` (28 countries) | 36.7 | 20.1 |
+| `home battery` | 59.2 | 29.6 |
+| total (EU 77.3 + GB 16.0 + CH 2.6) | 95.9 | 49.7 |
+
+**Checks and limits.** DE (25.5 GWh by SPE) matches the Marktstammdatenregister stock
+(25.5 GWh usable, ~16 GW, end 2025); IT (18.6 GWh) is 4 % above Gaudì (17.9 GWh). The
+PV split is a proxy: it gives CZ 1.1 GWh against ~2.3 GWh estimated by Aurora Energy
+Research (November 2025), PT 1.7 GWh against ~20 MW of batteries reported by APREN for end
+2025 (trade press, unverified), RO 1.6 GWh / 0.8 GW against ~0.6 GW / 1.1 GWh
+(Transelectrica via trade press, date uncertain). AT has no utility-scale batteries in the
+data (only an unverified ministry figure of ~1.1 GW). Most of these are small against the
+model's battery build-out; replace them as official 2025 statistics appear.
+
 ## Wind and solar capacity limits (`renewable_limits`, T31)
 
 A standalone option of this fork (default off; on in `config.patex.yaml`). Three rules,

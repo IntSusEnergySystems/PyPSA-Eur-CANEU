@@ -74,6 +74,13 @@ ev_flexibility:
 existing_lifetime:
   enable: true
 
+# stationary battery fleet of end 2025 (SolarPower Europe EU total and top markets,
+# national statistics, rest by PV capacity; durations from MaStR, Terna Gaudi, Modo) as a
+# fixed vintage in the first horizon, store and inverter 15 years (user, 2026-12-02;
+# docs/energy.md "Existing batteries")
+existing_batteries:
+  enable: true
+
 # Nuclear (T34): one link per reactor from data/nuclear_fleet.csv (official sources),
 # no duplicate generators; one 10-year extension unless the official end date is
 # already an extension; gone within 4 years of its end; 50 years where no official end

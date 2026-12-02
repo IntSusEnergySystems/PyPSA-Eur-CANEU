@@ -400,6 +400,7 @@ rule compose_network:
         ev_flexibility=config_provider("ev_flexibility"),
         nuclear_fleet=config_provider("nuclear_fleet"),
         existing_only=config_provider("existing_only"),
+        existing_lifetime=config_provider("existing_lifetime"),
         heating_stock=config_provider("heating_stock"),
     script:
         scripts("compose_network.py")

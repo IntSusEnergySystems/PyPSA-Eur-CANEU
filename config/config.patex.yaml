@@ -67,6 +67,13 @@ industry:
 ev_flexibility:
   enable: true
 
+# existing gas units without a reported closure year retire at 37 years, the observed
+# global average age of retired gas-fired units (Tong et al. 2019, Nature 572, Methods),
+# instead of upstream's 25-year technical lifetime of a new plant (user, 2026-12-02;
+# docs/energy.md "Existing fossil plants: closure age")
+existing_lifetime:
+  enable: true
+
 # Nuclear (T34): one link per reactor from data/nuclear_fleet.csv (official sources),
 # no duplicate generators; one 10-year extension unless the official end date is
 # already an extension; gone within 4 years of its end; 50 years where no official end

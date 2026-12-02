@@ -2750,6 +2750,23 @@
         }
       }
     },
+    "ExistingLifetimeConfig": {
+      "description": "Age at which `add_existing_baseyear` retires a plant that has no `DateOut`.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream gives a plant of `powerplants.csv` without `DateOut` the closure year `DateIn` + the cost lifetime of its technology (CCGT, OCGT: 25 years, the technical lifetime of a new plant) and drops it once that year is past; 99.8 % of the gas units have no `DateOut`. With `enable`, the lifetimes below replace the cost lifetime for that estimate only (new plants keep the cost lifetime).",
+          "type": "boolean"
+        },
+        "lifetime": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Years by carrier (`CCGT`, `OCGT`, `coal`, `lignite`, `oil`, `nuclear`, `urban central solid biomass CHP`). Default: gas units 37 years, the observed global average age of retired gas-fired units (Tong et al. 2019, Nature 572, 373-377, Methods).",
+          "type": "object"
+        }
+      }
+    },
     "ExistingOnlyConfig": {
       "description": "Base-year run (e.g. 2025) with today's capacities only (user, 2026-11-23).",
       "properties": {
@@ -17387,6 +17404,23 @@
           "default": false,
           "description": "Vehicle-to-grid (Elia's V2M is not modelled).",
           "type": "boolean"
+        }
+      }
+    },
+    "existing_lifetime": {
+      "description": "Age at which `add_existing_baseyear` retires a plant that has no `DateOut`.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream gives a plant of `powerplants.csv` without `DateOut` the closure year `DateIn` + the cost lifetime of its technology (CCGT, OCGT: 25 years, the technical lifetime of a new plant) and drops it once that year is past; 99.8 % of the gas units have no `DateOut`. With `enable`, the lifetimes below replace the cost lifetime for that estimate only (new plants keep the cost lifetime).",
+          "type": "boolean"
+        },
+        "lifetime": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Years by carrier (`CCGT`, `OCGT`, `coal`, `lignite`, `oil`, `nuclear`, `urban central solid biomass CHP`). Default: gas units 37 years, the observed global average age of retired gas-fired units (Tong et al. 2019, Nature 572, 373-377, Methods).",
+          "type": "object"
         }
       }
     },

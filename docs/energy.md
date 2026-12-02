@@ -752,6 +752,47 @@ Sizewell C is not under construction in PRIS. Uncertain end dates: Spain's Ascó
 Vandellòs II (no official date, default lifetime used), Belgium (2003 law repealed in May
 2025; legal end date 2035, 2037 or 2045 in a draft, 2035 kept), Romania's licences.
 
+## Existing fossil plants: closure age (`existing_lifetime`, user, 2026-12-02)
+
+A standalone option of this fork (works without PatEx; default off; on in
+`config.patex.yaml` and `config.existing2025.yaml`). Upstream's `add_existing_baseyear`
+dates the closure of a plant of `powerplants.csv` without `DateOut` at `DateIn` + the
+cost lifetime of its technology, and drops it once that year is past. For gas that
+lifetime is 25 years (CCGT and OCGT in technology-data, from the Danish Energy Agency
+catalogue): the technical lifetime of a *new* plant, not the age at which plants close.
+Only 11 of the 7 027 gas units of powerplantmatching (7 GW) have a `DateOut`, so for gas
+the rule alone decides the fleet. With the option, `existing_lifetime.lifetime` replaces
+the cost lifetime for that estimate only (new plants keep the cost lifetime; reported
+`DateOut` kept): CCGT and OCGT 37 years.
+
+**Why 37 years.** Tong et al. (2019), "Committed emissions from existing energy
+infrastructure jeopardize 1.5 °C climate target", *Nature* 572, 373-377, Methods: the
+global average age of retired gas-fired units is 37.1 years (coal 35.9, oil 33.9),
+from unit-level data. Other observed values are higher (US EIA, Today in Energy,
+13 Dec 2011: retired gas units 48 years on average). The European fleet confirms that
+gas plants run well past 25 years: Ember counts 231-243 GW of gas capacity every year
+from 2015 to 2025 (EU27 + GB NO CH), while powerplantmatching has 20 GW commissioned in
+the 1970s still listed.
+
+Gas fleet of the 28 modelled countries from powerplantmatching (GW, CCGT + OCGT, units
+in service in the year):
+
+| closure age | 2025 | 2030 | 2035 | 2040 |
+|---|---|---|---|---|
+| 25 years (upstream) | 151 | 108 | 57 | – |
+| **37 years** | **189** | **185** | **154** | **123** |
+| 40 years | 192 | 187 | 170 | 145 |
+| none (no retirement) | 225 | 224 | 219 | – |
+| Ember 2025 (statistics) | 243 | | | |
+
+Even without any retirement the database misses ~18 GW of gas units against Ember (small
+units, gas CHP). Coal and lignite are hardly affected (71 % of the units have a reported
+`DateOut`, national phase-outs). Biomass and oil plants keep the cost lifetime: their gap
+to statistics comes from units missing in the database (biomass 25 GW listed vs 38 GW in
+Ember), not from the closure rule. Code: `estimate_date_out` in
+`scripts/add_existing_baseyear.py`, `scripts/_existing_lifetime_config.py`; the log line
+`existing_lifetime: closure age without DateOut ...` gives the units and GW concerned.
+
 ## Wind and solar capacity limits (`renewable_limits`, T31)
 
 A standalone option of this fork (default off; on in `config.patex.yaml`). Three rules,

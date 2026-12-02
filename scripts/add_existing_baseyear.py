@@ -169,6 +169,30 @@ def add_existing_renewables(
     df_agg["resource_class"] = df_agg["resource_class"].fillna(0)
 
 
+def estimate_date_out(
+    df: pd.DataFrame,
+    cost_lifetime: pd.Series,
+    lifetime_overrides: dict[str, float] | None = None,
+) -> pd.Series:
+    """``DateOut`` of each plant, estimated as ``DateIn`` + lifetime where missing.
+
+    The lifetime is the cost data's (the technical lifetime of a new plant), or
+    30 years for a carrier without one. PyPSA-Eur-CANEU ``existing_lifetime``:
+    ``lifetime_overrides`` (years by carrier, e.g. the observed closure age of gas
+    units) replaces it for this estimate only. A reported ``DateOut`` is kept.
+    """
+    lifetime = df.Fueltype.map(cost_lifetime)
+    if lifetime_overrides:
+        lifetime = df.Fueltype.map(lifetime_overrides).combine_first(lifetime)
+        estimated = df.DateOut.isna() & df.Fueltype.isin(list(lifetime_overrides))
+        logger.info(
+            "existing_lifetime: closure age without DateOut "
+            f"{lifetime_overrides} for {estimated.sum()} units, "
+            f"{df.loc[estimated, 'Capacity'].sum() / 1e3:.1f} GW"
+        )
+    return df.DateOut.combine_first(df.DateIn + lifetime.fillna(30))
+
+
 def add_power_capacities_installed_before_baseyear(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -183,9 +207,13 @@ def add_power_capacities_installed_before_baseyear(
     solar_rooftop_ratio: float | pd.Series = 0.5,
     capacity_overrides: pd.DataFrame | None = None,
     use_plant_efficiencies: bool = False,
+    lifetime_overrides: dict[str, float] | None = None,
 ) -> None:
     """
     Add power generation capacities installed before base year.
+
+    ``lifetime_overrides`` (``existing_lifetime.lifetime``): years by carrier that
+    replace the cost lifetime when a plant has no ``DateOut``.
 
     ``use_plant_efficiencies`` (``existing_only.plant_efficiencies``): fossil plants
     take the capacity-weighted efficiency of their plants (powerplantmatching) per
@@ -261,10 +289,8 @@ def add_power_capacities_installed_before_baseyear(
     )
     df_agg.dropna(subset="DateIn", inplace=True)
 
-    # Estimate missing DateOut
-    df_agg["DateOut"] = df_agg.DateOut.combine_first(
-        df_agg.DateIn + df_agg.Fueltype.map(costs.lifetime).fillna(30)
-    )
+    # Estimate missing DateOut (PyPSA-Eur-CANEU: `existing_lifetime` overrides)
+    df_agg["DateOut"] = estimate_date_out(df_agg, costs.lifetime, lifetime_overrides)
 
     # include renewables in df_agg
     add_existing_renewables(
@@ -969,6 +995,11 @@ def main(
         use_plant_efficiencies=bool(
             (getattr(params, "existing_only", None) or {}).get("enable")
             and params.existing_only.get("plant_efficiencies")
+        ),
+        lifetime_overrides=(
+            dict(params.existing_lifetime["lifetime"])
+            if (getattr(params, "existing_lifetime", None) or {}).get("enable")
+            else None
         ),
     )
 

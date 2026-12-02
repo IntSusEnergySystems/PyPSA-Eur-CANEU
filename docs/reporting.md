@@ -1,0 +1,120 @@
+# Reports: the "2025 statistics" column
+
+User request (2026-12-02): the pypsa2html charts that compare horizons start with today's
+system, from statistics, before the modelled horizons. pypsa2html (`can-climact` branch)
+reads a long table in its `summary.csv` format through `model.reference` (`year`, `file`,
+`label`) and draws that year first, shaded and labelled "statistics", with the sources
+under the chart. Only the tables in the file get the column; costs, prices, dispatch,
+self-sufficiency stay on the modelled horizons.
+
+Build (PATEX_PyPSA, in the PyPSA-Eur pixi env with `PYTHONPATH=<pypsa2html>/src`):
+
+    python ../PATEX2PYPSA/PATEX_PyPSA/scripts/build_statistics_2025.py \
+        results/<run>/pypsa2html.yaml <existing-2025 pypsa2html.yaml> \
+        resources/<run>/powerplants.csv data/statistics_2025 \
+        results/<run>/statistics_2025.csv --check <ember_gap.csv>
+    python ../PATEX2PYPSA/PATEX_PyPSA/scripts/pypsa2html_config.py . <run> \
+        results/<run>/pypsa2html.yaml --reference results/<run>/statistics_2025.csv
+
+Data: `data/statistics_2025/` (untracked; `README.txt` lists source, edition, date and
+licence of each file).
+
+## What each chart gets
+
+| Chart (pypsa2html table) | 2025 value | Year of the data |
+|---|---|---|
+| Capacities, key-figures capacity panels (`capacity.power`, `network_capacity.power`) | existing fleet of the base-year network `existing-2025-eu28-bz-3h-2023` (rows of power generation only: PV, wind, hydro, nuclear, gas, coal, lignite, oil, CHP); gas re-dated from `powerplants.csv` with the 37-year closure age ([energy.md](energy.md), `existing_lifetime`) | end 2025 (IRENA 2026 for wind and PV) |
+| Storage panels (`network_capacity.storage`, `capacity.storage`) | pumped hydro and reservoirs from the same network; batteries from SolarPower Europe | end 2025 |
+| Electricity mix (`balance.electricity`) | Ember yearly electricity data, Europe file: generation by source, net imports | 2025 |
+| Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
+| CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
+
+Groups (EU, all countries) are sums of their countries, only where every member has the
+table; batteries are never summed (most countries unknown).
+
+**Why the existing-2025 network for capacities** (user, 2026-12-02): the bars then use the
+same technology groups and ratings as the scenario columns, and show the fleet the first
+horizon builds on. The gap to statistics is checked against Ember 2025 capacities
+(country x group, `--check`; gaps above 5 % and 0.1 GW flagged).
+
+**Check against Ember 2025** (GW, 28 countries, gas at 37 years):
+
+| group | network | Ember 2025 | gap | countries > 5 % |
+|---|---|---|---|---|
+| Solar | 393.4 | 397.0 | -0.9 % | 4 |
+| Wind | 280.7 | 281.9 | -0.4 % | 1 |
+| Nuclear | 105.1 | 104.2 | +0.9 % | 3 |
+| Coal and lignite | 94.6 | 90.1 | +5.0 % | 14 (DE +24 %, PL -25 %, IT -76 %) |
+| Gas | 189.1 | 242.8 | -22.1 % | 22 |
+| Hydro incl. pumped storage | 200.2 | 184.6 | +8.5 % | 21 |
+| Bioenergy | 14.9 | 38.2 | -60.9 % | 22 |
+| Other fossil (oil, waste) | 31.0 | 33.5 | -7.2 % | 24 |
+
+Wind, solar and nuclear agree. Gas, bioenergy and oil fall short because
+powerplantmatching misses units (even with no retirement it lists 225 GW of gas, 25 GW of
+biomass); coal differs by country in both directions (not yet checked plant by plant);
+Ember's hydro capacity seems to include pumped storage in some countries (AT) only.
+
+## Mappings
+
+**Electricity generation** (Ember source → carrier read by the mix): Solar → solar,
+Onshore / Offshore wind → onwind / offwind-ac, Hydro → hydro, Nuclear, Bioenergy → biomass, Gas → CCGT, Hard coal → coal, Lignite → lignite,
+Other fossil (oil, non-renewable waste) and Other renewables (geothermal, marine) → "Other";
+net imports → the import slice.
+
+**Final energy** (TWh, net calorific values). Sectors as in PyPSA-Eur: aviation and
+shipping = domestic + international bunkers (the model's kerosene for aviation and
+shipping cover both); rail separate; road electricity = EVs (`bev_fe`, the model's EV
+charging).
+
+| Eurostat `nrg_bal` | sector |
+|---|---|
+| FC_IND_E | industry |
+| FC_TRA_ROAD_E, FC_TRA_PIPE_E, FC_TRA_NSP_E | domestic transport |
+| FC_TRA_RAIL_E | rail |
+| FC_TRA_DAVI_E + INTAVI | aviation |
+| FC_TRA_DNAVI_E + INTMARB | maritime |
+| FC_OTH_HH_E, FC_OTH_CP_E, FC_OTH_NSP_E | residential and tertiary |
+| FC_OTH_AF_E, FC_OTH_FISH_E | agriculture |
+| FC_NE | non-energy |
+
+| Eurostat `siec` | carrier |
+|---|---|
+| E7000 | electricity (road: EV) |
+| H8000 | network heat |
+| G3000, R5300 (biogases) | network gas |
+| O4000XBIO, R5210P/B, R5220P/B, R5230P/B, R5290 (liquid biofuels) | liquid fuels |
+| C0000X0350-0370, C0350-0370, P1000, S2000 | coal |
+| R5110-5150_W6000RI, R5160, W6100_6220, W6210 | solid biomass and waste |
+| RA410 | solar thermal |
+| RA600, RA200 | ambient heat (heat pumps, geothermal) |
+
+The mapped carriers cover Eurostat's TOTAL of each balance within 0.5 TWh per country.
+GB (DUKES 1.1, ktoe, gross calorific values): net = 0.95 x gross for coal, manufactured
+fuels, petroleum products and bioenergy, 0.90 for natural gas (DUKES Annex A: net values
+about 5 % below gross for solid and liquid fuels, 10 % for gases); "Air" contains
+international aviation (13.5 Mtoe in 2024, far above domestic flights); marine bunkers
+from the supply block; bioenergy in transport = liquid biofuels; bioenergy elsewhere
+(includes heat pumps and solar heat, DUKES note 3) = solid biomass. CH (BFE T17, TJ):
+households and services → residential and tertiary; "statistische Differenz inkl.
+Landwirtschaft" → agriculture; jet fuel sales (incl. international flights) → aviation;
+rail and road electricity split; "übrige erneuerbare" → ambient heat in buildings and
+industry (mostly heat pumps), liquid fuels in transport; no non-energy use in the BFE
+final consumption.
+
+**CO2 by sector** (Mt, CO2 only): power and heat CRF 1.A.1.a; other energy industries
+1.A.1.b + 1.A.1.c + fugitive 1.B; industry fuels 1.A.2; land transport 1.A.3.b + c + e;
+aviation 1.A.3.a + bunkers 1.D.1.a; maritime 1.A.3.d + 1.D.1.b; residential and
+tertiary 1.A.4.a + b + 1.A.5; agriculture 1.A.4.c; industrial processes 2. Not shown:
+CRF 3, 4 (LULUCF), 5, and the biogenic CO2 flows of the model (`bmc_ghg`), which have no
+inventory counterpart. Note: the model books refinery fuel under industry, the inventory
+under 1.A.1.b.
+
+## Open
+
+- Battery fleet per country: SolarPower Europe (European Battery Market Outlook
+  2026-2030) gives only the European total (101 GWh at end 2025) and the shares of the
+  top markets (DE 25 %, IT 18 %, UK 17 %, BG 3 % of the fleet); other countries have no
+  2025 battery value, and no discharge power (GW).
+- Year mix: generation 2025 (Ember), final energy and CO2 2024 (latest official year);
+  the column is labelled 2025.

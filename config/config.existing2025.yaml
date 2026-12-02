@@ -109,6 +109,13 @@ co2_budget:
 electricity:
   transmission_limit: v1.0
 
+# existing gas units without a reported closure year retire at 37 years, the observed
+# global average age of retired gas-fired units (Tong et al. 2019, Nature 572, Methods),
+# instead of upstream's 25-year technical lifetime of a new plant (user, 2026-12-02;
+# docs/energy.md "Existing fossil plants: closure age")
+existing_lifetime:
+  enable: true
+
 # same reactors as the PatEx runs (official table, IAEA PRIS / national end dates)
 nuclear_fleet:
   enable: true

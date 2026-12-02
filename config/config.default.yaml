@@ -1736,6 +1736,13 @@ ev_flexibility:
   bev_energy: 0.06
   v2g: false
 
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_lifetime_cf
+existing_lifetime:
+  enable: false
+  lifetime:
+    CCGT: 37.0
+    OCGT: 37.0
+
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_only_cf
 existing_only:
   enable: false

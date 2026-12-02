@@ -45,13 +45,22 @@ and, for ammonia, `ind_material-production-by-material[kt]`. PatEx's materials a
   < 1e-5 TWh in every column. The ledger checks the NH3 load against the bundle.
   Fallback countries: the same split (their own ammonia production, PyPSA-Eur's USGS
   data, on PatEx's EU production trend; energy and CO2 per tonne of PatEx's EU route).
-- **Urea and PatEx's ammonia CO2 (talking point for Climact, Q21).** PatEx's ammonia
-  process CO2 per MWh of feedstock gas is above the carbon natural gas contains
-  (0.20 tCO2/MWh), and PatEx also books urea application CO2 in agriculture (3H), as the
-  inventory does with a 2.B.1 figure *net* of the CO2 bound in urea. PatEx's plant-side
-  figure looks gross, so the urea carbon would be counted twice within PatEx. With the optimised route this no longer
-  enters the model: PyPSA-Eur's reforming emits the carbon of the gas it burns, and
-  agriculture CO2 is not in the network (audit #10).
+- **Urea and PatEx's ammonia CO2 (Q21, answered 2026-12-02): no double count.** PatEx
+  calibrates ammonia process CO2 on the CRF group `chemical-ammonia-group` (then on the
+  country's process total), whose target is the inventory's 2.B.1 CO2 (equal to UNFCCC
+  v23 2.B.1 in most countries, e.g. DE, PL, FR, BE in 2018), and urea application CO2 on
+  3.H. Under the IPCC 2006 Guidelines (Vol. 3, ch. 3.2, eq. 3.3) 2.B.1 is reported *net*
+  of the CO2 recovered for urea production, which is then reported in 3.H: PatEx's two
+  calibrated figures add up to the gross carbon once. The calibration rates are frozen
+  after the last inventory year, so projections stay net. PatEx's ammonia CO2 per MWh of
+  feedstock gas is above the carbon natural gas contains (0.20 tCO2/MWh) because 2.B.1
+  covers the plant's total gas requirement (feedstock **and** fuel, IPCC eq. 3.1), not
+  because of urea (subtracting urea lowers 2.B.1). Remaining edge case: NL reports 3.H as
+  "IE" (urea inside a gross 2.B.1) while PatEx books a small 3.H for NL, a possible small
+  double count (point for Climact, Q21). With green ammonia PatEx's process
+  CO2 falls while 3.H stays (the urea carbon then has no modelled source). With the
+  optimised route none of this enters the model: PyPSA-Eur's reforming emits the carbon of
+  the gas it burns, and agriculture CO2 is not in the network (audit #10).
 - Combustion emissions are not passed: PyPSA-Eur computes them from the fuels it supplies
   (with PatEx's CO2 intensities, see [energy.md](energy.md)).
 

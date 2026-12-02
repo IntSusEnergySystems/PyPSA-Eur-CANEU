@@ -24,13 +24,13 @@ licence of each file).
 | Chart (pypsa2html table) | 2025 value | Year of the data |
 |---|---|---|
 | Capacities, key-figures capacity panels (`capacity.power`, `network_capacity.power`) | existing fleet of the base-year network `existing-2025-eu28-bz-3h-2023` (rows of power generation only: PV, wind, hydro, nuclear, gas, coal, lignite, oil, CHP); gas re-dated from `powerplants.csv` with the 37-year closure age ([energy.md](energy.md), `existing_lifetime`) | end 2025 (IRENA 2026 for wind and PV) |
-| Storage panels (`network_capacity.storage`, `capacity.storage`) | pumped hydro and reservoirs from the same network; batteries from SolarPower Europe | end 2025 |
+| Storage panels (`network_capacity.storage`, `capacity.storage`) | pumped hydro and reservoirs from the same network; batteries from SolarPower Europe (EU Market Review 2025: DE, IT, BG, NL, ES, GB, EU total) | end 2025 |
 | Electricity mix (`balance.electricity`) | Ember yearly electricity data, Europe file: generation by source, net imports | 2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
-table; batteries are never summed (most countries unknown).
+table; batteries are never summed (most countries unknown): the EU group takes SPE's EU total.
 
 **Why the existing-2025 network for capacities** (user, 2026-12-02): the bars then use the
 same technology groups and ratings as the scenario columns, and show the fleet the first
@@ -112,9 +112,14 @@ under 1.A.1.b.
 
 ## Open
 
-- Battery fleet per country: SolarPower Europe (European Battery Market Outlook
-  2026-2030) gives only the European total (101 GWh at end 2025) and the shares of the
-  top markets (DE 25 %, IT 18 %, UK 17 %, BG 3 % of the fleet); other countries have no
-  2025 battery value, and no discharge power (GW).
+- Battery fleet (all segments: residential, C&I, utility-scale, MWh): SolarPower Europe,
+  EU Battery Storage Market Review 2025 (January 2026) gives the EU fleet at end 2025
+  (77.3 GWh, Fig. 6) and the shares of the top five markets (Fig. 10: DE 33 %, IT 24 %,
+  BG, NL, ES 4 % each), and the UK fleet ("nearing 16 GWh", Box 1, used as 16 GWh). The
+  EU page gets the EU total (SPE's EU also counts Cyprus and Malta, outside the model, a
+  negligible share); the other countries and the all-countries group have no 2025
+  battery value. No discharge power (GW) per country: the GW charts have no 2025 battery
+  bar. The European Battery Market Outlook 2026-2030 (June 2026: Europe 101 GWh, DE
+  25 %, IT 18 %, UK 17 %, BG 3 %) agrees within 3 % for DE, IT, BG.
 - Year mix: generation 2025 (Ember), final energy and CO2 2024 (latest official year);
   the column is labelled 2025.

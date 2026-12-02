@@ -1181,22 +1181,50 @@ stated in **usable physical capacity**: AC lines × `s_max_pu` (0.7, PyPSA-Eur's
 
 | Term | Source | Content |
 |---|---|---|
-| `base` | PyPSA-Eur's grid | lines and DC links crossing the border: OSM grid (v0.7, Feb 2026) plus the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing (`transmission_projects`); their original `s_nom` / `p_nom`, the same at every horizon |
-| ΔTYNDP | TYNDP 2024 transmission projects (`data/interconnection_projects_tyndp2024.csv`, `scripts/update_interconnection_projects.py`) | transfer-capacity increase per border of each cross-border project, larger of its two directions (`direction`), counted from its commissioning year |
+| `base` | PyPSA-Eur's grid | lines and DC links crossing the border: OSM grid (v0.7, Feb 2026) plus the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing (`transmission_projects`); their original `s_nom` / `p_nom`, the same at every horizon; plus `in_service_links` (Greenlink, below) |
+| ΔTYNDP | TYNDP 2024 transmission projects (`data/interconnection_projects_tyndp2024.csv`, `scripts/update_interconnection_projects.py`) | transfer-capacity increase per border of each project that crosses it (internal projects excluded, below), larger of its two directions (`direction`), counted from its commissioning year |
 | `factor` | config, per horizon | 1.0 in 2030, 1.5 from 2035 (user's choice) |
 
 Projects counted: status in planning, in permitting or under construction
 (`project_statuses: [2, 3, 4]`; "under consideration" left out); commissioned after
 `in_grid_until` (2025: earlier ones are taken as already in the OSM grid) and up to the
-horizon; not already among PyPSA-Eur's TYNDP 2020 AC lines (same project ID, 16 project
-rows). Commissioning year: the last year written by the promoter ("2030/2032" → 2032).
-Market zones → countries by their first two letters (UK → GB, Polish import / export
-zones → PL); a project booked by TYNDP on several borders counts on each (e.g. the
-Luxembourg line Bofferdange–Bertrange raises DE–LU and BE–LU, as LU's German-connected
-zone). Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 MW rating);
+horizon; not already among PyPSA-Eur's TYNDP 2020 AC lines (same project ID, 15 project
+rows); not internal. Commissioning year: the last year written by the promoter
+("2030/2032" → 2032). Market zones → countries by their first two letters (UK → GB,
+Polish import / export zones → PL, UKNI → IE, below); a project whose two legs meet in an
+offshore hub that is no country (`OBZ`, `BolEnergy`) becomes one row between the two
+onshore countries with its smaller leg (Estonia–Latvia hybrid: EE–LV +1 000 MW in 2035).
+Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 MW rating);
 +1 000 in 2030 (ZuidWest380, 2030, in permitting; BRABO III, 2026, already in PyPSA-Eur);
-cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 482 from
-2040 (+300 Bofferdange–Bertrange, 2035).
+cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 032 from
+2035.
+
+**Internal projects are not counted** (`internal`, 2026-12-02). TYNDP books a project's
+transfer-capacity increase on every border it relieves, not on the border it crosses:
+the German HVDC corridors (SuedLink, A-North, Ultranet, SuedOstLink, Rhine-Main-Link,
+the Northern–Western corridor) appear as DE–NL, DE–DK, DE–FR, BE–DE, DE–PL and DE–CZ
+increases, lines inside Luxembourg, Austria, Switzerland and Greece on their neighbours'
+borders (21 projects, 27 rows, flagged by hand with a reason in
+`scripts/update_interconnection_projects.py`, `INTERNAL`). Such a project makes the
+existing border lines usable up to their rating by relieving the grid behind them. The
+base already counts those lines as fully usable (rating × 0.7, one node per zone, no
+internal congestion), so adding the increase would count the same capacity twice, and
+the model, which has no internal line to build, would turn it into new interconnectors.
+Before this fix they added 19 GW (before the factor) to the caps, all of DE–NL's 8.4 GW
+increase (2040 cap 26.9 → 14.3 GW), DE–LU 2.4, DE–DK 1.8, DE–FR 1.65, CH–DE 1.4 GW.
+
+**Northern Ireland is on the Irish side of the GB–IE border** (`AREA_COUNTRY`,
+2026-12-02). PyPSA-Eur gives Northern Ireland the country code GB, so the GB–IE border
+held the North–South AC lines (inside the all-island market and the Irish synchronous
+area) and Moyle (Scotland–Northern Ireland) was an uncapped GB-internal link. For the
+border keys only, a GB bus AC-connected to Irish buses counts as IE: GB–IE = Moyle +
+EWIC + Greenlink (1.5 GW, base 4.2 GW before), North–South internal. TYNDP and NTC rows
+with zone UKNI are mapped to IE the same way. Loads, generators and accounting keep GB.
+
+**Greenlink** (IE–GB, 500 MW, in service since 2025) is in upstream's manual project list
+(`TYNDP2022_286`) but added at zero capacity (`new_link_capacity: zero`) and missing from
+the OSM grid; `in_service_links` gives it its rating in `compose_network` before the base
+is taken.
 
 The base is taken before the brownfield step (audit #20, 2026-11-19): with a transmission
 limit other than `opt` (e.g. `v1.1`), brownfield raises `s_nom` / `p_nom` to the
@@ -1219,10 +1247,13 @@ Why (user, 2026-11-09):
   the model or a TYNDP project ID;
 - NTCs are not used as caps: they are market exchange capacities, after the TSOs have
   deducted loop flows, internal bottlenecks and outage margins. PyPSA-Eur computes
-  those effects itself with its power flow and the 70 % margin, so an NTC cap would count
-  them twice (BE–NL: NTC 2 400 / 3 400 MW against 4 755 MW usable in PyPSA-Eur's existing
-  lines). For DC links NTC ≈ rating, so both conventions agree there. NTCs stay as a
-  comparison in the log;
+  part of those effects itself with its power flow and the 70 % margin, so an NTC cap
+  would count them twice (BE–NL: NTC 2 400 / 3 400 MW against 4 755 MW usable in
+  PyPSA-Eur's existing lines). For DC links NTC ≈ rating, so both conventions agree
+  there. NTCs stay as a comparison in the log. Caveat: with one node per bidding zone,
+  the power flow sees loop flows between zones but no bottleneck inside a zone, so AC
+  borders are optimistic: usable capacity is 2–9 × the NTC on AT–CZ, CH–DE, ES–PT,
+  HU–SK, and these caps do not bind;
 - cross-border capacity is cheap flexibility; nearly free expansion (`vopt`, up to
   20 GW per line) understates storage, demand response and backup needs, the flexibility
   CAN asks about. 2030 follows the planned grid, later horizons may go to 1.5 × the
@@ -1230,6 +1261,21 @@ Why (user, 2026-11-09):
 - PyPSA-Wal lessons (`set_NTCs.py`): compare transfer values with usable capacity, cap
   rather than pin (pinned borders: 96–99 % loading, 12.3 bn EUR/a congestion rent in
   2050), count every element of a border.
+
+**Growth of the planned grid, for the `factor`** (2026-12-02,
+`scripts/interconnection_ntc_growth.py`, ENTSO-E data in `data/interconnection_ntc/`).
+NTC sum over the 58 modelled borders that TYNDP covers, larger direction per border:
+TYNDP 2026 reference grid 104.6 GW in 2025, 118.2 in 2030, 137.6 in 2035, 144.5 in 2040,
+169.6 in 2050: +2.5 %/a 2025–2030 (on 11 borders only, 81 % of them unchanged),
++2.0 %/a 2030–2040, +1.6 %/a 2040–2050; 2040 = 1.22 × 2030, 2050 = 1.43 × 2030. The 2025
+NTCs are 93 % of what TYNDP 2020 planned for 2025 (Biscay Gulf, NorthConnect, Balkan
+lines late or dropped). In the model's physical terms the TYNDP 2024 projects counted
+here raise the planned grid by 9.8 % from today's to 2030 (215.8 → 236.9 GW usable, about
+2 %/a) and by 4 % more to 2040: after 2030 the `factor` carries almost all of the growth
+(1.5 × 1.04 = 1.57 × 2030 in 2040, 4.6 %/a), more than twice ENTSO-E's reference-grid pace.
+No ENTSO-E file reached gives 2020 NTCs (TYNDP 2020 starts in 2025, the TYNDP 2018 site
+is offline). The reference grid holds advanced projects only; ENTSO-E's system-needs
+studies give the capacity needed beyond it.
 
 Limits: TYNDP publishes no line ratings or coordinates per project, only the transfer-
 capacity increase: exact for DC projects (converter rating), below the physical rating

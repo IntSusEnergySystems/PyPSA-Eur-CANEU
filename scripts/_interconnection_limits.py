@@ -13,7 +13,10 @@ Everything in usable physical capacity: AC lines × ``s_max_pu`` (0.7) + DC link
   ``s_nom`` / ``p_nom`` to the previous optimum (audit #20).
 - ``ΔTYNDP``: TYNDP 2024 transfer-capacity increase of each cross-border project with a
   counted status, commissioned after ``in_grid_until`` (already in the OSM grid before)
-  and up to ``h``, not already in PyPSA-Eur's TYNDP 2020 AC lines (same project ID).
+  and up to ``h``, not already in PyPSA-Eur's TYNDP 2020 AC lines (same project ID), and
+  not ``internal``: TYNDP books internal reinforcements (e.g. German HVDC corridors) on
+  the borders they relieve; they make existing border lines usable, which the base
+  already assumes, so counting them would add the same capacity twice.
   TYNDP publishes no line ratings per project: for DC projects the increase is the
   converter rating; for AC projects it is a transfer value (below the physical rating).
 - ``factor``: per horizon (1.0 in 2030, 1.5 after, user's choice).
@@ -23,6 +26,17 @@ every line and link crossing the border counts. A border with a TYNDP project bu
 line or link in the model cannot be expanded (logged). TYNDP 2026 NTCs are logged next to
 the caps for comparison only (market values: in a power-flow model they would count the
 network's limits twice).
+
+Borders follow the synchronous areas where they differ from the country codes
+(``AREA_COUNTRY``): Northern Ireland (country GB in PyPSA-Eur) is AC-connected only to
+Ireland and in the all-island market, so it counts as IE here: the GB–IE border is
+Moyle + EWIC + Greenlink, the North–South lines are internal. Only the border keys
+change; loads, generators and accounting keep the GB code.
+
+``in_service_links``: DC links in service but added at zero capacity by upstream's
+``transmission_projects.new_link_capacity: zero`` and absent from the OSM grid
+(Greenlink, 2025); ``restore_in_service_links`` gives them their rating before the base
+is taken.
 
 Written as ``GlobalConstraint`` rows (type ``interconnection_limit``,
 ``carrier_attribute`` = "<c0>-<c1>", ``constant`` in MW) by ``compose_network``,
@@ -38,6 +52,8 @@ import pypsa
 logger = logging.getLogger(__name__)
 
 LIMIT_TYPE = "interconnection_limit"
+#: buses of the first country AC-connected to the second count as the second
+AREA_COUNTRY = {"GB": "IE"}
 
 
 def factor_at(factors: dict, horizon: int) -> float:
@@ -66,6 +82,7 @@ def project_increase(projects: pd.DataFrame, horizon: int, cfg: dict) -> pd.Seri
         (projects["country0"] != projects["country1"])
         & projects["status_id"].isin(cfg["project_statuses"])
         & ~projects["in_pypsa_eur_tyndp2020"].astype(bool)
+        & ~projects["internal"].astype(bool)
         & (projects["commissioning_year"] > cfg["in_grid_until"])
         & (projects["commissioning_year"] <= horizon)
     ]
@@ -74,11 +91,47 @@ def project_increase(projects: pd.DataFrame, horizon: int, cfg: dict) -> pd.Seri
     return one_value(p, cfg["direction"]).groupby(border_key(p).values).sum()
 
 
+def border_country(n: pypsa.Network) -> pd.Series:
+    """Country of each bus for the border keys: ``AREA_COUNTRY`` applied to the AC
+    islands (buses joined by lines) holding buses of the target country."""
+    country = n.buses.country.copy()
+    parent = {b: b for b in n.buses.index}
+
+    def root(b):
+        while parent[b] != b:
+            parent[b] = parent[parent[b]]
+            b = parent[b]
+        return b
+
+    for b0, b1 in zip(n.lines.bus0, n.lines.bus1):
+        parent[root(b0)] = root(b1)
+    roots = pd.Series({b: root(b) for b in n.buses.index})
+    for c_from, c_to in AREA_COUNTRY.items():
+        target = set(roots[country == c_to])
+        moved = country.index[(country == c_from) & roots.isin(target)]
+        country[moved] = c_to
+    return country
+
+
+def restore_in_service_links(n: pypsa.Network, links: dict) -> None:
+    """Rating of DC links in service that upstream added at zero capacity (with their
+    "-reversed" twin, same capacity)."""
+    for name, p_nom in links.items():
+        idx = n.links.index[n.links.index.isin([name, f"{name}-reversed"])]
+        if idx.empty:
+            logger.warning(f"interconnection_limits.in_service_links: {name} not in the network")
+            continue
+        n.links.loc[idx, "p_nom"] = n.links.loc[idx, "p_nom"].clip(lower=p_nom)
+        if "p_nom_min" in n.links and n.links.loc[idx, "p_nom_extendable"].any():
+            n.links.loc[idx, "p_nom_min"] = n.links.loc[idx, "p_nom_min"].clip(lower=p_nom)
+        logger.info(f"interconnection_limits: {name} in service at {p_nom:.0f} MW")
+
+
 def crossing(n: pypsa.Network) -> dict[str, pd.Series]:
     """Lines and DC links between two countries → border "c0-c1". A DC link is counted
     once: its "-reversed" copy (``transmission_efficiency``) has the same capacity,
     tied by ``add_lossy_bidirectional_link_constraints``."""
-    country = n.buses.country
+    country = border_country(n)
     reversed_ = n.links.get("reversed", pd.Series(False, n.links.index)).fillna(False)
     dc = n.links[(n.links.carrier == "DC") & ~reversed_.astype(bool)]
     out = {}

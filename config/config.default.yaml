@@ -1786,6 +1786,8 @@ interconnection_limits:
     2040: 1.5
     2045: 1.5
     2050: 1.5
+  in_service_links:
+    TYNDP2022_286: 500.0
   ntc_file: data/interconnection_ntc_2030.csv
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#nuclear_fleet_cf

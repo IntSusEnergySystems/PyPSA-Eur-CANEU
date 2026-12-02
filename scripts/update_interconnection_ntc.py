@@ -12,8 +12,10 @@ the reference grid of each year (today's grid plus the TYNDP projects of that ye
 
 Zones are mapped to countries by their first two letters (UK → GB; Poland's PL00E / PL00I
 import and export zones → PL; offshore hubs ``*_OFF`` → their country, so a hybrid
-interconnector counts on its cross-border leg, e.g. BEO1_OFF–UK00 for BE–GB). Rows
-inside one country are dropped; rows of the same border are summed per direction.
+interconnector counts on its cross-border leg, e.g. BEO1_OFF–UK00 for BE–GB). UKNI
+(Northern Ireland) → IE, as in the model's cross-border caps (Northern Ireland on the
+Irish side of the GB–IE border: Moyle is GB–IE, North–South is internal). Rows inside one
+country are dropped; rows of the same border are summed per direction.
 """
 
 import argparse
@@ -36,7 +38,10 @@ OUTPUT = Path(__file__).resolve().parent.parent / "data" / "interconnection_ntc_
 def borders(sheet: pd.DataFrame) -> pd.DataFrame:
     df = sheet[sheet["Border"].notna()]
     zones = df["Border"].astype(str).str.split("-", expand=True)
-    country = [z.str[:2].replace({"UK": "GB"}) for z in (zones[0], zones[1])]
+    country = [
+        z.str.strip().where(z.str.strip() != "UKNI", "IE").str[:2].replace({"UK": "GB"})
+        for z in (zones[0], zones[1])
+    ]
     cross = country[0] != country[1]
     directed = pd.concat(
         [

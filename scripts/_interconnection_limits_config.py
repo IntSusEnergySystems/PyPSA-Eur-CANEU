@@ -49,6 +49,13 @@ class InterconnectionLimitsConfig(BaseModel):
         description="Cap multiplier per planning horizon (a horizon without an entry "
         "takes the latest earlier one).",
     )
+    in_service_links: dict[str, float] = Field(
+        default_factory=lambda: {"TYNDP2022_286": 500.0},
+        description="DC links in service that upstream adds at zero capacity "
+        "(`transmission_projects.new_link_capacity: zero`) and the OSM grid lacks: "
+        "name → rating [MW], given before the base is taken (Greenlink IE–GB, "
+        "500 MW, in service 2025).",
+    )
     ntc_file: str | None = Field(
         "data/interconnection_ntc_2030.csv",
         description="TYNDP 2026 reference-grid NTC 2030, logged next to each cap for "

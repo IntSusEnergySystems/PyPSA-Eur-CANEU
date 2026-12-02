@@ -49,6 +49,7 @@ from scripts._nuclear_fleet import apply_nuclear_fleet
 from scripts._interconnection_limits import (
     apply_interconnection_limits,
     base_capacity,
+    restore_in_service_links,
 )
 from scripts._renewable_limits import (
     apply_renewable_limits,
@@ -162,6 +163,11 @@ if __name__ == "__main__":
             adjust_renewable_capacity_limits(
                 n, str(current_horizon), renewable_carriers
             )
+
+    # DC links in service that upstream adds at zero capacity (Greenlink), before
+    # prepare_network fixes the floors of DC links (interconnection_limits)
+    if params.interconnection_limits["enable"]:
+        restore_in_service_links(n, params.interconnection_limits["in_service_links"])
 
     prepare_network_for_solving(n, inputs, params, costs, nyears, current_horizon)
 

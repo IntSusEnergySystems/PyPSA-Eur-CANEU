@@ -3205,6 +3205,13 @@
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
           "type": "object"
         },
+        "in_service_links": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "DC links in service that upstream adds at zero capacity (`transmission_projects.new_link_capacity: zero`) and the OSM grid lacks: name \u2192 rating [MW], given before the base is taken (Greenlink IE\u2013GB, 500 MW, in service 2025).",
+          "type": "object"
+        },
         "ntc_file": {
           "anyOf": [
             {
@@ -17630,6 +17637,13 @@
             "type": "number"
           },
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
+          "type": "object"
+        },
+        "in_service_links": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "DC links in service that upstream adds at zero capacity (`transmission_projects.new_link_capacity: zero`) and the OSM grid lacks: name \u2192 rating [MW], given before the base is taken (Greenlink IE\u2013GB, 500 MW, in service 2025).",
           "type": "object"
         },
         "ntc_file": {

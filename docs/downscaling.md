@@ -132,6 +132,7 @@ depends on the share of heat pumps (the country-level export does the same, audi
 | EV fleets (BEV, PHEV) | EU fleet × the country's share of electric passenger-car energy |
 | `co2 stored` | EU value split by population: the fork uses only the total over the PatEx countries (`_co2_storage.py`); storage sites come from its own data |
 | Waste to energy, non-modelled CO2 | EU value × the country's base-year share (PatEx country run, same items) |
+| `heat pump heat` (cap of `patex.heat_pump_cap`) | EU value × the country's share of the downscaled electricity for residential and services space and water heat, at most the country's decentral useful heat (useful heat × (1 − district heat share)); what a capped country cannot take goes to the others by the same key (`downscale_bundle.split_capped`; user, 2026-12-03). Why: the downscaling's electricity for building heat already carries the drivers and no-regression floors; its weak point is direct-electric heating counted as a heat-pump driver (FR), and the electricity key alone gave the Nordic countries more heat-pump heat than their decentral heat demand |
 | Agriculture | carriers at base shares with catch-up, then split into PyPSA-Eur uses with each country's use shares (as the country export) |
 | Ammonia route | production at base shares; carriers and process CO2 at the EU's per-tonne values |
 | CO2 intensities | EU27 values; no per-country CO2 weights (the fork then uses EU27's) |

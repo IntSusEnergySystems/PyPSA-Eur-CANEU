@@ -1,0 +1,9 @@
+# Same runs as s2-enhanced-downscale-nr-eu28-3h-2040-dc.yaml with Climact's new scenario pickles
+# (patex/S2.pkl, patex/S2-enhanced.pkl, 2026-12-03): EU27 bundle re-exported, downscaled
+# (no-regression) bundle rebuilt with the per-country `heat pump heat` column
+# (patex.heat_pump_cap, T44). New run name so the resources of the cancelled 2026-12-03
+# runs are not reused. Add after s2-enhanced-downscale-nr-eu28-3h-2040-dc.yaml (and before the
+# cluster sizing overlay, e.g. nic6-eu28-3h-solve-88c.yaml).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203

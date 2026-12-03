@@ -115,6 +115,56 @@ CRF 3, 4 (LULUCF), 5, and the biogenic CO2 flows of the model (`bmc_ghg`), which
 inventory counterpart. Note: the model books refinery fuel under industry, the inventory
 under 1.A.1.b.
 
+## Transmission network costs (existing grid at its tariff cost)
+
+User request (2026-12-03, report comments, "transmission network cost"): the existing
+grid should not sit in the costs at its replacement value at every horizon. PyPSA-Eur's
+myopic chain keeps the existing lines as a lower bound (`s_nom_min` = previous
+`s_nom_opt`) and charges the annuity of the whole capacity at every horizon, without
+vintage; it has no grid inside a node. The costs page (pypsa2html section "Transmission
+network costs", tariff view, pypsa2html D23 and D29) therefore shows, per node:
+
+| Line | Value | Source |
+|---|---|---|
+| Existing grid (L1+L3, counted) | (infrastructure + system services) of the TSO part of the unit transmission tariff 2025, EUR/MWh × national final electricity consumption 2024 × the node's share of the country's load; constant over the horizons (2025 level, real) | ENTSO-E, *Overview of Transmission Tariffs in Europe: Synthesis 2025*, Chart 7.6 (landing page dated 2026-10-08); Eurostat `nrg_bal_c` 2024 (GB DUKES 2026, CH BFE 2025), rows `elc_fe` and `bev_fe` of the 2025 statistics; share: PyPSA-Eur baseline load (carrier `electricity`) of each horizon's network, only for countries in bidding zones |
+| New lines and interconnections (L2, counted) | capacity added since the first horizon, at model annuity, 50/50 per branch (study-wide: every branch in full) | solved networks |
+| Memo, not added | model annuity of the existing branches | solved networks |
+
+**Why this method.** It is the EU28 equivalent of pypsa-wal's tariff view (Elia's allowed
+revenue × the Walloon offtake share, review of 2026-09-28): what the existing regulated
+grid costs its users, the whole grid inside the country and its interconnectors, at one
+source for every country. The unit transmission tariff (UTT) sums the charges on
+generation and load per MWh, so UTT × consumption approximates what the TSO recovers.
+Losses, the third TSO component, are energy already paid in the model's generation
+costs (as in pypsa2html's counted layers). System services are kept, as in pypsa-wal's
+L1+L3; the model has no reserves or redispatch.
+
+**Limits** (read before quoting a country):
+
+- *Lower bound.* The UTT is that of a base-case user: 400–330 kV, 40 MW, 5000 h.
+  Lower-voltage offtake usually pays more. Belgium: 10.9 EUR/MWh × 76.9 TWh = 0.84 bn€,
+  against Elia's allowed revenue of 1.55 bn€ for 2025 (CREG decision (B)658E/85; pypsa-wal
+  review). The 81 TWh Elia load against the final consumption explains little of the gap.
+- *Tariffs, not costs.* ENTSO-E warns that tariffs are net of congestion income, public
+  grants and connection charges. Sweden: 1.16 EUR/MWh in 2024 and 2025, against
+  18.5 (2022) and 13.3 (2023) in constant 2025 €, with infrastructure at 0.00 EUR/MWh.
+  Appendix 1 gives no reason. The Swedish line (0.11 bn€) is far below the model's
+  valuation of the existing branches (1.45 bn€). Germany's system services
+  (16.1 EUR/MWh) are mostly redispatch.
+- *Northern Ireland* (node `GBNIAC`) takes the GB tariff (ENTSO-E gives NI separately,
+  52.7 EUR/MWh of TSO components).
+
+Build (PyPSA-Eur pixi env; the statistics file first, see above):
+
+    python ../PATEX2PYPSA/PATEX_PyPSA/scripts/build_network_costs.py . <run>
+        # -> results/<run>/csvs/network_costs_calibrated.csv
+        #    (node, network, view, layer, item, year, value)
+
+`pypsa2html_config.py` sets `features.network_costs: {file:
+csvs/network_costs_calibrated.csv, tariff_area: national}`. Data:
+`data/transmission_tariffs/` (`README.txt`; `tso_components_2025.csv` is transcribed
+from Chart 7.6 and checked against the Chart 7.7 totals).
+
 ## Open
 
 - Batteries: 13 EU countries carry a proxy value (rest of SPE's EU total by PV capacity),
@@ -123,3 +173,6 @@ under 1.A.1.b.
   official 2025 statistics appear ([energy.md](energy.md), "Existing batteries").
 - Year mix: generation 2025 (Ember), final energy and CO2 2024 (latest official year);
   the column is labelled 2025.
+- Transmission costs: Sweden's tariff (congestion income?) and the base-case lower bound
+  (Belgium −46 % against Elia's revenue); a per-country check against TSO allowed
+  revenues (regulators' decisions) would replace the UTT where it is published.

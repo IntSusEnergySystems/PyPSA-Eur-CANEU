@@ -28,13 +28,14 @@ licence of each file).
 | Key-figures battery power (`network_capacity.power`, `battery power`, discharge on the AC side) | same file, power column | end 2025 |
 | Electricity mix (`balance.electricity`) | Ember yearly electricity data, Europe file: generation by source, net imports | 2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
+| Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
 table; batteries now have a value for every country (2026-12-02) and are summed like the
 rest (EU = SPE's 77.3 GWh, Cyprus and Malta neglected). Bidding zones inside a country get
 no battery value. `--batteries-only` swaps only the battery rows of an existing
-`statistics_2025.csv`.
+`statistics_2025.csv`. `--res-share-only` does the same for the renewable-share rows.
 
 **Why the existing-2025 network for capacities** (user, 2026-12-02): the bars then use the
 same technology groups and ratings as the scenario columns, and show the fleet the first

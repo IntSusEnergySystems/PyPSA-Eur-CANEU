@@ -168,6 +168,15 @@ def get_compose_inputs(w):
             and cfg["import_limits"]["production_projections"]
             else []
         ),
+        # share of GB / NO oil production that may flow into the EU
+        export_shares=(
+            cfg["import_limits"]["export_shares"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["patex"]["import_limits"]
+            and cfg["import_limits"]["export_shares"]
+            else []
+        ),
         co2=(
             rules.retrieve_ghg_emissions.output["csv"]
             if cfg["co2_budget"]["relative"]

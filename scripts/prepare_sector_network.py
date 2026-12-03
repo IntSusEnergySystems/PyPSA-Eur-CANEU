@@ -7449,6 +7449,24 @@ def add_boundary_tie_break(n: pypsa.Network, outside: list[str], penalty: float)
     logger.info(f"transit tie-break {penalty} EUR/MWh on {int(cross.sum())} pipelines")
 
 
+def add_export_share_limits(n: pypsa.Network, fn: str, outside: list[str]) -> None:
+    """One ``GlobalConstraint`` of type ``export_share`` per country of ``outside`` with
+    a row in ``fn`` (``import_limits.export_shares``); ``constant`` = the share,
+    ``carrier_attribute`` "fuel|country". ``solve_network.add_export_share_limits``
+    writes: net fossil flow into the pool <= share x the country's production."""
+    df = pd.read_csv(fn, comment="#")
+    unknown = set(df.fuel) - {"oil"}
+    if unknown:
+        raise ValueError(f"{fn}: export shares only for oil, not {sorted(unknown)}")
+    for row in df[df.country.isin(outside)].itertuples():
+        if not (n.buses.country == row.country).any():
+            continue
+        n.add("GlobalConstraint", f"export share {row.fuel} {row.country}",
+              type="export_share", carrier_attribute=f"{row.fuel}|{row.country}",
+              sense="<=", constant=float(row.share))
+        logger.info(f"export share {row.fuel} {row.country}: {row.share:.3f} of production")
+
+
 def add_outside_production_discount(
     n: pypsa.Network, outside: list[str], discount: float, unlocated: bool = False
 ) -> None:
@@ -8440,6 +8458,8 @@ def main(
                     "transit_penalty, else the EU still prefers its own imports"
                 )
             add_outside_production_discount(n, outside, discount)
+            if inputs.get("export_shares"):
+                add_export_share_limits(n, inputs.export_shares, outside)
             own = params.import_limits["domestic_production_discount"]
             if own and own <= discount:
                 raise ValueError(

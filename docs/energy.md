@@ -774,6 +774,23 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   projections <h>`; constraints `domestic limit gas <ct>` per PatEx country,
   `domestic limit oil EU`, `domestic limit coal EU`.
 
+- **Share of GB / NO oil going to the EU** (`export_shares`, CSV
+  `data/fossil_export_shares.csv`, user 2026-12-03): a non-PatEx country's net flow
+  into the EU-wide oil pool, minus its own green liquids (Fischer-Tropsch,
+  electrobiofuels, biomass to liquid, its bioliquid and synthetic-oil imports: not
+  limited), is at most share × its oil production; the rest of its crude is sold
+  outside the model (Norway and the UK export crude worldwide). Share = EU27 crude
+  imports from the country (Eurostat `nrg_ti_oil`) / its crude production (Eurostat
+  `nrg_cb_oil`; UK after 2019: NSTA), sum of 2023 and 2024: NO 0.735, GB 0.771, held
+  constant. The 2010-2021 share was 42-58 % (NO) and 46-56 % (UK); the step to ~75 %
+  came with the EU embargo on Russian crude (December 2022), while Norway's output was
+  rising, so it reflects the EU's current preference for these suppliers, not a share
+  that grows as their production falls. Net pool flows cannot tell Norway -> UK from
+  Norway -> EU trade, so the cap also covers Norway's crude to the UK (Eurostat has no
+  UK imports by partner after 2020). Gas: no share (nearly all exports go to modelled
+  countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
+  oil <ct>` (dual in `mu`).
+
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside
 country;

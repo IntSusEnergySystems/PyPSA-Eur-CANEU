@@ -300,3 +300,38 @@ def test_trade_outside_caps():
     p = n.generators_t.p.sum()
     assert p["BE0 0 gas production"] == pytest.approx(0.0)  # was 140 with the trade counted
     assert p["BE0 0 gas"] <= 60.0 + 1e-6
+
+
+def test_export_share_limits_outside_oil_flowing_to_the_eu(tmp_path):
+    """GB's own oil is cheaper than the EU's imports; with a share of 0.5, GB's net flow
+    into the pool (production - its own 50 MWh of demand) <= 0.5 x production, so
+    production stops at 100 MWh and the EU imports the rest. GB's green liquids
+    (Fischer-Tropsch) are not limited."""
+    from scripts.prepare_sector_network import add_export_share_limits
+    from scripts.solve_network import add_export_share_limits as solve_shares
+
+    pd.DataFrame({"country": ["GB", "NO"], "fuel": ["oil", "oil"], "share": [0.5, 0.7]}
+                 ).to_csv(tmp_path / "shares.csv", index=False)
+
+    def solve(green: bool):
+        n = pool_network()
+        split_pooled_supply(n, ["GB"])
+        n.generators.loc["GB EU oil production", "marginal_cost"] = 1.0
+        if green:
+            n.add("Bus", "GB0 0 H2", location="GB0 0", carrier="H2")
+            n.add("Generator", "GB0 0 H2", bus="GB0 0 H2", carrier="H2", p_nom=1e3,
+                  marginal_cost=2.0)
+            n.add("Link", "GB0 0 Fischer-Tropsch", bus0="GB0 0 H2", bus1="EU oil",
+                  carrier="Fischer-Tropsch", p_nom=20.0, location="GB0 0")
+        add_export_share_limits(n, tmp_path / "shares.csv", ["GB", "NO"])
+        assert list(n.global_constraints.index) == ["export share oil GB"]  # no NO bus
+        n.optimize(solver_name="highs", include_objective_constant=False,
+                   extra_functionality=lambda n, sns: solve_shares(n, sns))
+        return n
+
+    p = solve(False).generators_t.p.sum()
+    assert p["GB EU oil production"] == pytest.approx(100.0)
+    assert p["EU oil"] == pytest.approx(50.0)
+    n = solve(True)
+    assert n.links_t.p0["GB0 0 Fischer-Tropsch"].sum() == pytest.approx(40.0)  # at capacity
+    assert n.generators_t.p.sum()["GB EU oil production"] == pytest.approx(100.0)

@@ -74,6 +74,13 @@ POOL_OF = {"oil": "oil", "synthetic oil": "oil", "bioliquids": "oil", "coal": "c
 #: pool → fuel whose cap counts the net flows (liquids of any origin count as oil)
 POOL_FLOW_FUEL = {"oil": "oil", "coal": "coal", "methanol": "methanol", "NH3": "NH3"}
 
+#: supply of non-fossil liquids into the oil pool (``export_shares``: not limited)
+GREEN_LIQUIDS = {
+    "Link": ["Fischer-Tropsch", "electrobiofuels", "biomass to liquid",
+             "biomass to liquid CC", "import oil", "import bioliquids"],
+    "Generator": ["unsustainable bioliquids"],
+}
+
 #: Eurostat SIEC of the imports and domestic production of countries without PatEx data
 #: (`patex.fallback_countries`, e.g. GB, NO); a fuel without code: no import today, cap 0
 EUROSTAT_IMPORTS = {
@@ -167,6 +174,13 @@ class ImportLimitsConfig(BaseModel):
         "non-PatEx country (pipelines, net pool flows) do not count in either side's "
         "import cap; imports from outside the model still do. For fuels made in the "
         "model (H2, methanol, NH3). The flows stay in the reports.",
+    )
+    export_shares: str | None = Field(
+        None,
+        description="CSV (country, fuel, share): a modelled non-PatEx country's net "
+        "flow of fossil oil into the EU-wide oil pool (net flow minus its own green "
+        "liquids) <= share x its oil production; the rest of its production goes to the "
+        "world market. Only `oil` (gas exports stay within the modelled countries).",
     )
     bio_imports: list[str] = Field(
         default_factory=list,

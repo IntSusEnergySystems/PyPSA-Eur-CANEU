@@ -1244,6 +1244,48 @@ def pool_net_flow(n: pypsa.Network, sns: pd.DatetimeIndex, pool: str, country: s
     return total
 
 
+def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
+    """
+    ``import_limits.export_shares``: for each ``export_share`` constraint ("oil|NO",
+    constant = share), the country's net flow into the EU-wide oil pool minus its own
+    green liquids (``GREEN_LIQUIDS``, not limited) <= share x its oil production (its
+    located ``oil production`` generators). The rest of its production is sold outside
+    the model. Named ``GlobalConstraint-<name>`` (dual in ``mu``).
+    """
+    from scripts._import_limits_config import GREEN_LIQUIDS
+    from scripts.prepare_sector_network import component_countries, pool_buses
+
+    glcs = n.global_constraints[n.global_constraints.type == "export_share"]
+    w = n.snapshot_weightings.loc[sns, "generators"]
+    buses = set(pool_buses(n, "oil"))
+    gen_ct = component_countries(n, "Generator")
+    link_ct = component_countries(n, "Link")
+    for name, glc in glcs.iterrows():
+        fuel, _, country = glc.carrier_attribute.partition("|")
+        net = pool_net_flow(n, sns, "oil", country)
+        prod = n.generators.index[(n.generators.carrier == "oil production")
+                                  & gen_ct.eq(country).values]
+        if net is None or prod.empty:
+            logger.info(f"{name}: no pool flow or production, constraint skipped")
+            continue
+        lhs = net - glc.constant * (n.model["Generator-p"].loc[sns, prod] * w).sum()
+        green = n.generators.index[n.generators.carrier.isin(GREEN_LIQUIDS["Generator"])
+                                   & n.generators.bus.isin(buses)
+                                   & gen_ct.eq(country).values]
+        if len(green):
+            lhs = lhs - (n.model["Generator-p"].loc[sns, green] * w).sum()
+        for port in sorted(c for c in n.links if c.startswith("bus") and c[3:].isdigit()
+                           and c != "bus0"):
+            links = n.links.index[n.links.carrier.isin(GREEN_LIQUIDS["Link"])
+                                  & n.links[port].isin(buses) & link_ct.eq(country).values]
+            if links.empty:
+                continue
+            k = port[3:]
+            coeff = n.links.loc[links, "efficiency" if k == "1" else f"efficiency{k}"]
+            lhs = lhs - (n.model["Link-p"].loc[sns, links] * coeff * w).sum()
+        n.model.add_constraints(lhs <= 0, name=f"GlobalConstraint-{name}")
+
+
 def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     """
     Cap gross imports and domestic production per fuel (``import_limits``).
@@ -1446,6 +1488,9 @@ def extra_functionality(
 
     if n.global_constraints.type.isin(["import_limit", "domestic_limit"]).any():
         add_supply_limits_per_fuel(n, snapshots)
+
+    if (n.global_constraints.type == "export_share").any():
+        add_export_share_limits(n, snapshots)
 
     # decentral heat pump heat per country (patex.heat_pump_cap)
     from scripts._heat_pumps import (

@@ -3009,6 +3009,18 @@
           },
           "type": "array"
         },
+        "export_shares": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
+        },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
           "items": {
@@ -17774,6 +17786,18 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "export_shares": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",

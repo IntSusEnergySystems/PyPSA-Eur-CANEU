@@ -194,6 +194,9 @@ import_limits:
   # import caps (user, 2026-12-03): only imports from outside the model count. The
   # flows stay in the reports (imports and self-sufficiency).
   trade_outside_caps: [H2, methanol, NH3]
+  # Share of GB / NO oil production that may flow into the EU: 2023-2024 Eurostat
+  # share, held constant (user, 2026-12-03); the rest goes to the world market.
+  export_shares: data/fossil_export_shares.csv
 
 # Network costs (user, 2026-11-10; method and sources: fork docs/energy.md "Network
 # costs"). Regulated network assets (distribution, transmission, offshore wind grid

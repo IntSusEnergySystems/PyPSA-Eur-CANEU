@@ -124,11 +124,11 @@ is in the comments of `config.yaml`.
 | v12 (11-27) | OSM dwellings, transitional woodland as forest, military layer, existing sites no longer eligible by right |
 | **v13 (11-27)** | distances re-researched per jurisdiction (`rules_research/`); restriction ladder A-F (`ladA`..`ladF` variants). **Step D (`ladD_road`) = national variant = the model's onshore cap after 2030** (`../data/onshore_wind_potential_national_v13.csv`) |
 
-Kept locally: `results/nwe9_v7*`, `nwe9_v8`, `nwe9_v9*`, `dk_v10`, `eu_v10`..`eu_v13`,
-`ladder_v13` (each with `summary/`), turbine samples `turbines_v8`, `turbines_dk_v10`,
-`turbines_v12`. Intermediate runs cited in `config.yaml` or `docs/energy.md`
-(`nwe9`..`nwe9_v6`, `turbines`..`turbines_v10`, `nofor_v11`, `eu_v12x`) were deleted on
-2026-12-03; their figures stay in those comments and docs.
+Kept locally: `results/nwe9_v7*` (cited in `docs/energy.md`), `eu_v12`, `eu_v13`,
+`ladder_v13` (each with `summary/`) and the turbine sample `turbines_v12`. Intermediate
+runs cited in `config.yaml` or `docs/energy.md` (`nwe9`..`nwe9_v6`, `nwe9_v8`, `nwe9_v9*`,
+`dk_v10`, `eu_v10`, `eu_v11`, `turbines`..`turbines_v10`, `turbines_dk_v10`, `nofor_v11`,
+`eu_v12x`) were deleted on 2026-12-03; their figures stay in those comments and docs.
 
 First run (v2): 140 regions (139 NUTS2 + Wallonia), 24 min on 6 local processes, <= 5 GB
 and 100 s per region. Check: PyPSA-Eur's default eligibility rebuilt on this grid gives

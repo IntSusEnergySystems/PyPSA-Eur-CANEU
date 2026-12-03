@@ -136,8 +136,9 @@ grid costs its users, the whole grid inside the country and its interconnectors,
 source for every country. The unit transmission tariff (UTT) sums the charges on
 generation and load per MWh, so UTT × consumption approximates what the TSO recovers.
 Losses, the third TSO component, are energy already paid in the model's generation
-costs (as in pypsa2html's counted layers). System services are kept, as in pypsa-wal's
-L1+L3; the model has no reserves or redispatch.
+costs (as in pypsa2html's counted layers). System services are kept in the counted line
+(Julien, 2026-12-03), as in pypsa-wal's L1+L3: users pay them with the grid, and the
+model has no reserves or redispatch to cost them otherwise.
 
 **Limits** (read before quoting a country):
 

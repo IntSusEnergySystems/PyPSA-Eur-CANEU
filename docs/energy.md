@@ -687,19 +687,21 @@ user, 2026-12-03, from the report review "molecules from non-EU modelled countri
 - **Production caps per horizon** (`production_projections`, CSV
   `data/fossil_production_projections.csv`): the domestic cap of a non-PatEx country =
   its Eurostat production (as before) × projection(horizon) / projection(Eurostat year
-  used: GB 2019, NO 2023); only the official trajectory is used, so its units (mtoe,
-  Sm3 o.e.) do not matter. GB: NSTA "Projections of UK oil and gas production and
+  used: GB 2019, NO 2023); only the official trajectory is used, so its units (mtoe, Sm3
+  o.e.) do not matter. GB: NSTA "Projections of UK oil and gas production and
   expenditure", October 2026 edition, central series to 2050 (oil = crude + NGLs, gas =
   net natural gas). NO: Norwegian Offshore Directorate forecast (norskpetroleum.no, data
   updated 2026-10-07): oil + condensate + NGL and gas (40 MJ) to 2030; 2035 = the 2030
   values × the 2035/2030 ratio of the total (forecast by resource category, no oil / gas
-  split published); 2040-2050 extrapolated by continuing the 2030-2035 decline
-  (−5.0 %/a), because no long-term official projection could be read (the Directorate's
-  Resource report 2026 scenarios were not reachable; user's rule 2026-12-03: official
-  long-term projection, else continue the decline). The extrapolation gives ~31 % of
-  2025 output in 2050, the order of the Directorate's 2024 base scenario (about a third,
-  secondary sources). Coal has no projection: Eurostat value kept. Factors are logged
-  (`production projections <h>`). Downloaded files: `data/fossil_production/README.txt`.
+  split published); 2040-2050 = the 2035 values × the Base scenario's total (2040, 2045,
+  2050) / its 2035 total, from the Directorate's Resource report 2026 (Figure 2.3,
+  "Three scenarios up to 2050"; Base: ~240 Mscm o.e. in 2025, ~90 in 2050). The report
+  publishes the scenarios as charts only: the curve was digitised from the page (123.2 /
+  105.5 / 92.0 Mscm o.e. in 2040 / 2045 / 2050), within 2 % of the Directorate's own
+  forecast at 2030 and 2035; no oil / gas split, so both follow the total. Base is the
+  central scenario; High (~160 in 2050) and Low (~15) are the range for a sensitivity.
+  Coal has no projection: Eurostat value kept. Factors are logged (`production
+  projections <h>`). Downloaded files: `data/fossil_production/README.txt`.
 - **Tie-break for GB / NO production** (`outside_production_discount`, 0.1 EUR/MWh):
   upstream prices LNG, pipeline entries, the fields of every country and world oil at
   the same fuel cost, and the transit tie-break (0.01 EUR/MWh) makes the EU prefer its

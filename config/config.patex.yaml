@@ -182,6 +182,10 @@ import_limits:
   norway_gas_hub: true
   production_projections: data/fossil_production_projections.csv
   outside_production_discount: 0.1
+  # Green molecules traded between the PatEx region and GB / NO / CH are outside the
+  # import caps (user, 2026-12-03): only imports from outside the model count. The
+  # flows stay in the reports (imports and self-sufficiency).
+  trade_outside_caps: [H2, methanol, NH3]
 
 # Network costs (user, 2026-11-10; method and sources: fork docs/energy.md "Network
 # costs"). Regulated network assets (distribution, transmission, offshore wind grid

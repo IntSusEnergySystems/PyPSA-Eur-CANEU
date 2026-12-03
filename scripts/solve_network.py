@@ -1259,7 +1259,9 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     - imports also count what comes from outside the region: gross gas / H2 pipeline
       inflow (``PIPELINES``) and, for fuels on an EU-wide pool (``POOL_FLOW_FUEL``), the
       net annual flow of each outside country into the pool (EU) or out of it (that
-      country): auxiliary variables x ≥ net, y ≥ −net, x, y ≥ 0.
+      country): auxiliary variables x ≥ net, y ≥ −net, x, y ≥ 0; not for the fuels of
+      ``import_limits.trade_outside_caps`` (their trade between modelled regions is
+      free, only imports from outside the model count).
 
     Named ``GlobalConstraint-<name>`` so that its dual is written to ``mu``.
     """
@@ -1280,8 +1282,10 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         .map(n.buses.country)
     )
     flow_pool = {f: p for p, f in POOL_FLOW_FUEL.items()}
-    penalty = n.config.get("import_limits", {}).get("transit_penalty", 0.0) if hasattr(
-        n, "config") else 0.0
+    cfg = n.config.get("import_limits", {}) if hasattr(n, "config") else {}
+    penalty = cfg.get("transit_penalty", 0.0)
+    # fuels whose trade between modelled regions is outside the caps (green molecules)
+    untraded = set(cfg.get("trade_outside_caps", []) or [])
     outside = {
         r.partition("|")[2]
         for r in glcs.carrier_attribute
@@ -1325,14 +1329,18 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
             if component == "Link":
                 p = p * n.links.loc[index, "efficiency"]
             terms.append((p * weightings).sum())
-        if region and glc.type == "import_limit" and fuel in PIPELINES:
+        if region and glc.type == "import_limit" and fuel in PIPELINES and (
+            fuel not in untraded
+        ):
             pipes = n.links[n.links.carrier.isin(PIPELINES[fuel])]
             c0, c1 = pipes.bus0.map(bus_country), pipes.bus1.map(bus_country)
             inflow = pipes.index[~c0.isin(countries) & c0.notna() & c1.isin(countries)]
             if not inflow.empty:
                 p = n.model["Link-p"].loc[sns, inflow] * n.links.loc[inflow, "efficiency"]
                 terms.append((p * weightings).sum())
-        if region and glc.type == "import_limit" and fuel in flow_pool:
+        if region and glc.type == "import_limit" and fuel in flow_pool and (
+            fuel not in untraded
+        ):
             terms += pool_terms(flow_pool[fuel], eu, None if eu else region)
         if not terms:
             logger.info(f"{name}: no component, constraint skipped")

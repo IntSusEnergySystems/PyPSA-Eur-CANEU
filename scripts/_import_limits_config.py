@@ -134,6 +134,13 @@ class ImportLimitsConfig(BaseModel):
         "of pipeline entries from outside the model. Needs the gas network, "
         "`import_limits.enable` and Norway in the model.",
     )
+    trade_outside_caps: list[str] = Field(
+        default_factory=list,
+        description="Fuels whose exchanges between the PatEx region and a modelled "
+        "non-PatEx country (pipelines, net pool flows) do not count in either side's "
+        "import cap; imports from outside the model still do. For fuels made in the "
+        "model (H2, methanol, NH3). The flows stay in the reports.",
+    )
     bio_imports: list[str] = Field(
         default_factory=list,
         description="Add carbon-neutral imports of `biogas` (into the gas buses) and/or "

@@ -713,7 +713,18 @@ user, 2026-12-03, from the report review "molecules from non-EU modelled countri
   spread was found: the Commission's Quarterly Report on European Gas Markets and ACER's
   LNG monitoring report give hub and LNG spot prices only). H2, methanol, NH3 and
   e-fuels made in GB / NO have real cost differences with imports, so they need no
-  tie-break; they keep counting in the EU's PatEx caps.
+  tie-break.
+- **Green molecules traded with GB / NO / CH outside the caps** (`trade_outside_caps:
+  [H2, methanol, NH3]`, user 2026-12-03): their pipeline inflow and net pool flows
+  between the PatEx region and a non-PatEx country no longer count in either side's
+  import cap; imports from outside the model still do. Why: these fuels are made in the
+  model from the exporter's own resources (the S2-enhanced EU28 −90 % run of 2026-11-26 had H2 at
+  ~45-50 EUR/MWh in GB / NO in 2030 and 2050 against ~115 in the EU, with the EU H2
+  cap binding at 65-78 EUR/MWh: GB / NO hydrogen could not reach the EU). The flows
+  stay in the reports (pypsa2html "Imports and self-sufficiency"). Fossil gas and oil
+  keep counting (PatEx's imports include them). Mixed carriers (biomethane and
+  synthetic methane in gas pipelines, Fischer-Tropsch and bioliquids in the oil pool)
+  are still counted in full: open (TODO T43).
 
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside

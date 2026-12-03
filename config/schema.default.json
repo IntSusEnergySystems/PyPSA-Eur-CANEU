@@ -2981,6 +2981,13 @@
           "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
           "type": "boolean"
         },
+        "trade_outside_caps": {
+          "description": "Fuels whose exchanges between the PatEx region and a modelled non-PatEx country (pipelines, net pool flows) do not count in either side's import cap; imports from outside the model still do. For fuels made in the model (H2, methanol, NH3). The flows stay in the reports.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
           "items": {
@@ -17718,6 +17725,13 @@
           "default": false,
           "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
           "type": "boolean"
+        },
+        "trade_outside_caps": {
+          "description": "Fuels whose exchanges between the PatEx region and a modelled non-PatEx country (pipelines, net pool flows) do not count in either side's import cap; imports from outside the model still do. For fuels made in the model (H2, methanol, NH3). The flows stay in the reports.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",

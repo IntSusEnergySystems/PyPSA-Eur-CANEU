@@ -1778,6 +1778,7 @@ import_limits:
   outside_production_discount: 0.0
   production_projections:
   norway_gas_hub: false
+  trade_outside_caps: []
   bio_imports: []
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#interconnection_limits_cf

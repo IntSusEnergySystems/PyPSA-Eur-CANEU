@@ -285,3 +285,18 @@ def test_norway_gas_hub():
     m = pypsa.Network()
     add_norway_gas_hub(m, entries.drop(columns="norway_export"))
     assert m.buses.empty
+
+
+def test_trade_outside_caps():
+    """A fuel in ``trade_outside_caps``: pipeline inflow from GB no longer counts in the
+    EU cap (only BE's own entry does), so GB's cheaper gas serves BE beyond the cap."""
+    n = network()
+    n.config = {"import_limits": {"trade_outside_caps": ["gas"]}}
+    nyears = 2 / 8760
+    limits = {"import": {"gas": {"EU:BE": 30 * 8760 / 1e6, "GB": 1e3 * 8760 / 1e6}}}
+    add_supply_limits(n, limits, nyears)
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_supply_limits_per_fuel(n, sns))
+    p = n.generators_t.p.sum()
+    assert p["BE0 0 gas production"] == pytest.approx(0.0)  # was 140 with the trade counted
+    assert p["BE0 0 gas"] <= 60.0 + 1e-6

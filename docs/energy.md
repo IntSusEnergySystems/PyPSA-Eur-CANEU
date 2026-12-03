@@ -721,10 +721,58 @@ user, 2026-12-03, from the report review "molecules from non-EU modelled countri
   model from the exporter's own resources (the S2-enhanced EU28 −90 % run of 2026-11-26 had H2 at
   ~45-50 EUR/MWh in GB / NO in 2030 and 2050 against ~115 in the EU, with the EU H2
   cap binding at 65-78 EUR/MWh: GB / NO hydrogen could not reach the EU). The flows
-  stay in the reports (pypsa2html "Imports and self-sufficiency"). Fossil gas and oil
-  keep counting (PatEx's imports include them). Mixed carriers (biomethane and
+  stay in the reports (pypsa2html "Imports and self-sufficiency"). Fossil gas, oil and
+  coal have no import cap any more (`uncapped_imports`, below). Mixed carriers (biomethane and
   synthetic methane in gas pipelines, Fischer-Tropsch and bioliquids in the oil pool)
   are still counted in full: open (TODO T43).
+
+### Fossil fuels without import caps (2026-12-03)
+
+Options `import_limits.uncapped_imports`, `patex_domestic`,
+`domestic_production_discount` (defaults: none, `patex`, 0; in `config/config.patex.yaml`:
+`[gas, oil, coal]`, `eurostat`, 0.2 EUR/MWh; user, 2026-12-03, from the report review
+"too many heat pumps in 2030").
+
+- **No fossil import caps** (`uncapped_imports: [gas, oil, coal]`, every horizon, every
+  region: EU, GB, NO, CH). Why: in the first EU28 runs the 2030 CO2 cap did not bind
+  (dual ≈ 0) but the PatEx gas, oil and coal caps did (S2-enhanced EU28 −98 %, 2030:
+  gas imports −54, gas production −55, oil −151, coal −46 EUR/MWh). Fossil fuel became
+  a scarcity good whose price carried no CO2 signal, and the model shared the capped gas
+  out by value (power plants and SMR before buildings, whose heat then went to heat
+  pumps). Now the CO2 cap decides how much fossil fuel is burned. The green-molecule
+  caps stay (H2, NH3, synthetic gas and oil, methanol, solid biomass, biogas,
+  bioliquids), with `trade_outside_caps` above.
+- **Domestic fossil production of the PatEx countries** (`patex_domestic: eurostat`):
+  without its cap EU gas production would be limited only by the field capacities of
+  `build_gas_input_locations` (Global Energy Monitor: reported production, else design
+  capacity, else 3 % of reserves a year; operating and in-development fields; no
+  decline), ~1430 TWh/a in the EU against 342 TWh produced in 2023 (Eurostat `PPRD`
+  G3000; NL 492 vs 98.5, RO 448 vs 89.0, IT 170 vs 25.8, DE 118 vs 37.3; HU, HR, CZ
+  have no field in the data). Cap = Eurostat production (latest year ≤
+  `energy_totals_year`) × the official trajectory: gas per country (its fields sit on
+  the nodes), oil and coal over the PatEx region (EU-wide bus). Trajectory: rows of the
+  pseudo-country `EU27` in `data/fossil_production_projections.csv`, used for every
+  PatEx country without rows of its own (`production_projection_factors(...,
+  default="EU27")`): ENTSO-E / ENTSOG TYNDP 2024 Scenarios Report (final version,
+  2025-01-28; data figures workbook 2024-05-22, fig. 31 "Domestic gas production,
+  EU27"), natural gas (unabated) 406 TWh in 2022, 184 in 2030 and 105 in 2040 (National
+  Trends+). 2050: the 2040 level held flat, because National Trends+ stops at 2040 and
+  the two 2050 scenarios (Distributed Energy, Global Ambition) set 0 from their
+  climate-neutrality assumption, not from resources; here the CO2 cap decides. No
+  per-country projection was found in that report (the national ones checked, e.g. TNO
+  for NL and the Danish Energy Agency's KF26, are not in table form): every country
+  follows the EU trajectory, so a country's own path (NL declining faster, RO's Neptun
+  Deep from 2027) is not represented. Oil and coal: Eurostat value, flat (no
+  projection). PatEx's domestic production is no longer used (PatEx books as
+  production the demand it does not import; see "Why the domestic caps" above).
+- **EU fields first** (`domestic_production_discount`, 0.2 EUR/MWh, larger than
+  `outside_production_discount`, checked at build): at the same fuel price the solver
+  is indifferent between EU fields, GB / NO fields and LNG; the discount on the PatEx
+  countries' gas, oil and coal production makes the order EU fields, GB / NO fields,
+  supply from outside the model. A tie-break, not a cost estimate.
+- Log lines: `import_limits.uncapped_imports:`, `PatEx countries' production
+  projections <h>`; constraints `domestic limit gas <ct>` per PatEx country,
+  `domestic limit oil EU`, `domestic limit coal EU`.
 
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside

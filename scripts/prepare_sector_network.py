@@ -7229,6 +7229,7 @@ def patex_supply_limits(
     fn: str, countries: list[str], eurostat_fn: str, year: int,
     fallback: list[str] | None = None, population_fn: str | None = None,
     projections_fn: str | None = None, horizon: int | None = None,
+    domestic_source: str = "patex",
 ) -> dict[str, dict[str, dict[str, float]]]:
     """
     PatEx soft-link: caps per fuel and region [TWh/a], ``{kind: {fuel: {region:
@@ -7249,6 +7250,13 @@ def patex_supply_limits(
       ``projections_fn`` (``import_limits.production_projections``) its domestic caps
       follow the official projections to ``horizon`` (Eurostat × projection(horizon) /
       projection(Eurostat year)).
+
+    - ``domestic_source="eurostat"`` (``import_limits.patex_domestic``): the PatEx
+      countries' domestic caps are their Eurostat production (latest year ≤ ``year``)
+      × the official trajectory of ``projections_fn`` where it has rows (flat
+      otherwise): gas per country (its fields sit on the nodes), oil and coal over the
+      PatEx region (EU-wide bus). For use with uncapped fossil imports: PatEx's
+      import caps (with the gap) assume PatEx's production.
 
     ``add_supply_limits`` turns the regions into constraints: per region where the fuel
     is located per node, one summed cap where it sits on one EU-wide bus.
@@ -7273,6 +7281,27 @@ def patex_supply_limits(
     eu = "EU:" + ",".join(patex)  # the PatEx countries together
     imports = {f: {eu: float(imp_ct.loc[patex, f].sum())} for f in imp_ct}
     domestic = {f: {eu: float(dom_ct.loc[patex, f].sum())} for f in dom_ct}
+    if domestic_source == "eurostat":
+        prod_eu = real.loc[patex]
+        if projections_fn:
+            factors = production_projection_factors(
+                projections_fn, patex, prod_eu.attrs["years"], int(horizon),
+                default="EU27",
+            ).reindex(index=prod_eu.index, columns=prod_eu.columns)
+            prod_eu = prod_eu * factors.fillna(1.0)
+            given = factors.stack().dropna()
+            logger.info(
+                f"PatEx countries' production projections {horizon} (factor on "
+                "Eurostat; others flat): "
+                + "; ".join(f"{ct} {f} {v:.3f}" for (ct, f), v in given.items())
+            )
+        domestic = {
+            f: ({ct: float(prod_eu.at[ct, f]) for ct in patex} if f == "gas"
+                else {eu: float(prod_eu[f].sum())})
+            for f in prod_eu.columns
+        }
+    elif domestic_source != "patex":
+        raise ValueError(f"import_limits.patex_domestic: unknown {domestic_source!r}")
     if fallback:
         prod = eurostat_latest(balances, "PPRD", fallback, production, year)
         if projections_fn:
@@ -7421,17 +7450,19 @@ def add_boundary_tie_break(n: pypsa.Network, outside: list[str], penalty: float)
 
 
 def add_outside_production_discount(
-    n: pypsa.Network, outside: list[str], discount: float
+    n: pypsa.Network, outside: list[str], discount: float, unlocated: bool = False
 ) -> None:
     """``discount`` [EUR/MWh] off the gas, oil and coal production of the countries in
     ``outside`` (non-PatEx, e.g. GB, NO; tie-break, see
     ``import_limits.outside_production_discount``): at equal fuel prices their own
-    fields come before supply from outside the model."""
+    fields come before supply from outside the model. ``unlocated``: also the
+    production on EU-wide buses (the PatEx countries' oil and coal, with
+    ``import_limits.domestic_production_discount``)."""
     if not discount or not outside:
         return
     carriers = ["gas production", "oil production", "coal production"]
     where = component_countries(n, "Generator", carriers)
-    sel = where.index[where.isin(outside)]
+    sel = where.index[where.isin(outside) | (where.isna() if unlocated else False)]
     n.generators.loc[sel, "marginal_cost"] -= discount
     logger.info(
         f"outside production discount {discount} EUR/MWh on {len(sel)} generators: "
@@ -7489,12 +7520,25 @@ def add_norway_gas_hub(n: pypsa.Network, gas_input_nodes: pd.DataFrame) -> None:
 
 
 def production_projection_factors(
-    fn: str, countries: list[str], base_years: dict[str, int], year: int
+    fn: str, countries: list[str], base_years: dict[str, int], year: int,
+    default: str | None = None,
 ) -> pd.DataFrame:
     """Factor per country and fuel = projection(``year``) / projection(base year of the
     country), linear between the listed years (``import_limits.production_projections``).
-    Countries or fuels without rows: no factor (NaN)."""
+    ``default`` (e.g. "EU27"): rows of that pseudo-country are the trajectory of the
+    countries without rows of their own for that fuel. Countries or fuels without
+    rows: no factor (NaN)."""
     df = pd.read_csv(fn, comment="#")
+    if default is not None:
+        own = set(zip(df.country, df.fuel))
+        base = df[df.country == default]
+        added = [
+            base[base.fuel == fuel].assign(country=ct)
+            for ct in countries
+            for fuel in base.fuel.unique()
+            if (ct, fuel) not in own
+        ]
+        df = pd.concat([df[df.country != default], *added])
     out = pd.DataFrame(index=countries, dtype=float)
     for (ct, fuel), g in df[df.country.isin(countries)].groupby(["country", "fuel"]):
         s = g.groupby("year").value.sum().sort_index()
@@ -8338,6 +8382,7 @@ def main(
                 inputs.get("population") or None,
                 inputs.get("production_projections") or None,
                 investment_year,
+                params.import_limits["patex_domestic"],
             ).items():
                 limits[kind].update(values)
         if patex["enable"] and patex["import_limits"] and (
@@ -8355,6 +8400,21 @@ def main(
                 if cap is not None:
                     limits["domestic"][fuel] = cap
             relax_unsustainable_biomass(n)
+        # fuels without an import cap (e.g. fossil: the CO2 cap decides; user,
+        # 2026-12-03); their domestic caps stay
+        uncapped = params.import_limits["uncapped_imports"]
+        for fuel in uncapped:
+            limits["import"].pop(fuel, None)
+        if uncapped:
+            logger.info(f"import_limits.uncapped_imports: no import cap on {uncapped}")
+        if params.import_limits["patex_domestic"] == "eurostat":
+            capped = {"gas", "oil", "coal"} - set(uncapped)
+            if capped:
+                raise ValueError(
+                    "import_limits.patex_domestic: eurostat needs "
+                    f"{sorted(capped)} in uncapped_imports (PatEx's import caps assume "
+                    "PatEx's domestic production)"
+                )
         total = lambda v: sum(v.values()) if isinstance(v, dict) else v  # noqa: E731
         add_domestic_supply(
             n,
@@ -8380,6 +8440,19 @@ def main(
                     "transit_penalty, else the EU still prefers its own imports"
                 )
             add_outside_production_discount(n, outside, discount)
+            own = params.import_limits["domestic_production_discount"]
+            if own and own <= discount:
+                raise ValueError(
+                    "import_limits.domestic_production_discount must exceed "
+                    "outside_production_discount, else the PatEx countries' fields "
+                    "do not come first"
+                )
+            add_outside_production_discount(
+                n,
+                [c for c in params.countries if c not in outside],
+                own,
+                unlocated=True,
+            )
         add_supply_limits(n, limits, nyears)
 
     # carbon in plastics counted as in the inventory (audit #7): CO2 correction when

@@ -8,6 +8,8 @@ Standalone (no PatEx needed). Registered in
 ``patex.import_limits`` the caps come from the PatEx bundle instead.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from scripts.lib.validation.config._base import ConfigUpdater
@@ -102,6 +104,31 @@ class ImportLimitsConfig(BaseModel):
         + ", ".join(DOMESTIC_FUELS)
         + "). Adds a domestic generator for oil and coal (PyPSA-Eur has none: "
         "without it all their supply counts as import); lignite counts as coal.",
+    )
+    uncapped_imports: list[str] = Field(
+        default_factory=list,
+        description="Fuels whose import caps are dropped in every region (PatEx region "
+        "and modelled non-PatEx countries), e.g. [gas, oil, coal]: fossil supply is then "
+        "set by the CO2 cap and prices, not by an import volume. Their domestic caps stay "
+        "(see `patex_domestic`).",
+    )
+    patex_domestic: Literal["patex", "eurostat"] = Field(
+        "patex",
+        description="Domestic gas, oil and coal cap of the PatEx countries (with "
+        "`patex.import_limits`). `patex`: min(PatEx production, Eurostat production), "
+        "summed over the PatEx region. `eurostat`: Eurostat production (latest year "
+        "<= energy_totals_year) x the official trajectory of `production_projections` "
+        "where the file has rows for the country and fuel (flat otherwise); gas per "
+        "country (fields per node), oil and coal summed (EU-wide bus). Needs gas, oil "
+        "and coal in `uncapped_imports` (PatEx's import caps assume PatEx's production).",
+    )
+    domestic_production_discount: float = Field(
+        0.0,
+        description="Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil "
+        "and coal production of the PatEx countries, so that their fields produce "
+        "before the non-PatEx countries' and before supply from outside the model at "
+        "the same price. Must exceed `outside_production_discount`. Not a cost "
+        "estimate.",
     )
     transit_penalty: float = Field(
         0.01,

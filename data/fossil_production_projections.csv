@@ -1,4 +1,4 @@
-# Official oil and gas production projections of modelled non-PatEx countries (import_limits.production_projections).
+# Official oil and gas production projections (import_limits.production_projections): modelled non-PatEx countries (GB, NO) and, as pseudo-country EU27, the trajectory of the PatEx countries (import_limits.patex_domestic: eurostat).
 # Only the trajectory is used: cap(horizon) = Eurostat production x value(horizon) / value(Eurostat year), so units do not matter.
 # Downloaded files and URLs: data/fossil_production/README.txt (untracked); method and choices: docs/energy.md, 'Imports and domestic supply'.
 country,fuel,year,value,unit,kind,source
@@ -50,3 +50,7 @@ NO,gas,2035,83.4588,bcm (40 MJ),projection: 2030 value x total 2035/2030 (no oil
 NO,gas,2040,63.7058,bcm (40 MJ),projection: 2035 value x Base total 2040/2035 read from the chart (123.2 / 161.4 Mscm oe; reading within 2 % of the forecast at 2030 and 2035; no oil/gas split published),"Norwegian Offshore Directorate, Resource report 2026, Base scenario (Figure 2.3, total production)"
 NO,gas,2045,54.5533,bcm (40 MJ),projection: 2035 value x Base total 2045/2035 read from the chart (105.5 / 161.4 Mscm oe; reading within 2 % of the forecast at 2030 and 2035; no oil/gas split published),"Norwegian Offshore Directorate, Resource report 2026, Base scenario (Figure 2.3, total production)"
 NO,gas,2050,47.5726,bcm (40 MJ),projection: 2035 value x Base total 2050/2035 read from the chart (92.0 / 161.4 Mscm oe; reading within 2 % of the forecast at 2030 and 2035; no oil/gas split published),"Norwegian Offshore Directorate, Resource report 2026, Base scenario (Figure 2.3, total production)"
+EU27,gas,2022,406,TWh (natural gas unabated),actual,"ENTSO-E/ENTSOG TYNDP 2024 Scenarios Report (final, 2025-01-28), Data Figures workbook 2024-05-22, fig. 31 Domestic gas production EU27"
+EU27,gas,2030,184,TWh (natural gas unabated),projection,"ENTSO-E/ENTSOG TYNDP 2024 Scenarios Report (final, 2025-01-28), Data Figures workbook 2024-05-22, fig. 31, National Trends+"
+EU27,gas,2040,105,TWh (natural gas unabated),projection,"ENTSO-E/ENTSOG TYNDP 2024 Scenarios Report (final, 2025-01-28), Data Figures workbook 2024-05-22, fig. 31, National Trends+"
+EU27,gas,2050,105,TWh (natural gas unabated),assumption,"2040 level held flat: NT+ stops at 2040; DE / GA give 0 in 2050 from their climate-neutrality assumption, not from resources (the CO2 cap decides here; user 2026-12-03)"

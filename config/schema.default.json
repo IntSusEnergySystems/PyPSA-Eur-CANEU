@@ -2954,6 +2954,27 @@
           "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
         },
+        "uncapped_imports": {
+          "description": "Fuels whose import caps are dropped in every region (PatEx region and modelled non-PatEx countries), e.g. [gas, oil, coal]: fossil supply is then set by the CO2 cap and prices, not by an import volume. Their domestic caps stay (see `patex_domestic`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "patex_domestic": {
+          "default": "patex",
+          "description": "Domestic gas, oil and coal cap of the PatEx countries (with `patex.import_limits`). `patex`: min(PatEx production, Eurostat production), summed over the PatEx region. `eurostat`: Eurostat production (latest year <= energy_totals_year) x the official trajectory of `production_projections` where the file has rows for the country and fuel (flat otherwise); gas per country (fields per node), oil and coal summed (EU-wide bus). Needs gas, oil and coal in `uncapped_imports` (PatEx's import caps assume PatEx's production).",
+          "enum": [
+            "patex",
+            "eurostat"
+          ],
+          "type": "string"
+        },
+        "domestic_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
+          "type": "number"
+        },
         "transit_penalty": {
           "default": 0.01,
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
@@ -17698,6 +17719,27 @@
           },
           "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
+        },
+        "uncapped_imports": {
+          "description": "Fuels whose import caps are dropped in every region (PatEx region and modelled non-PatEx countries), e.g. [gas, oil, coal]: fossil supply is then set by the CO2 cap and prices, not by an import volume. Their domestic caps stay (see `patex_domestic`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "patex_domestic": {
+          "default": "patex",
+          "description": "Domestic gas, oil and coal cap of the PatEx countries (with `patex.import_limits`). `patex`: min(PatEx production, Eurostat production), summed over the PatEx region. `eurostat`: Eurostat production (latest year <= energy_totals_year) x the official trajectory of `production_projections` where the file has rows for the country and fuel (flat otherwise); gas per country (fields per node), oil and coal summed (EU-wide bus). Needs gas, oil and coal in `uncapped_imports` (PatEx's import caps assume PatEx's production).",
+          "enum": [
+            "patex",
+            "eurostat"
+          ],
+          "type": "string"
+        },
+        "domestic_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
+          "type": "number"
         },
         "transit_penalty": {
           "default": 0.01,

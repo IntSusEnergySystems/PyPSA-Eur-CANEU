@@ -175,6 +175,14 @@ heating_stock:
 import_limits:
   enable: true
   bio_imports: [biogas, bioliquids]
+  # No fossil import caps in any horizon: the CO2 cap decides how much fossil fuel is
+  # burned (user, 2026-12-03); green-molecule caps kept. Domestic fossil production of
+  # the PatEx countries capped at Eurostat x the TYNDP 2024 EU27 trajectory (gas per
+  # country), fields first at equal price (tie-break; docs/energy.md "Imports and
+  # domestic supply").
+  uncapped_imports: [gas, oil, coal]
+  patex_domestic: eurostat
+  domestic_production_discount: 0.2
   # GB / NO supply (T43, user 2026-12-03; docs/energy.md "Imports and domestic
   # supply"): Norway's fields feed its export pipelines (no free entries from outside),
   # GB / NO production caps follow the NSTA / Norwegian Offshore Directorate

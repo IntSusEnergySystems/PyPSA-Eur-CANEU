@@ -1,7 +1,9 @@
 # Onshore-wind potential with the pypsa-wal method, on European data
 
-A stand-alone analysis, **not part of the model**: nothing here is read by
-PyPSA-Eur. It answers one question: what would the onshore-wind potential of
+A stand-alone analysis: PyPSA-Eur reads nothing here directly, but since v13
+(2026-11-27) its country totals are exported to the model's onshore cap after 2030
+(`../data/onshore_wind_potential_national_v13.csv`, see "Reproduce v13" below). It
+started from one question: what would the onshore-wind potential of
 the PatEx countries be if it were computed with the method of pypsa-wal's
 `workflow_onwind_wal` (IntSusEnergySystems/pypsa-wal, commit 32bab4e9) instead
 of taken from JRC ENSPRESO ("Reference – Large turbines", the caps in
@@ -106,14 +108,32 @@ the like-for-like Walloon case is `no_landscape`):
 The 15 % gap comes from step 1: CORINE at 250 m admits less land than the plan de
 secteur (4 919 vs 6 266 km²).
 
-## Results (2026-11-24, `results/nwe9_v2/comparison/`, four variants)
+## Versions and results
 
-Country totals and their reading are in the fork's `docs/energy.md` ("Cross-check with
-the pypsa-wal method"). Run: 140 regions (139 NUTS2 + Wallonia), 24 min on 6 local
-processes, <= 5 GB and 100 s per region. Check: PyPSA-Eur's default eligibility rebuilt on
-this grid gives 92-100 % of the model's own onshore potential per country.
-ENSPRESO is matched per country (its NUTS2 codes are NUTS 2013: FR, GB, IE regions
-differ from NUTS 2021).
+Country totals of every version and their reading are in the fork's `docs/energy.md`
+("Cross-check with the pypsa-wal method"); the calibration evidence behind each threshold
+is in the comments of `config.yaml`.
+
+| Version | Change (national variant) |
+|---|---|
+| v2 (2026-11-24) | four variants on the nine NWE countries (first comparison with ENSPRESO) |
+| v3-v7 (11-24/25) | calibration on existing large turbines: distances, slope 15 %, altitude 1 500 m, CF screen, flood allowed, dwelling threshold 1 000 m², settlements >= 5 ha, airports 6 km, existing sites repowered first |
+| v8-v9 (11-26) | dwelling registers NL, Flanders, Wallonia, LU; VOR 3 km |
+| v10 (11-26) | Denmark from OSM buildings; 19 more countries (all 28 model countries) |
+| v11 (11-26) | admitted forest of every type only near main roads; DE / PL landscape areas excluded |
+| v12 (11-27) | OSM dwellings, transitional woodland as forest, military layer, existing sites no longer eligible by right |
+| **v13 (11-27)** | distances re-researched per jurisdiction (`rules_research/`); restriction ladder A-F (`ladA`..`ladF` variants). **Step D (`ladD_road`) = national variant = the model's onshore cap after 2030** (`../data/onshore_wind_potential_national_v13.csv`) |
+
+Kept locally: `results/nwe9_v7*`, `nwe9_v8`, `nwe9_v9*`, `dk_v10`, `eu_v10`..`eu_v13`,
+`ladder_v13` (each with `summary/`), turbine samples `turbines_v8`, `turbines_dk_v10`,
+`turbines_v12`. Intermediate runs cited in `config.yaml` or `docs/energy.md`
+(`nwe9`..`nwe9_v6`, `turbines`..`turbines_v10`, `nofor_v11`, `eu_v12x`) were deleted on
+2026-12-03; their figures stay in those comments and docs.
+
+First run (v2): 140 regions (139 NUTS2 + Wallonia), 24 min on 6 local processes, <= 5 GB
+and 100 s per region. Check: PyPSA-Eur's default eligibility rebuilt on this grid gives
+92-100 % of the model's own onshore potential per country. ENSPRESO is matched per
+country (its NUTS2 codes are NUTS 2013: FR, GB, IE regions differ from NUTS 2021).
 
 ## Running
 
@@ -135,7 +155,34 @@ Countries added later (v10, 2026-11-26): `config.yaml` `countries` / `iso3`, the
 `wdpa_national.gpkg`), `regions_array_job.sh` with MODE=sample, then MODE=potential.
 Denmark's dwellings: `osm_buildings_job.sh denmark DK`.
 
-`data/`, `resources/`, `results/` are not committed.
+### Reproduce v13, the ladder and the model's cap
+
+On the cluster (all 28 countries, `resources/regions_all.txt`; sizes in `../../CLUSTER_NIC6.md`; FI / SE regions need
+8 cores / 15.2 GB), after the layers above:
+
+```bash
+$PY -I scripts/prepare_dwellings.py <kind> <input> ...   # registers: nl, vlg, wal; osm*: LU, DK, others (scripts/cluster/dwellings_job.sh)
+$PY -I scripts/prepare_military.py                       # resources/military.gpkg (data/military/README.txt)
+sbatch --array=1-<n>%40 --cpus-per-task=4 --mem=7600M --time=0:40:00 \
+  --export=ALL,MODE=sample,OUT=results/turbines_v12 scripts/cluster/regions_array_job.sh resources/regions_all.txt
+sbatch ... --export=ALL,MODE=potential,OUT=results/eu_v13,RP_ARGS="--variant national" \
+  scripts/cluster/regions_array_job.sh resources/regions_all.txt
+sbatch ... --export=ALL,MODE=potential,OUT=results/ladder_v13,RP_ARGS="--variant ladA_road ladA_free ladB_road ladB_free ladC_road ladC_free ladD_road ladD_free ladE ladF" \
+  scripts/cluster/regions_array_job.sh resources/regions_all.txt
+$PY -I scripts/summarize_results.py --results results/ladder_v13 \
+  --enspreso1 ../../PATEX2PYPSA/private_notes/onshore_research/ENSPRESO_WIND_ONSHORE_OFFSHORE.XLSX \
+  --enspreso2 data/enspreso2/wind_onshore_NUTS.gpkg
+$PY -I scripts/ladder_page_data.py --results results/ladder_v13 --out ladder_page   # ladder.json of the page
+cd .. && python scripts/update_onshore_wind_potential.py \
+  --onwind-eu workflow_onwind_eu/results/ladder_v13/summary/countries.csv \
+  --variant ladD_road --run "v13 (ladder step D)" \
+  --output data/onshore_wind_potential_national_v13.csv          # the cap read by renewable_limits
+```
+
+Countries outside the run (CY, MT) keep ENSPRESO in the cap file.
+
+`data/`, `resources/`, `results/` are not committed. Every `data/<layer>/` folder has a
+`README.txt` (source, edition, download date, licence).
 
 ## Caveats
 
@@ -153,7 +200,8 @@ Denmark's dwellings: `osm_buildings_job.sh denmark DK`.
 - CORINE is the 2006 edition used by PyPSA-Eur.
 - Luxembourg and Latvia have no WDPA country file (Natura 2000 only).
 - 19 countries added in v10 (all model countries): rules from secondary sources for most
-  of them (research notes outside the repository; see `national_rules` comments); not
+  of them (research notes in `rules_research/`, re-researched for v13; see the
+  `national_rules` comments); not
   mapped: Estonia's defence height limits, Nordic reindeer-herding and military zones,
   Italy's aree idonee. OPERA lists no radar for AT, BG, IT. Slope 15 % excludes many
   existing ridge turbines in GR, PT, IT (repowered sites stay eligible).

@@ -986,10 +986,12 @@ Why (user's decisions, 2026-11-09):
 - solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
   below;
 - onshore wind after 2030: since 2026-11-27 (user, "for now") the national-law variant
-  v12 of the pypsa-wal method on European data per country
-  (`data/onshore_wind_potential_national_v12.csv`, from
+  of the pypsa-wal method on European data per country, version v13 = ladder step D
+  (`data/onshore_wind_potential_national_v13.csv`, config
+  `renewable_limits: onshore_potential_file`; v12 the same day before it, file kept), from
   `workflow_onwind_eu/scripts/summarize_results.py` and
-  `scripts/update_onshore_wind_potential.py --onwind-eu`; CY, MT: ENSPRESO; method and
+  `scripts/update_onshore_wind_potential.py --onwind-eu` (commands in
+  `workflow_onwind_eu/README.md`, "Reproduce v13"); CY, MT: ENSPRESO; method and
   results in "Cross-check with the pypsa-wal method" below); before (audit #15, user
   2026-11-19): JRC ENSPRESO "Reference – Large turbines" per country
   (`data/onshore_wind_potential.csv`, below). Until then

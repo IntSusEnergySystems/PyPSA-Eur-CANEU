@@ -170,6 +170,13 @@ heating_stock:
 import_limits:
   enable: true
   bio_imports: [biogas, bioliquids]
+  # GB / NO supply (T43, user 2026-12-03; docs/energy.md "Imports and domestic
+  # supply"): Norway's fields feed its export pipelines (no free entries from outside),
+  # GB / NO production caps follow the NSTA / Norwegian Offshore Directorate
+  # projections, and their own production comes first at equal fuel price (tie-break).
+  norway_gas_hub: true
+  production_projections: data/fossil_production_projections.csv
+  outside_production_discount: 0.1
 
 # Network costs (user, 2026-11-10; method and sources: fork docs/energy.md "Network
 # costs"). Regulated network assets (distribution, transmission, offshore wind grid

@@ -159,6 +159,15 @@ def get_compose_inputs(w):
             and cfg["patex"]["fallback_import_caps"] == "eu_per_capita"
             else []
         ),
+        # official production projections of the non-PatEx countries (GB, NO)
+        production_projections=(
+            cfg["import_limits"]["production_projections"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["patex"]["import_limits"]
+            and cfg["import_limits"]["production_projections"]
+            else []
+        ),
         co2=(
             rules.retrieve_ghg_emissions.output["csv"]
             if cfg["co2_budget"]["relative"]

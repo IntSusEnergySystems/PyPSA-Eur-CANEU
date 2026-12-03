@@ -2959,6 +2959,28 @@
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
           "type": "number"
         },
+        "outside_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the modelled non-PatEx countries (e.g. GB, NO), so that their own production is used before supply from outside the model (LNG, pipeline entries, world oil) at the same price. Must exceed `transit_penalty`. Not a cost estimate.",
+          "type": "number"
+        },
+        "production_projections": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV of official production projections (country, fuel, year, value): the domestic gas / oil / coal cap of a modelled non-PatEx country = its Eurostat production \u00d7 projection(horizon) / projection(Eurostat year), linear between the listed years. Fuels without rows keep Eurostat's value."
+        },
+        "norway_gas_hub": {
+          "default": false,
+          "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
+          "type": "boolean"
+        },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
           "items": {
@@ -17664,6 +17686,28 @@
           "default": 0.01,
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
           "type": "number"
+        },
+        "outside_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the modelled non-PatEx countries (e.g. GB, NO), so that their own production is used before supply from outside the model (LNG, pipeline entries, world oil) at the same price. Must exceed `transit_penalty`. Not a cost estimate.",
+          "type": "number"
+        },
+        "production_projections": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV of official production projections (country, fuel, year, value): the domestic gas / oil / coal cap of a modelled non-PatEx country = its Eurostat production \u00d7 projection(horizon) / projection(Eurostat year), linear between the listed years. Fuels without rows keep Eurostat's value."
+        },
+        "norway_gas_hub": {
+          "default": false,
+          "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
+          "type": "boolean"
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",

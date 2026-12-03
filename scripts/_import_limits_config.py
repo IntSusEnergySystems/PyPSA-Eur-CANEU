@@ -111,6 +111,29 @@ class ImportLimitsConfig(BaseModel):
         "abroad; without it the solver is indifferent and may route one side's imports "
         "through the other. Not a cost estimate.",
     )
+    outside_production_discount: float = Field(
+        0.0,
+        description="Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil "
+        "and coal production of the modelled non-PatEx countries (e.g. GB, NO), so that "
+        "their own production is used before supply from outside the model (LNG, "
+        "pipeline entries, world oil) at the same price. Must exceed "
+        "`transit_penalty`. Not a cost estimate.",
+    )
+    production_projections: str | None = Field(
+        None,
+        description="CSV of official production projections (country, fuel, year, "
+        "value): the domestic gas / oil / coal cap of a modelled non-PatEx country = "
+        "its Eurostat production × projection(horizon) / projection(Eurostat year), "
+        "linear between the listed years. Fuels without rows keep Eurostat's value.",
+    )
+    norway_gas_hub: bool = Field(
+        False,
+        description="Norway's gas fields on one offshore bus (the Gassled system), with "
+        "the Norwegian export pipelines to their landing points (SciGRID_gas entries "
+        "from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead "
+        "of pipeline entries from outside the model. Needs the gas network, "
+        "`import_limits.enable` and Norway in the model.",
+    )
     bio_imports: list[str] = Field(
         default_factory=list,
         description="Add carbon-neutral imports of `biogas` (into the gas buses) and/or "

@@ -107,7 +107,8 @@ def build_gem_prod_data(fn):
     return gdf
 
 
-def build_gas_input_locations(gem_fn, entry_fn, sto_fn, countries, working_gas=False):
+def build_gas_input_locations(gem_fn, entry_fn, sto_fn, countries, working_gas=False,
+                              norway_exports=False):
     # LNG terminals
     lng = build_gem_lng_data(gem_fn)
 
@@ -147,6 +148,10 @@ def build_gas_input_locations(gem_fn, entry_fn, sto_fn, countries, working_gas=F
 
     lng["type"] = "lng"
     entry["type"] = "pipeline"
+    if norway_exports:
+        # import_limits.norway_gas_hub: Norway is modelled, its export pipelines
+        # (Gassco entries) are fed by its fields, not by supply from outside
+        entry.loc[entry.from_country == "NO", "type"] = "norway_export"
     prod["type"] = "production"
     sto["type"] = "storage"
 
@@ -185,6 +190,8 @@ if __name__ == "__main__":
         snakemake.input.storage,
         countries,
         working_gas=snakemake.params.get("patex_enable", False),
+        norway_exports=bool(snakemake.params.get("norway_gas_hub", False))
+        and "NO" in countries,
     )
 
     gas_input_nodes = gpd.sjoin(gas_input_locations, regions, how="left")
@@ -194,6 +201,8 @@ if __name__ == "__main__":
     gas_input_nodes.to_file(snakemake.output.gas_input_nodes, driver="GeoJSON")
 
     ensure_columns = ["lng", "pipeline", "production", "storage"]
+    if (gas_input_nodes["type"] == "norway_export").any():
+        ensure_columns.append("norway_export")
     gas_input_nodes_s = (
         gas_input_nodes.groupby(["bus", "type"])["capacity"]
         .sum()

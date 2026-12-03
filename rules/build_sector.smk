@@ -93,6 +93,7 @@ rule build_gas_input_locations:
         offshore_regions=resources("offshore_regions.geojson"),
     params:
         patex_enable=config_provider("patex", "enable"),
+        norway_gas_hub=config_provider("import_limits", "norway_gas_hub"),
     output:
         gas_input_nodes=resources("gas_input_locations.geojson"),
         gas_input_nodes_simplified=resources("gas_input_locations_simplified.csv"),

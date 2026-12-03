@@ -1,0 +1,52 @@
+# Official oil and gas production projections of modelled non-PatEx countries (import_limits.production_projections).
+# Only the trajectory is used: cap(horizon) = Eurostat production x value(horizon) / value(Eurostat year), so units do not matter.
+# Downloaded files and URLs: data/fossil_production/README.txt (untracked); method and choices: docs/energy.md, 'Imports and domestic supply'.
+country,fuel,year,value,unit,kind,source
+GB,oil,2019,57.5,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2019,32.7885,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2020,53.67,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2020,33.2955,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2021,44.75,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2021,27.6151,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2022,41.79,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2022,32.5491,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2023,36.51,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2023,29.3415,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2024,33.29,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2024,26.1426,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2025,34.12,mtoe (crude oil + NGLs),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2025,25.3916,mtoe (net natural gas),actual,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2030,21.6184,mtoe (crude oil + NGLs),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2030,13.6953,mtoe (net natural gas),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2035,14.1495,mtoe (crude oil + NGLs),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2035,6.4505,mtoe (net natural gas),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2040,8.8052,mtoe (crude oil + NGLs),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2040,3.3102,mtoe (net natural gas),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2045,5.2904,mtoe (crude oil + NGLs),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2045,1.5585,mtoe (net natural gas),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,oil,2050,3.2783,mtoe (crude oil + NGLs),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+GB,gas,2050,0.8294,mtoe (net natural gas),projection,NSTA October 2026 Projections of UK Oil and Gas Production (production + CCC/DESNZ demand workbook)
+NO,oil,2019,100.94,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2019,113.12,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2020,116.64,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2020,110.1,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2021,117.67,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2021,113.08,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2022,110.34,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2022,122.85,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2023,117.25,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2023,116.01,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2024,116.41,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2024,124.26,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2025,118.69,million Sm3 o.e. (oil + condensate + NGL),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2025,120.57,bcm (40 MJ),actual,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2030,97.35,million Sm3 o.e. (oil + condensate + NGL),projection,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2030,107.85,bcm (40 MJ),projection,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2035,75.3335,million Sm3 o.e. (oil + condensate + NGL),projection: 2030 value x total 2035/2030 (no oil/gas split published),"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026), production by resource category 2020-2035"
+NO,oil,2040,58.2962,million Sm3 o.e. (oil + condensate + NGL),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2045,45.112,million Sm3 o.e. (oil + condensate + NGL),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,oil,2050,34.9095,million Sm3 o.e. (oil + condensate + NGL),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2035,83.4588,bcm (40 MJ),projection: 2030 value x total 2035/2030 (no oil/gas split published),"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026), production by resource category 2020-2035"
+NO,gas,2040,64.5839,bcm (40 MJ),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2045,49.9777,bcm (40 MJ),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"
+NO,gas,2050,38.6748,bcm (40 MJ),extrapolated: 2030-2035 decline continued (-5.00 %/a); no official projection reachable,"Norwegian Offshore Directorate forecast (norskpetroleum.no, updated 07.10.2026)"

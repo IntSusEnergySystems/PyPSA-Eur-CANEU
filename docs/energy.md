@@ -617,7 +617,8 @@ Eurostat imports). Imports are therefore counted per region: the PatEx countries
   sides from JRC ARDECO (`SNPTD`, country level, year `energy_totals_year`; the source
   PyPSA-Eur already uses for NUTS3 population, with UK, NO and CH). Domestic gas / oil /
   coal ≤ their Eurostat production (without a cap Norway could produce gas without
-  limit). Eurostat year: `energy_totals_year`, or the latest earlier year where the
+  limit), or its official projection with `production_projections` (below). Eurostat
+  year: `energy_totals_year`, or the latest earlier year where the
   country's balance has data (GB: 2019, Eurostat reports zeros after Brexit; logged).
   SIEC: gas G3000, oil O4000XBIO, coal C0000X0350-0370.
   Why: with their own Eurostat imports the caps of H2, methanol, NH3 and synthetic fuels
@@ -656,6 +657,61 @@ Eurostat imports). Imports are therefore counted per region: the PatEx countries
   imports from outside the model, flows with the other modelled regions, cap, cap use
   and dual, electricity imports / exports as parts of the hourly net exchange, and
   self-sufficiency = domestic primary production / (production + imports − exports)).
+
+### GB / NO supply: Norwegian pipelines, production projections, tie-break (T43)
+
+Options `import_limits.norway_gas_hub`, `production_projections`,
+`outside_production_discount` (all off by default; on in `config/config.patex.yaml`;
+user, 2026-12-03, from the report review "molecules from non-EU modelled countries").
+
+- **Norwegian export pipelines** (`norway_gas_hub`). Upstream keeps every SciGRID_gas
+  entry point from Norway (`build_gas_input_locations`, the `from_country == "NO"` clause)
+  even when Norway is modelled: Emden and Dornum (DE, 85.1 GW), Easington and St Fergus
+  (GB, 57.7 GW), Dunkirk (FR, 21.9 GW) and Zeebrugge (BE, 18.8 GW) were gas generators of
+  supply from *outside* the model, while the clustered network's NO → DE / BE / FR
+  pipelines have 0 capacity and the links between the NO zones 1.5-3 GW. Norway's fields
+  (~420 GW at NOS5, NOM1, NOS2) could therefore hardly export, and Norway's gas reached the
+  EU without touching Norway's production cap (2040, −90 % run: 4.6 TWh of NO production
+  used). With the option, the entries from Norway become `norway_export` and
+  `add_norway_gas_hub` builds the Gassled system: one bus `NO offshore gas` (location =
+  the NO zone with the largest field capacity) carries all NO field generators; links of
+  carrier `gas pipeline` go from it to each NO zone that had fields (capacity = its
+  fields', the processing plants landing Norway's own gas) and to each landing bus at
+  the entry's SciGRID capacity. They are fixed existing assets (infinite lifetime,
+  re-added at every horizon), not H2-retrofit candidates. Their flow into a PatEx country
+  is gross pipeline inflow, so it still counts in the EU's PatEx gas import cap (as in
+  PatEx, whose imports include Norway's gas; user, 2026-12-03). Side effect: upstream's
+  `import H2` generators and the biogas imports sit on the pipeline entries; the four
+  landing buses lose their H2 entry (H2 through these pipes would be Norwegian, made in
+  the model), they keep their LNG.
+- **Production caps per horizon** (`production_projections`, CSV
+  `data/fossil_production_projections.csv`): the domestic cap of a non-PatEx country =
+  its Eurostat production (as before) × projection(horizon) / projection(Eurostat year
+  used: GB 2019, NO 2023); only the official trajectory is used, so its units (mtoe,
+  Sm3 o.e.) do not matter. GB: NSTA "Projections of UK oil and gas production and
+  expenditure", October 2026 edition, central series to 2050 (oil = crude + NGLs, gas =
+  net natural gas). NO: Norwegian Offshore Directorate forecast (norskpetroleum.no, data
+  updated 2026-10-07): oil + condensate + NGL and gas (40 MJ) to 2030; 2035 = the 2030
+  values × the 2035/2030 ratio of the total (forecast by resource category, no oil / gas
+  split published); 2040-2050 extrapolated by continuing the 2030-2035 decline
+  (−5.0 %/a), because no long-term official projection could be read (the Directorate's
+  Resource report 2026 scenarios were not reachable; user's rule 2026-12-03: official
+  long-term projection, else continue the decline). The extrapolation gives ~31 % of
+  2025 output in 2050, the order of the Directorate's 2024 base scenario (about a third,
+  secondary sources). Coal has no projection: Eurostat value kept. Factors are logged
+  (`production projections <h>`). Downloaded files: `data/fossil_production/README.txt`.
+- **Tie-break for GB / NO production** (`outside_production_discount`, 0.1 EUR/MWh):
+  upstream prices LNG, pipeline entries, the fields of every country and world oil at
+  the same fuel cost, and the transit tie-break (0.01 EUR/MWh) makes the EU prefer its
+  own imports to GB / NO supply. The split by origin was degenerate (T43). The discount
+  is taken off the gas, oil and coal production generators located in GB / NO (also
+  their copies on the oil and coal pools), so that within the same caps their fields
+  come before LNG and the other outside supply. It is larger than the transit penalty
+  (checked at build), and not a cost estimate (no official pipeline-vs-LNG import price
+  spread was found: the Commission's Quarterly Report on European Gas Markets and ACER's
+  LNG monitoring report give hub and LNG spot prices only). H2, methanol, NH3 and
+  e-fuels made in GB / NO have real cost differences with imports, so they need no
+  tie-break; they keep counting in the EU's PatEx caps.
 
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside

@@ -20,6 +20,11 @@ patex:
   industry: true          # carriers, feedstock gas and process emissions
   co2_intensity: true     # gas / oil / coal CO2 intensity from PatEx's factors
   district_heating: true  # district heating share per country
+  # decentral heat pumps: annual heat <= PatEx's per country, output follows the heat
+  # load of their bus (2030 heat pumps far above PatEx's, run as base load at a ~63 %
+  # load factor; user, 2026-12-03; docs/buildings.md)
+  heat_pump_cap: true
+  heat_pump_profile: true
   base_load: true
   # GB load of the weather year scaled to DUKES "electricity available" (NESO's National
   # Demand excludes embedded wind and solar; user, 2026-11-16)

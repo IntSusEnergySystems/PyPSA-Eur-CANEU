@@ -504,6 +504,12 @@ def prepare_network(
         ):
             df.where(df.abs() > solve_opts["clip_p_max_pu"], other=0.0, inplace=True)
 
+    # PatEx soft-link: decentral heat pumps follow the heat load of their bus
+    if config.get("patex", {}).get("enable") and config["patex"].get("heat_pump_profile"):
+        from scripts._heat_pumps import apply_heat_pump_profile
+
+        apply_heat_pump_profile(n)
+
     if (load_shedding := solve_opts.get("load_shedding", {})).get("enable", False):
         # intersect between macroeconomic and surveybased willingness to pay
         # http://journal.frontiersin.org/article/10.3389/fenrg.2015.00055/full
@@ -1432,6 +1438,15 @@ def extra_functionality(
 
     if n.global_constraints.type.isin(["import_limit", "domestic_limit"]).any():
         add_supply_limits_per_fuel(n, snapshots)
+
+    # decentral heat pump heat per country (patex.heat_pump_cap)
+    from scripts._heat_pumps import (
+        LIMIT_TYPE as HP_LIMIT,
+        add_heat_pump_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(HP_LIMIT).any():
+        add_heat_pump_limit_constraints(n, snapshots)
 
     # cross-border capacity per border (interconnection_limits, T30)
     from scripts._interconnection_limits import (

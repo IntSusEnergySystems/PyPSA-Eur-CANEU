@@ -42,6 +42,8 @@ PyPSA-Eur models it through the COP.
 | electric heating in the load | `build_heat_demand` | PyPSA-Eur subtracts its own electric space/water heating (kept before the PatEx override: what the measured load holds) from the measured electricity load; the residual, the same in every horizon, is then rescaled (see [energy.md](energy.md), base load, audit #5) |
 | district heating losses | `add_heat`, `add_patex_district_heating_losses` | `district_heating_loss` = 0 for the PatEx countries (`patex.district_heating`); load `urban central heat losses` on each `urban central heat` bus = PatEx rate × (building + low-temperature industry heat loads on the bus), hour by hour |
 | existing heating stock | `add_existing_baseyear`, `scripts/_heating_stock.py` | first horizon, `heating_stock.enable`: each decentral heat bus gets 1.65 × its peak heat load (first horizon's demand) of existing heating, split by the country's 2023 mix (JRC-IDEES 2023; coal boilers kept); replaces upstream's 2012 stock split by population (see [existing_2025.md](existing_2025.md)) |
+| heat-pump cap | `add_heat_pump_limits`, `solve_network.add_heat_pump_limit_constraints` (`scripts/_heat_pumps.py`) | `patex.heat_pump_cap`: per PatEx country, annual heat of all decentral heat pumps (rural, urban decentral; existing and new) ≤ bundle `heat pump heat` (PatEx heat-pump useful heat of the horizon), global constraint `heat pump limit <ct>` (type `heat_pump_limit`, dual in `mu`); district heating heat pumps and fallback countries not capped |
+| heat pumps follow demand | `solve_network.prepare_network`, `apply_heat_pump_profile` (`scripts/_heat_pumps.py`) | `patex.heat_pump_profile`: each decentral heat pump's heat output ≤ `p_nom` × (heat load of its bus / its peak) in every snapshot (`p_min_pu`, reversed link); applied at solve time, so to the brownfield stock too; all countries |
 | non-electric cooking | `add_patex_cooking_loads` | per node and fuel a flat load (`gas / oil / coal / solid biomass for cooking` bus) fed from the fuel bus by a link with the fuel's CO2 (PatEx intensity; none for solid biomass), `H2 for cooking` on the H2 bus; split over nodes like PyPSA-Eur's cooking totals. Fallback countries: none (as upstream) |
 
 Heat buses: residential and services heat goes to PyPSA-Eur's `rural heat`,
@@ -99,6 +101,28 @@ technologies (heat pumps, boilers, district heating supply).
   differ little within a type). Fallback countries keep PyPSA-Eur's efficiencies and the
   upstream convention for their district heat share (EU trend of PatEx's share on final
   energy). Heat-pump COP trajectory in PatEx: Q22.
+- **Decentral heat pumps: cap and demand-following output (user, 2026-12-03, report
+  comments).** The first EU28 runs had far more heat from heat pumps in 2030 than
+  PatEx: decentral heat pumps ran at a ~63 % load factor (at `p_nom` a quarter of the
+  hours), as base load on the aggregated node, with the existing boilers of
+  `heating_stock` idle on the peaks. Two causes. (1) A brownfield stock in a linear
+  model only removes capital cost; it does not keep the old boilers in use or slow the
+  switch. In 2030 the CO2 cap did not bind, but the gas caps of `import_limits` did
+  (shadow price ~50 EUR/MWh), and the model spent the capped gas on power plants and
+  SMR rather than building heat. (2) Aggregation: a node's heat pumps can serve the
+  base of the whole node's demand, while a real heat pump is sized on one building
+  and follows that building's load (with or without a backup boiler). Hence (a)
+  PatEx's heat-pump heat as an upper bound per country (PatEx sets the heating
+  technology mix of buildings, the same mix from which the heat demand is rebuilt;
+  `≤` so that the model can still use fewer heat pumps), and (b) the output ceiling
+  `p_nom × L(t) / max L`: a heat pump capacity covers that share of the bus's buildings
+  through the year, the rest is boilers or direct electric. The ceiling bounds, it does
+  not fix the output: heat pumps can still run below it (heat storage, flexibility).
+  Mean ceiling over the 2030 decentral heat pumps of the first EU28 run: 0.35 of
+  `p_nom`. The cap value is the same reconstruction as the heat demand
+  (`patex_pypsa.heat`: heat-pump electricity + ambient heat), so the two are
+  consistent; PatEx's own `bld_useful-energy-demand` (Climact pickles) agrees with it
+  where PatEx's ambient heat and electricity give its COP.
 - **Non-electric cooking.** PatEx's gas, oil, biomass, coal and hydrogen cooking had no
   load in PyPSA-Eur (upstream has none either: its `total ... cooking` columns are never
   used). Cooking is not heat (user): it gets its own loads per fuel, with combustion CO2
@@ -108,6 +132,9 @@ technologies (heat pumps, boilers, district heating supply).
 
 ## Checks and known gaps
 
+- Heat-pump cap: log line `patex.heat_pump_cap:` (values per country), duals
+  `heat pump limit <ct>` in `global_constraints.mu`; profile: log line
+  `patex.heat_pump_profile:` (number of heat pumps, mean ceiling).
 - Ledger: `building heat (useful)` per country = 1 (bundle final heat × PatEx
   efficiency; losses in their own load), `district heat` [TWh] = 1 (urban central
   building load vs PatEx district heat), `district heat share` = 1, `district heating

@@ -126,6 +126,22 @@ class PatexConfig(BaseModel):
         "bundle's district heat share is on this useful heat. Fallback countries keep "
         "PyPSA-Eur's efficiencies.",
     )
+    heat_pump_cap: bool = Field(
+        False,
+        description="Annual heat of the decentral heat pumps (rural, urban decentral) of "
+        "each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle "
+        "`heat pump heat`: electricity + ambient heat of the building heat pumps), one "
+        "`heat_pump_limit` global constraint per country. District heating heat pumps "
+        "are not capped; fallback countries neither.",
+    )
+    heat_pump_profile: bool = Field(
+        False,
+        description="Decentral heat pumps follow the heat demand they serve: in each "
+        "snapshot their heat output is at most p_nom × (heat load of their bus / its "
+        "peak), as a building heat pump sized on its building's demand; without it the "
+        "aggregated node runs them as base load and boilers take the peaks. Applies to "
+        "all countries.",
+    )
     base_load: bool = Field(
         True,
         description="Rescale the residual electricity load per country to the PatEx value.",

@@ -8635,4 +8635,19 @@ def main(
     if patex_dh_loss is not None:
         add_patex_district_heating_losses(n, patex_dh_loss)
 
+    # PatEx soft-link: decentral heat pump heat at most PatEx's per country
+    if patex["enable"] and patex["heat_pump_cap"]:
+        from scripts._heat_pumps import add_heat_pump_limits
+
+        parameters = pd.read_csv(inputs.patex_parameters, index_col=0)
+        if "heat pump heat" not in parameters:
+            raise ValueError(
+                f"{inputs.patex_parameters}: no 'heat pump heat': re-export the bundle "
+                "(patex-pypsa export-coupling) or set patex.heat_pump_cap: false"
+            )
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_pump_limits(n, parameters["heat pump heat"], patex_countries, nyears)
+
     logger.info("Completed sector components")

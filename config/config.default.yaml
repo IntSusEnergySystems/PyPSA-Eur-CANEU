@@ -1835,6 +1835,8 @@ patex:
   co2_intensity: true
   district_heating: true
   heating_efficiencies: true
+  heat_pump_cap: false
+  heat_pump_profile: false
   base_load: true
   cooling: false
   data_centers:

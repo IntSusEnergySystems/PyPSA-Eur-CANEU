@@ -1,0 +1,10 @@
+# nic6 sizing of an EU28 3h solve (myopic, 2030-2040), added last to any EU28 3h stack.
+# nic6 allows 1900 MB per core and every reserved core must work (CÉCI admins, 2026-11-30):
+# the 2030-2040 solves of 2026-11-30 peaked at 124-131 GB (CLUSTER_NIC6.md), so the job
+# reserves 88 cores / 167200M and Gurobi runs on all of them but snakemake's (threads 87).
+# Submit with --cpus-per-task=88 --mem=167200M.
+solving:
+  mem_mb: 160000
+  solver_options:
+    gurobi-default:
+      threads: 87

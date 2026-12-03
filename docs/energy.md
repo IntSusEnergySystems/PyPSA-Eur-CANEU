@@ -758,12 +758,33 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   EU27"), natural gas (unabated) 406 TWh in 2022, 184 in 2030 and 105 in 2040 (National
   Trends+). 2050: the 2040 level held flat, because National Trends+ stops at 2040 and
   the two 2050 scenarios (Distributed Energy, Global Ambition) set 0 from their
-  climate-neutrality assumption, not from resources; here the CO2 cap decides. No
-  per-country projection was found in that report (the national ones checked, e.g. TNO
-  for NL and the Danish Energy Agency's KF26, are not in table form): every country
-  follows the EU trajectory, so a country's own path (NL declining faster, RO's Neptun
-  Deep from 2027) is not represented. Oil and coal: Eurostat value, flat (no
-  projection). PatEx's domestic production is no longer used (PatEx books as
+  climate-neutrality assumption, not from resources; here the CO2 cap decides. What
+  TYNDP's figure is: the gas TSOs' expected national production under national policy
+  (National Trends+ "in line with national energy and climate policies", collected in
+  the first half of 2023; the scenarios' "natural gas/bio-methane potential" is a TSO
+  input, Methodology Report §2.1-2.2), not a reserves or depletion assessment.
+  **2030: national forecasts where they exist (hybrid, user 2026-12-03)**, because the
+  producers expect much more than TYNDP's 2030 level (new fields started or decided
+  after TYNDP's data collection: Neptun Deep RO, Tyra DK, Argo-Cassiopea IT): own
+  rows per country in the CSV (TWh, 2023-2024 = Eurostat; each source scaled to
+  Eurostat by its own latest actual), which override the EU27 rows:
+  NL 78.6 (TNO annual review 2024, mid scenario, chart), RO 135.6 (Transgaz network
+  development plan 2024-2033, producers' forecast incl. Neptun Deep), IT 31.8
+  (Snam / Terna scenario description 2024, table 34), DK 48.3 (Energistyrelsen
+  resource assessment and forecast 2025, table 7, 2029 value), HU 16.8 (FGSZ network
+  development plan 2025, mean of min / max, chart), IE 5.4 (Gas Networks Ireland
+  network development plan 2024, Corrib, chart). After 2030: the source's own
+  values where it gives them (NL 2035-2049 chart, IT table to 2040, then flat), else
+  the 2030 value × TYNDP's relative decline (2035 0.785, 2040 and 2050 0.571); DK 0 in
+  2050 (North Sea Agreement, December 2020: extraction ends by 2050). DE and PL: no
+  official forecast found (BVEG / LBEG give history and reserves only; Gaz-System's
+  plan and Poland's NECP could not be downloaded): EU27 trajectory. EU total of the
+  caps: 360 / 250 / 169 / 130 TWh in 2030 / 2035 / 2040 / 2050 (EU27 trajectory alone:
+  166 / 131 / 95 / 95). HU has no field in the GEM data, so its cap cannot be used.
+  Downloaded documents: `data/fossil_production/national_gas_forecasts/README.txt`.
+  The cap only sets where the EU's gas comes from (imports are uncapped): it moves the
+  self-sufficiency indicators, not the CO2 or the fossil volume. Oil and coal:
+  Eurostat value, flat (no projection). PatEx's domestic production is no longer used (PatEx books as
   production the demand it does not import; see "Why the domestic caps" above).
 - **EU fields first** (`domestic_production_discount`, 0.2 EUR/MWh, larger than
   `outside_production_discount`, checked at build): at the same fuel price the solver

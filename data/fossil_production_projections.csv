@@ -54,3 +54,39 @@ EU27,gas,2022,406,TWh (natural gas unabated),actual,"ENTSO-E/ENTSOG TYNDP 2024 S
 EU27,gas,2030,184,TWh (natural gas unabated),projection,"ENTSO-E/ENTSOG TYNDP 2024 Scenarios Report (final, 2025-01-28), Data Figures workbook 2024-05-22, fig. 31, National Trends+"
 EU27,gas,2040,105,TWh (natural gas unabated),projection,"ENTSO-E/ENTSOG TYNDP 2024 Scenarios Report (final, 2025-01-28), Data Figures workbook 2024-05-22, fig. 31, National Trends+"
 EU27,gas,2050,105,TWh (natural gas unabated),assumption,"2040 level held flat: NT+ stops at 2040; DE / GA give 0 in 2050 from their climate-neutrality assumption, not from resources (the CO2 cap decides here; user 2026-12-03)"
+NL,gas,2023,98.5,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+NL,gas,2024,83.4,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+NL,gas,2030,78.6,TWh,"projection (national, user 2026-12-03 hybrid)","TNO for the Ministry of Climate and Green Growth, Natural Resources and Geothermal Energy in the Netherlands, Annual review 2024 (2025-10-01), fig. 3.6 mid scenario, read from chart, bn m3 Geq x 9.769 TWh/bn m3 Geq (35.17 MJ/m3)"
+NL,gas,2035,38.1,TWh,projection (national),"TNO for the Ministry of Climate and Green Growth, Natural Resources and Geothermal Energy in the Netherlands, Annual review 2024 (2025-10-01), fig. 3.6 mid scenario, read from chart, bn m3 Geq x 9.769 TWh/bn m3 Geq (35.17 MJ/m3); TNO mid scenario, read from chart (2035 3.9, 2040 1.4, 2049 0.25 bn m3 Geq)"
+NL,gas,2040,13.7,TWh,projection (national),"TNO for the Ministry of Climate and Green Growth, Natural Resources and Geothermal Energy in the Netherlands, Annual review 2024 (2025-10-01), fig. 3.6 mid scenario, read from chart, bn m3 Geq x 9.769 TWh/bn m3 Geq (35.17 MJ/m3); TNO mid scenario, read from chart (2035 3.9, 2040 1.4, 2049 0.25 bn m3 Geq)"
+NL,gas,2050,2.4,TWh,projection (national),"TNO for the Ministry of Climate and Green Growth, Natural Resources and Geothermal Energy in the Netherlands, Annual review 2024 (2025-10-01), fig. 3.6 mid scenario, read from chart, bn m3 Geq x 9.769 TWh/bn m3 Geq (35.17 MJ/m3); TNO mid scenario, read from chart (2035 3.9, 2040 1.4, 2049 0.25 bn m3 Geq)"
+RO,gas,2023,89.0,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+RO,gas,2024,89.7,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+RO,gas,2030,135.6,TWh,"projection (national, user 2026-12-03 hybrid)","Transgaz, Planul de dezvoltare a SNT 2024-2033 (ANRE decision 2310/2025), sect. 5.2.2 chart 15, total domestic production from the producers (printed GW/an = GWh/a)"
+RO,gas,2035,106.5,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+RO,gas,2040,77.4,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+RO,gas,2050,77.4,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+IT,gas,2023,25.8,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+IT,gas,2024,24.7,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+IT,gas,2030,31.8,TWh,"projection (national, user 2026-12-03 hybrid)","Snam / Terna, Documento di descrizione degli scenari 2024, table 34 (Gm3, 2023 actual 3.0) x Eurostat 2023 / 3.0"
+IT,gas,2035,16.3,TWh,projection (national),"Snam / Terna, Documento di descrizione degli scenari 2024, table 34 (Gm3, 2023 actual 3.0) x Eurostat 2023 / 3.0; table 34: 2035 1.9, 2040 1.5 Gm3; 2050 = 2040 (EU27 trajectory flat after 2040)"
+IT,gas,2040,12.9,TWh,projection (national),"Snam / Terna, Documento di descrizione degli scenari 2024, table 34 (Gm3, 2023 actual 3.0) x Eurostat 2023 / 3.0; table 34: 2035 1.9, 2040 1.5 Gm3; 2050 = 2040 (EU27 trajectory flat after 2040)"
+IT,gas,2050,12.9,TWh,projection (national),"Snam / Terna, Documento di descrizione degli scenari 2024, table 34 (Gm3, 2023 actual 3.0) x Eurostat 2023 / 3.0; table 34: 2035 1.9, 2040 1.5 Gm3; 2050 = 2040 (EU27 trajectory flat after 2040)"
+DK,gas,2023,13.5,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+DK,gas,2024,17.0,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+DK,gas,2030,48.3,TWh,"projection (national, user 2026-12-03 hybrid)","Energistyrelsen, Ressourceopgoerelse og prognose 2025 (2025-09-04), table 7 expected sales gas (mia Nm3; 2024 actual 1.19), x Eurostat 2024 / 1.19; 2030 = 2029 value 3.38"
+DK,gas,2035,37.9,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+DK,gas,2040,27.6,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+DK,gas,2050,0.0,TWh,policy,Danish North Sea Agreement (Dec 2020): oil and gas extraction ends by 2050; Energistyrelsen 2025 chart near 0 by ~2047
+HU,gas,2023,14.4,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+HU,gas,2024,15.2,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+HU,gas,2030,16.8,TWh,"projection (national, user 2026-12-03 hybrid)","FGSZ, National Ten-Year Network Development Plan 2025, p. 4 chart (Mcm/d, mean of min/max; 2023/24 actual 4.8), x Eurostat 2024 / 4.8; calendar 2030 = 0.75 x 2029/30 + 0.25 x 2030/31"
+HU,gas,2035,13.2,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+HU,gas,2040,9.6,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+HU,gas,2050,9.6,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+IE,gas,2023,10.8,TWh,actual (Eurostat PPRD G3000),"Eurostat nrg_bal, base of the national trajectory"
+IE,gas,2024,10.2,TWh,actual (Eurostat PPRD G3000),Eurostat nrg_bal
+IE,gas,2030,5.4,TWh,"projection (national, user 2026-12-03 hybrid)","Gas Networks Ireland, Network Development Plan 2024, fig. 7-1 Corrib annual supply read from chart (2023/24 ~10.5 TWh), x Eurostat 2024 / 10.5; calendar 2030 = 0.75 x 2029/30 + 0.25 x 2030/31"
+IE,gas,2035,4.2,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+IE,gas,2040,3.1,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)
+IE,gas,2050,3.1,TWh,projection (2030 national x TYNDP 2024 EU27 NT+ relative decline),2030 value x TYNDP 2024 EU27 natural gas (unabated) h / 2030 (184 -> 144.5 -> 105; 2050 = 2040)

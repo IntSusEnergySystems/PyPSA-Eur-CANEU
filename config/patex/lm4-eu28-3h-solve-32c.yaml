@@ -1,0 +1,13 @@
+# Lemaitre4 sizing of an EU28 3h solve (myopic, 2030-2040), added last to any EU28 3h stack.
+# Gurobi's barrier memory grows with its thread count, mostly in the ordering step: the
+# same model peaked at 105-131 GB with threads 32 (nic6), but at 199-233 GB with threads
+# 63 (nic5, out of memory in 2040 on 250 GB, 2026-12-05) and ran out of memory on nic6
+# with threads 87. Lemaitre4 (EPYC 9534, 6000 MB per core): 32 cores / 192000M, Gurobi
+# on every reserved core but snakemake's (threads 31); the solve claims most of the job
+# memory, so the plots of the previous horizon finish before the next solve starts.
+# Submit with --cpus-per-task=32 --mem=192000M.
+solving:
+  mem_mb: 185000
+  solver_options:
+    gurobi-default:
+      threads: 31

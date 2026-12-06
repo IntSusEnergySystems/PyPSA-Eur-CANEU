@@ -683,7 +683,11 @@ user, 2026-12-03, from the report review "molecules from non-EU modelled countri
   PatEx, whose imports include Norway's gas; user, 2026-12-03). Side effect: upstream's
   `import H2` generators and the biogas imports sit on the pipeline entries; the four
   landing buses lose their H2 entry (H2 through these pipes would be Norwegian, made in
-  the model), they keep their LNG.
+  the model), they keep their LNG. The hub shares its zone's location, so the
+  interactive gas balance map (`plot_balance_map_interactive`) shades that zone by the
+  zone's own bus `<location> gas`, not by the hub (with `patex.enable`; before the fix,
+  2026-12-06, the shared location stopped the map with "cannot reindex on an axis with
+  duplicate labels").
 - **Production caps per horizon** (`production_projections`, CSV
   `data/fossil_production_projections.csv`): the domestic cap of a non-PatEx country =
   its Eurostat production (as before) × projection(horizon) / projection(Eurostat year

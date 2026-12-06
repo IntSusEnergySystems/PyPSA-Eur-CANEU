@@ -3800,6 +3800,11 @@
           "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
           "type": "boolean"
         },
+        "heat_electricity_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
+          "type": "boolean"
+        },
         "heat_pump_profile": {
           "default": false,
           "description": "Decentral heat pumps follow the heat demand they serve: in each snapshot their heat output is at most p_nom \u00d7 (heat load of their bus / its peak), as a building heat pump sized on its building's demand; without it the aggregated node runs them as base load and boilers take the peaks. Applies to all countries.",
@@ -18021,6 +18026,11 @@
         "heat_pump_cap": {
           "default": false,
           "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
+          "type": "boolean"
+        },
+        "heat_electricity_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
           "type": "boolean"
         },
         "heat_pump_profile": {

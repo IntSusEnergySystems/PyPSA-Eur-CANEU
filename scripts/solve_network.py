@@ -1501,6 +1501,15 @@ def extra_functionality(
     if n.global_constraints.type.eq(HP_LIMIT).any():
         add_heat_pump_limit_constraints(n, snapshots)
 
+    # decentral heating electricity per country (patex.heat_electricity_cap)
+    from scripts._heat_pumps import (
+        ELECTRICITY_LIMIT_TYPE as HE_LIMIT,
+        add_heat_electricity_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(HE_LIMIT).any():
+        add_heat_electricity_limit_constraints(n, snapshots)
+
     # cross-border capacity per border (interconnection_limits, T30)
     from scripts._interconnection_limits import (
         LIMIT_TYPE as NTC_LIMIT,

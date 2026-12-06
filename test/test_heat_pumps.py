@@ -88,3 +88,70 @@ def test_cap_on_annual_heat():
     assert n.global_constraints.at["heat pump limit AA", "mu"] < 0
     # the district heating heat pump is not capped
     assert -n.links_t.p0["AA0 urban central air heat pump"].sum() == pytest.approx(20.0)
+
+
+def _network_with_resistive():
+    """_network() + a cheap rural resistive heater; COP varies by snapshot."""
+    n = _network()
+    n.add("Link", "AA0 rural resistive heater", bus0="AA0", bus1="AA0 rural heat",
+          carrier="rural resistive heater", p_nom=100.0, efficiency=1.0, marginal_cost=0.0)
+    n.add("Link", "AA0 urban central resistive heater", bus0="AA0",
+          bus1="AA0 urban central heat", carrier="urban central resistive heater",
+          p_nom=100.0, efficiency=1.0, marginal_cost=0.0)
+    n.links_t.efficiency["AA0 rural air heat pump"] = pd.Series(
+        [1 / 4, 1 / 2, 1 / 4, 1 / 4], index=n.snapshots)  # COP 4, 2, 4, 4
+    return n
+
+
+def test_decentral_resistive_heaters_only():
+    from scripts._heat_pumps import decentral_resistive_heaters
+
+    n = _network_with_resistive()
+    assert list(decentral_resistive_heaters(n)) == ["AA0 rural resistive heater"]
+
+
+def test_cap_on_heating_electricity():
+    from scripts._heat_pumps import (
+        ELECTRICITY_LIMIT_TYPE,
+        add_heat_electricity_limit_constraints,
+        add_heat_electricity_limits,
+    )
+
+    # rural load 80 MWh. Heat pump capped at 30 MWh of heat; electricity capped at 20 MWh.
+    n = _network_with_resistive()
+    add_heat_pump_limits(n, pd.Series({"AA": 30e-6}), ["AA"], nyears=1.0)
+    add_heat_electricity_limits(n, pd.Series({"AA": 20e-6, "BB": 1.0}), ["AA"], nyears=1.0)
+    glc = n.global_constraints
+    assert glc.at["heat electricity limit AA", "type"] == ELECTRICITY_LIMIT_TYPE
+    assert glc.at["heat electricity limit AA", "constant"] == pytest.approx(20.0)
+    assert "heat electricity limit BB" not in glc.index
+
+    def extra(n, sns):
+        add_heat_pump_limit_constraints(n, sns)
+        add_heat_electricity_limit_constraints(n, sns)
+
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=extra)
+    hp = "AA0 rural air heat pump"
+    hp_heat = -n.links_t.p0[hp]
+    hp_el = n.links_t.p1[hp]
+    res_el = n.links_t.p0["AA0 rural resistive heater"]
+    assert hp_heat.sum() == pytest.approx(30.0)
+    # heat-pump electricity uses the snapshot COP
+    assert hp_el.sum() == pytest.approx((hp_heat * n.links_t.efficiency[hp]).sum())
+    assert (hp_el + res_el).sum() == pytest.approx(20.0)
+    assert n.global_constraints.at["heat electricity limit AA", "mu"] < 0
+    # the rest of the rural heat comes from the gas boiler
+    assert n.links_t.p1["AA0 rural gas boiler"].sum() == pytest.approx(
+        -(80.0 - hp_heat.sum() - res_el.sum()))
+    # district heating is outside the cap: its heat pump still serves all 20 MWh
+    assert -n.links_t.p0["AA0 urban central air heat pump"].sum() == pytest.approx(20.0)
+
+
+def test_heating_electricity_cap_without_it():
+    # without the electricity cap the free resistive heater covers the rest (50 MWh)
+    n = _network_with_resistive()
+    add_heat_pump_limits(n, pd.Series({"AA": 30e-6}), ["AA"], nyears=1.0)
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_heat_pump_limit_constraints(n, sns))
+    assert n.links_t.p0["AA0 rural resistive heater"].sum() == pytest.approx(50.0)

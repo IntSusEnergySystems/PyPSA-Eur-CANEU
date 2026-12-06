@@ -8743,4 +8743,23 @@ def main(
         ]
         add_heat_pump_limits(n, parameters["heat pump heat"], patex_countries, nyears)
 
+    # PatEx soft-link: decentral heating electricity (heat pumps + resistive) at most
+    # PatEx's building space and water heating electricity per country
+    if patex["enable"] and patex["heat_electricity_cap"]:
+        from scripts._heat_pumps import HEATING_ELECTRICITY, add_heat_electricity_limits
+
+        totals = pd.read_csv(inputs.patex_energy_totals, index_col=0)
+        missing = [c for c in HEATING_ELECTRICITY if c not in totals]
+        if missing:
+            raise ValueError(
+                f"{inputs.patex_energy_totals}: no {missing}: set "
+                "patex.heat_electricity_cap: false"
+            )
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_electricity_limits(
+            n, totals[HEATING_ELECTRICITY].sum(axis=1), patex_countries, nyears
+        )
+
     logger.info("Completed sector components")

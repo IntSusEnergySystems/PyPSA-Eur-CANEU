@@ -22,16 +22,33 @@ heat output (``p_min_pu = -1``) and the efficiency to ``bus1`` is 1 / COP.
   bus: a building heat pump is sized on its building's demand and follows it, it
   cannot run flat while boilers take the peaks. Applied at solve time, when the
   existing heat pumps of the brownfield are in the network.
+- **Electricity cap** (``heat_electricity_cap``): one ``GlobalConstraint`` per PatEx
+  country, type ``heat_electricity_limit``, ``constant`` = PatEx's electricity for
+  building space and water heating of the horizon (bundle ``electricity {residential,
+  services} {space,water}``: heat-pump plus direct electric electricity, TWh/a) in MWh
+  over the modelled period. The annual electricity of its decentral heat pumps
+  (``-p0 × efficiency``, efficiency = 1 / COP per snapshot) and decentral resistive
+  heaters (``p0``) stays at or below it. With the heat-pump cap alone, the CO2 price
+  moved the heat PatEx keeps on boilers to resistive heaters (2026-12-06 runs).
 """
 
 import logging
 
 import pandas as pd
 import pypsa
+import xarray as xr
 
 logger = logging.getLogger(__name__)
 
 LIMIT_TYPE = "heat_pump_limit"
+ELECTRICITY_LIMIT_TYPE = "heat_electricity_limit"
+#: bundle columns (patex_energy_totals_{h}.csv) of PatEx's building heating electricity
+HEATING_ELECTRICITY = [
+    "electricity residential space",
+    "electricity residential water",
+    "electricity services space",
+    "electricity services water",
+]
 DECENTRAL_HEAT = ["rural heat", "urban decentral heat"]
 
 
@@ -41,6 +58,14 @@ def decentral_heat_pumps(n: pypsa.Network) -> pd.Index:
     hp = links.carrier.str.contains("heat pump")
     on_decentral = links.bus0.map(n.buses.carrier).isin(DECENTRAL_HEAT)
     return links.index[hp & on_decentral]
+
+
+def decentral_resistive_heaters(n: pypsa.Network) -> pd.Index:
+    """Resistive heater links whose heat bus (bus1) is a decentral heat bus."""
+    links = n.links
+    rh = links.carrier.str.contains("resistive heater")
+    on_decentral = links.bus1.map(n.buses.carrier).isin(DECENTRAL_HEAT)
+    return links.index[rh & on_decentral]
 
 
 def add_heat_pump_limits(
@@ -129,3 +154,64 @@ def apply_heat_pump_profile(n: pypsa.Network) -> None:
         f"patex.heat_pump_profile: {len(hps)} decentral heat pumps follow their bus heat "
         f"load (mean ceiling {mean:.2f} of p_nom)"
     )
+
+
+def add_heat_electricity_limits(
+    n: pypsa.Network, electricity: pd.Series, countries: list[str], nyears: float
+) -> None:
+    """
+    One ``heat_electricity_limit`` global constraint per country of ``countries`` in
+    ``electricity``.
+
+    ``electricity``: country → PatEx electricity for building space and water heating
+    [TWh/a] (sum of ``HEATING_ELECTRICITY``). ``constant`` in MWh over the modelled
+    period (``nyears``).
+    """
+    electricity = electricity.reindex([c for c in countries if c in electricity.index]).dropna()
+    for ct, value in electricity.items():
+        n.add(
+            "GlobalConstraint",
+            f"heat electricity limit {ct}",
+            type=ELECTRICITY_LIMIT_TYPE,
+            carrier_attribute=ct,
+            sense="<=",
+            constant=value * 1e6 * nyears,
+        )
+    logger.info(
+        "patex.heat_electricity_cap: electricity of decentral heat pumps and resistive "
+        "heaters [TWh/a] at most PatEx's space and water heating electricity:\n"
+        + electricity.round(2).to_string()
+    )
+
+
+def add_heat_electricity_limit_constraints(
+    n: pypsa.Network, sns: pd.DatetimeIndex
+) -> None:
+    """Annual electricity of decentral heat pumps + resistive heaters per country ≤ ``constant``."""
+    glcs = n.global_constraints[n.global_constraints.type == ELECTRICITY_LIMIT_TYPE]
+    hps = decentral_heat_pumps(n)
+    rhs = decentral_resistive_heaters(n)
+    hp_country = n.links.loc[hps, "bus0"].map(n.buses.country)
+    rh_country = n.links.loc[rhs, "bus1"].map(n.buses.country)
+    weightings = n.snapshot_weightings.loc[sns, "generators"]
+    efficiency = n.get_switchable_as_dense("Link", "efficiency", sns)
+    p = n.model["Link-p"]
+    for name, glc in glcs.iterrows():
+        hp = hps[(hp_country == glc.carrier_attribute).values]
+        rh = rhs[(rh_country == glc.carrier_attribute).values]
+        terms = []
+        if len(hp):
+            var = p.loc[sns, hp]
+            coeff = xr.DataArray(
+                efficiency.loc[sns, hp].mul(weightings, axis=0).to_numpy(),
+                coords={var.dims[0]: sns, var.dims[1]: hp},
+            )
+            # heat pump electricity = -p0 / COP (reversed link, p0 <= 0)
+            terms.append(-(var * coeff).sum())
+        if len(rh):
+            terms.append((p.loc[sns, rh] * weightings).sum())
+        if not terms:
+            logger.info(f"{name}: no decentral heat pump or resistive heater, skipped")
+            continue
+        lhs = terms[0] if len(terms) == 1 else terms[0] + terms[1]
+        n.model.add_constraints(lhs, glc.sense, glc.constant, name=f"GlobalConstraint-{name}")

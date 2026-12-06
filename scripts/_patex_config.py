@@ -134,6 +134,16 @@ class PatexConfig(BaseModel):
         "`heat_pump_limit` global constraint per country. District heating heat pumps "
         "are not capped; fallback countries neither.",
     )
+    heat_electricity_cap: bool = Field(
+        False,
+        description="Annual electricity of the decentral heat pumps and decentral "
+        "resistive heaters (rural, urban decentral) of each PatEx country at most "
+        "PatEx's electricity for building space and water heating of the horizon "
+        "(bundle `electricity {residential,services} {space,water}`: heat-pump plus "
+        "direct electric), one `heat_electricity_limit` global constraint per country. "
+        "With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to "
+        "resistive heaters. District heating and fallback countries are not capped.",
+    )
     heat_pump_profile: bool = Field(
         False,
         description="Decentral heat pumps follow the heat demand they serve: in each "

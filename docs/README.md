@@ -80,6 +80,7 @@ keep PyPSA-Eur's values.
 | `heating_efficiencies` | true | PatEx's final-to-useful heat efficiencies: heat demand = PatEx useful heat ([buildings.md](buildings.md)) |
 | `heat_pump_cap` | false (true in `config.patex.yaml`) | decentral heat-pump heat per country ≤ PatEx's (bundle `heat pump heat`) ([buildings.md](buildings.md)) |
 | `heat_pump_profile` | false (true in `config.patex.yaml`) | decentral heat pumps follow their bus heat load (output ≤ p_nom × load / peak) ([buildings.md](buildings.md)) |
+| `heat_electricity_cap` | false (true in `config.patex.yaml`) | decentral heat-pump + resistive heater electricity per country ≤ PatEx's space and water heating electricity (bundle `electricity {residential,services} {space,water}`) ([buildings.md](buildings.md)) |
 | `base_load` | true | residual electricity load (required by `energy_totals`) |
 | `cooling` | true (false by default) | PatEx residential and services electric cooling as its own load with the Hotmaps cooling profiles, today's (JRC-IDEES) out of the measured load (audit #5b) |
 | `data_centers` | enable false; eu_total {2024: 68, 2030: 114}, tyndp_scenario NT, share_year 2040, in_patex_base_load false | data-centre electricity as a flat load of its own (EU27) on top of PatEx's base load, today's (JRC 2022, IE CSO) out of the measured load's shape; Commission / IEA EU total, TYNDP 2026 growth and country shares ([energy.md](energy.md)) |

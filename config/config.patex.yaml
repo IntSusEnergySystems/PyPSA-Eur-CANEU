@@ -25,6 +25,10 @@ patex:
   # load factor; user, 2026-12-03; docs/buildings.md)
   heat_pump_cap: true
   heat_pump_profile: true
+  # decentral heat pump + resistive heater electricity <= PatEx's space / water heating
+  # electricity per country (with the heat-pump cap alone, resistive heaters took the heat
+  # PatEx leaves on boilers; user, option A, 2026-12-06; docs/buildings.md)
+  heat_electricity_cap: true
   base_load: true
   # GB load of the weather year scaled to DUKES "electricity available" (NESO's National
   # Demand excludes embedded wind and solar; user, 2026-11-16)

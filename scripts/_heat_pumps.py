@@ -42,6 +42,7 @@ logger = logging.getLogger(__name__)
 
 LIMIT_TYPE = "heat_pump_limit"
 ELECTRICITY_LIMIT_TYPE = "heat_electricity_limit"
+RESISTIVE_LIMIT_TYPE = "resistive_heat_limit"
 #: bundle columns (patex_energy_totals_{h}.csv) of PatEx's building heating electricity
 HEATING_ELECTRICITY = [
     "electricity residential space",
@@ -239,4 +240,45 @@ def add_heat_electricity_limit_constraints(
             logger.info(f"{name}: no decentral heat pump or resistive heater, skipped")
             continue
         lhs = terms[0] if len(terms) == 1 else terms[0] + terms[1]
+        n.model.add_constraints(lhs, glc.sense, glc.constant, name=f"GlobalConstraint-{name}")
+
+
+def add_resistive_limits(
+    n: pypsa.Network, electricity: pd.Series, countries: list[str], nyears: float
+) -> None:
+    """
+    One ``resistive_heat_limit`` global constraint per country of ``countries`` in
+    ``electricity`` (today's resistive heating electricity [TWh/a]); ``constant`` in
+    MWh over the modelled period (``nyears``).
+    """
+    electricity = electricity.reindex(
+        [c for c in countries if c in electricity.index]
+    ).dropna()
+    for ct, value in electricity.items():
+        n.add(
+            "GlobalConstraint",
+            f"resistive heat limit {ct}",
+            type=RESISTIVE_LIMIT_TYPE,
+            carrier_attribute=ct,
+            sense="<=",
+            constant=value * 1e6 * nyears,
+        )
+    logger.info(
+        "patex.resistive_heat_cap: electricity of decentral resistive heaters [TWh/a] "
+        "at most today's:\n" + electricity.round(2).to_string()
+    )
+
+
+def add_resistive_limit_constraints(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
+    """Annual electricity of the decentral resistive heaters per country ≤ ``constant``."""
+    glcs = n.global_constraints[n.global_constraints.type == RESISTIVE_LIMIT_TYPE]
+    rhs = decentral_resistive_heaters(n)
+    country = n.links.loc[rhs, "bus1"].map(n.buses.country)
+    weightings = n.snapshot_weightings.loc[sns, "generators"]
+    for name, glc in glcs.iterrows():
+        index = rhs[(country == glc.carrier_attribute).values]
+        if index.empty:
+            logger.info(f"{name}: no decentral resistive heater, constraint skipped")
+            continue
+        lhs = (n.model["Link-p"].loc[sns, index] * weightings).sum()
         n.model.add_constraints(lhs, glc.sense, glc.constant, name=f"GlobalConstraint-{name}")

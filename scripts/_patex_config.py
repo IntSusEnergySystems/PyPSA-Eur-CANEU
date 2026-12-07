@@ -159,6 +159,15 @@ class PatexConfig(BaseModel):
         description="Quantile of the other countries' 2024 heat-pump shares used as the "
         "floor of `heat_pump_trend_floor_countries`.",
     )
+    resistive_heat_cap: bool = Field(
+        False,
+        description="Annual electricity of the decentral resistive heaters (rural, urban "
+        "decentral; existing and new) of each PatEx country at most today's: "
+        "`energy_totals` electricity for building space and water heating of "
+        "`energy_totals_year` minus the heat pumps' (Eurostat ambient heat / (SPF - 1)), "
+        "rule `build_heat_pump_trend`; one `resistive_heat_limit` global constraint per "
+        "country. Goes with `heat_pump_cap_source: trend` (method B).",
+    )
     heat_electricity_cap: bool = Field(
         False,
         description="Annual electricity of the decentral heat pumps and decentral "

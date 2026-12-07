@@ -152,6 +152,18 @@ technologies (heat pumps, boilers, district heating supply).
   - *Use.* Replaces PatEx's cap (same constraint, other level); district heating heat
     pumps stay uncapped. The heating electricity cap below is tied to PatEx's mix:
     switch it off with this source.
+  - *Resistive heaters* (`patex.resistive_heat_cap`, user, 2026-12-07). Without a cap
+    they fill in once the heat-pump cap binds (see the heating electricity cap below).
+    With method B their annual electricity per country is held at today's: the
+    `energy_totals` electricity for building space and water heating of
+    `energy_totals_year` (2023) minus the heat pumps' (Eurostat ambient heat of that
+    year / (SPF − 1); 2024 where 2023 is missing), floored at 0
+    (`resources/resistive_heating_today.csv`, rule `build_heat_pump_trend`). Same
+    market-data logic as the heat-pump trend, no PatEx figure; flat to 2040 since
+    direct electric heating is not a growing market. Global constraint `resistive
+    heat limit <ct>` (type `resistive_heat_limit`) on existing and new decentral
+    resistive heaters; district heating not capped. Not taken: PatEx's direct
+    electric level (needs a COP to split PatEx's electricity and mixes the sources).
   - *Caveats.* EHPA counts units of all types, air-to-air and hot-water heat pumps
     included; the rate assumes the mix stays. Eurostat's ambient heat is mostly
     estimated by countries (stock × SPF × hours), and is very low in HR, LU, LV
@@ -192,6 +204,8 @@ technologies (heat pumps, boilers, district heating supply).
 
 - Heat-pump cap from the trend: `logs/build_heat_pump_trend.log` (rate, shares), log
   line `patex.heat_pump_cap: ... (market trend <h>)`.
+- Resistive cap: log line `patex.resistive_heat_cap:` (values per country), duals
+  `resistive heat limit <ct>`.
 - Heat-pump cap: log line `patex.heat_pump_cap:` (values per country), duals
   `heat pump limit <ct>` in `global_constraints.mu`; profile: log line
   `patex.heat_pump_profile:` (number of heat pumps, mean ceiling).

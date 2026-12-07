@@ -22,6 +22,12 @@ Method (fork ``docs/buildings.md``, "Heat-pump cap from the market trend"):
   other countries' s0.
 - s(t) = 1 / (1 + (1/s0 - 1) exp(-r (t - 2024))): ceiling = all decentral heat.
 
+Second output (``patex.resistive_heat_cap``): today's decentral resistive heating
+electricity per country [TWh/a] = ``energy_totals`` electricity for space + water,
+residential + services (``energy_totals_year``) minus the heat pumps' electricity
+(Eurostat ambient heat of that year / (SPF - 1); the base year where it is missing),
+floored at 0.
+
 Output: country x year (base year .. 2060) shares; columns ``s0`` and the years.
 """
 
@@ -67,6 +73,17 @@ def decentral_useful_heat(
     )
     dh = district_heat_share.reindex(useful.index).fillna(0.0)
     return useful * (1 - dh)
+
+
+def resistive_electricity(
+    energy_totals: pd.DataFrame, ambient: pd.Series, spf: float
+) -> pd.Series:
+    """Building heating electricity minus heat-pump electricity [TWh], ≥ 0."""
+    electricity = sum(
+        energy_totals[f"electricity {s} {u}"] for s in SECTORS for u in USES
+    )
+    hp = ambient.reindex(electricity.index).fillna(0.0) / (spf - 1)
+    return (electricity - hp).clip(lower=0.0)
 
 
 def logistic_rate(stock: pd.Series, share_last: float) -> float:
@@ -139,4 +156,17 @@ if __name__ == "__main__":
     shares.index.name = "country"
     shown = [y for y in (2030, 2040, 2050) if y in shares]
     logger.info("heat pump trend shares:\n" + shares[shown].round(3).to_string())
-    shares.to_csv(snakemake.output[0])
+    shares.to_csv(snakemake.output.trend)
+
+    ambient = eurostat_ambient_heat(snakemake.input.eurostat, year)
+    ambient = ambient.where(ambient > 0).fillna(
+        eurostat_ambient_heat(snakemake.input.eurostat, base)
+    )
+    resistive = resistive_electricity(et, ambient, spf).reindex(countries).dropna()
+    resistive.rename("resistive electricity").to_frame().rename_axis("country").to_csv(
+        snakemake.output.resistive
+    )
+    logger.info(
+        f"resistive heating electricity {year} [TWh/a]:\n"
+        + resistive.round(2).to_string()
+    )

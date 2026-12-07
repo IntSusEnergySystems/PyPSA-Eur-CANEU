@@ -1845,6 +1845,7 @@ patex:
   heat_pump_trend_spf: 3.0
   heat_pump_trend_floor_countries: []
   heat_pump_trend_floor_quantile: 0.25
+  resistive_heat_cap: false
   heat_electricity_cap: false
   heat_pump_profile: false
   base_load: true

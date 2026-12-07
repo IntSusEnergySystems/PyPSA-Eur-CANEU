@@ -186,3 +186,30 @@ def test_decentral_heat_demand_sector_split_buses():
     n.snapshot_weightings.loc[:, :] = 2190.0
     d = decentral_heat_demand(n)
     assert d["AA"] == pytest.approx((20.0 + 10.0) * 8760 / 1e6)
+
+
+def test_cap_on_resistive_electricity():
+    from scripts._heat_pumps import (
+        RESISTIVE_LIMIT_TYPE,
+        add_resistive_limit_constraints,
+        add_resistive_limits,
+    )
+
+    # rural load 80 MWh; heat pump capped at 30 MWh, resistive electricity at 20 MWh:
+    # the gas boiler takes the remaining 30 MWh
+    n = _network_with_resistive()
+    add_heat_pump_limits(n, pd.Series({"AA": 30e-6}), ["AA"], nyears=1.0)
+    add_resistive_limits(n, pd.Series({"AA": 20e-6, "BB": 1.0}), ["AA"], nyears=1.0)
+    glc = n.global_constraints
+    assert glc.at["resistive heat limit AA", "type"] == RESISTIVE_LIMIT_TYPE
+    assert "resistive heat limit BB" not in glc.index
+
+    def extra(n, sns):
+        add_heat_pump_limit_constraints(n, sns)
+        add_resistive_limit_constraints(n, sns)
+
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=extra)
+    assert n.links_t.p0["AA0 rural resistive heater"].sum() == pytest.approx(20.0)
+    assert (-n.links_t.p0["AA0 rural air heat pump"]).sum() == pytest.approx(30.0)
+    assert n.links_t.p1["AA0 rural gas boiler"].sum() == pytest.approx(-30.0)

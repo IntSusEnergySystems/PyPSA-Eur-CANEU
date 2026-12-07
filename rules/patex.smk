@@ -76,7 +76,8 @@ rule build_heat_pump_trend:
         heating_efficiencies=resources("heating_efficiencies.csv"),
         district_heat_share=resources("district_heat_share.csv"),
     output:
-        resources("heat_pump_trend.csv"),
+        trend=resources("heat_pump_trend.csv"),
+        resistive=resources("resistive_heating_today.csv"),
     params:
         countries=config_provider("countries"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),

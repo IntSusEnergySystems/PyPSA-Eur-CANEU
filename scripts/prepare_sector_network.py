@@ -8763,6 +8763,16 @@ def main(
         ]
         add_heat_pump_limits(n, parameters["heat pump heat"], patex_countries, nyears)
 
+    # PatEx soft-link: decentral resistive heating electricity at most today's
+    if patex["enable"] and patex["resistive_heat_cap"]:
+        from scripts._heat_pumps import add_resistive_limits
+
+        resistive = pd.read_csv(inputs.resistive_heating_today, index_col=0).iloc[:, 0]
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_resistive_limits(n, resistive, patex_countries, nyears)
+
     # PatEx soft-link: decentral heating electricity (heat pumps + resistive) at most
     # PatEx's building space and water heating electricity per country
     if patex["enable"] and patex["heat_electricity_cap"]:

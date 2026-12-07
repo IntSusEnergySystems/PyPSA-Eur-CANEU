@@ -319,6 +319,10 @@ def get_compose_inputs(w):
                 and cfg["patex"]["heat_pump_cap_source"] == "trend"
             ):
                 sector_inputs["heat_pump_trend"] = resources("heat_pump_trend.csv")
+            if cfg["patex"]["resistive_heat_cap"]:
+                sector_inputs["resistive_heating_today"] = resources(
+                    "resistive_heating_today.csv"
+                )
             if cfg["patex"]["temperature_shift"].get(int(horizon), 0.0):
                 # horizon's climate: shifted heat demand and cooling profiles
                 sector_inputs["hourly_heat_demand_horizon"] = resources(

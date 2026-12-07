@@ -1510,6 +1510,15 @@ def extra_functionality(
     if n.global_constraints.type.eq(HE_LIMIT).any():
         add_heat_electricity_limit_constraints(n, snapshots)
 
+    # decentral resistive heating electricity per country (patex.resistive_heat_cap)
+    from scripts._heat_pumps import (
+        RESISTIVE_LIMIT_TYPE as RH_LIMIT,
+        add_resistive_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(RH_LIMIT).any():
+        add_resistive_limit_constraints(n, snapshots)
+
     # cross-border capacity per border (interconnection_limits, T30)
     from scripts._interconnection_limits import (
         LIMIT_TYPE as NTC_LIMIT,

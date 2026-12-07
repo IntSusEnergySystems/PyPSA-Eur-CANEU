@@ -56,3 +56,15 @@ def test_logistic_shares_bounded_and_monotone():
     assert (s < 1).all().all()
     # BB already near the ceiling grows less than AA
     assert s.loc["BB", 2040] - 0.9 < s.loc["AA", 2040] - 0.1
+
+
+def test_resistive_electricity_minus_heat_pumps():
+    from scripts.build_heat_pump_trend import resistive_electricity
+
+    et = pd.DataFrame(
+        {f"electricity {s} {u}": [10.0, 1.0] for s in ("residential", "services")
+         for u in ("space", "water")}, index=["AA", "BB"])
+    # ambient 30 TWh at SPF 3 -> 15 TWh of heat-pump electricity
+    r = resistive_electricity(et, pd.Series({"AA": 30.0, "BB": 30.0}), 3.0)
+    assert r["AA"] == pytest.approx(40.0 - 15.0)
+    assert r["BB"] == 0.0  # floored

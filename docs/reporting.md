@@ -27,6 +27,7 @@ licence of each file).
 | Storage panels (`network_capacity.storage`, `capacity.storage`) | pumped hydro and reservoirs from the same network; batteries (`Grid-scale battery`, utility + home, MWh) from `data/existing_batteries/existing_batteries_2025.csv` ([energy.md](energy.md), "Existing batteries": SolarPower Europe, national statistics, rest of the EU by PV capacity) | end 2025 (AT end 2024) |
 | Key-figures battery power (`network_capacity.power`, `battery power`, discharge on the AC side) | same file, power column | end 2025 |
 | Electricity mix (`balance.electricity`) | Ember yearly electricity data, Europe file: generation by source, net imports | 2025 |
+| Key-figures PV and wind panels: extrapolation lines (`trend.capacity`, MW/year) | least-squares slope of Ember's installed capacity (global file, `Capacity (GW)`, Solar and Wind) over 2021-2025, per country, summed into the groups | 2021-2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
@@ -59,6 +60,29 @@ Wind, solar and nuclear agree. Gas, bioenergy and oil fall short because
 powerplantmatching misses units (even with no retirement it lists 225 GW of gas, 25 GW of
 biomass); coal differs by country in both directions (not yet checked plant by plant);
 Ember's hydro capacity seems to include pumped storage in some countries (AT) only.
+
+**Extrapolation lines in the PV and wind panels** (user, 2026-12-07). Two lines start
+from the 2025 bar and run to 2040: the constant mean annual growth rate that reaches the
+modelled 2040 capacity exactly (`C2025 (C2040/C2025)^((y-2025)/15)`), and the recent
+deployment pace held constant (`C2025 + s (y-2025)`, `s` from `trend.capacity`). Why
+2021-2025 for `s`: over the countries with at least 0.5 GW, a linear fit on these five
+years leaves the 2025 point on the line (median residual 0.005 years of slope, median
+R² 0.97); fits starting 2015-2019 put 2025 0.3-1.8 years of slope above the line, i.e.
+they understate today's pace (deployment accelerated after 2020). Bidding zones inside a
+country get the growth line only (Ember is national). `--trend-only` swaps only these
+rows of an existing `statistics_2025.csv`.
+
+**Ember reads as gross generation** (checked 2026-12-07 against Eurostat `nrg_cb_pem`,
+net generation, monthly 2025, and Elia's 2025 review). Ember's total is above the
+net figure in almost every country: EU-27 2797 vs 2667 TWh (+4.9 %), DE +11 %, BE
++8 % (72.1 vs 66.6 TWh; Elia about 66 TWh), EL +12 %, PL +7 %; PT, IT and NO slightly
+below. In Belgium the gap is nuclear 24.1 vs 22.5 TWh (Elia 22.5), gas 15.0 vs 13.8 (Elia
+12.6) and "other fossil" 5.2 TWh (blast-furnace and coke-oven gas, refinery gas: Eurostat
+books 2.3 TWh under coal and 0.9 TWh as other). Net imports agree with Eurostat in every
+country (BE 13.4 TWh; Elia 14). The model's generation is net output to the grid, so the
+2025 bars sit some 5 % (up to 11 %) above a like-for-like comparison. The nuclear gap
+(BE 7 %, FR and EU about 5 %) is the size of the plants' own consumption, hence "gross";
+Ember's methodology note was not checked.
 
 ## Mappings
 
@@ -174,6 +198,9 @@ from Chart 7.6 and checked against the Chart 7.7 totals).
   official 2025 statistics appear ([energy.md](energy.md), "Existing batteries").
 - Year mix: generation 2025 (Ember), final energy and CO2 2024 (latest official year);
   the column is labelled 2025.
+- Electricity mix 2025: Ember is gross generation (see above); net figures (Eurostat
+  `nrg_cb_pem`, or Ember scaled by Eurostat's net/gross ratios) are a decision pending
+  (Julien, 2026-12-07).
 - Transmission costs: Sweden's tariff (congestion income?) and the base-case lower bound
   (Belgium −46 % against Elia's revenue); a per-country check against TSO allowed
   revenues (regulators' decisions) would replace the UTT where it is published.

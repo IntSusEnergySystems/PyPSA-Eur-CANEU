@@ -172,3 +172,17 @@ def test_decentral_heat_demand_country_from_location():
     n = _network()
     n.buses.loc["AA0 rural heat", "country"] = ""
     assert list(decentral_heat_demand(n).index) == ["AA"]
+
+
+def test_decentral_heat_demand_sector_split_buses():
+    # as in prepare_sector_network before the heat buses are merged
+    n = _network()
+    n.add("Carrier", "services rural heat")
+    n.add("Bus", "AA0 services rural heat", carrier="services rural heat",
+          country="", location="AA0")
+    n.add("Load", "AA0 services rural heat", bus="AA0 services rural heat", p_set=10.0)
+    n.add("Bus", "AA0 agriculture heat", carrier="agriculture heat", location="AA0")
+    n.add("Load", "AA0 agri", bus="AA0 agriculture heat", p_set=99.0)
+    n.snapshot_weightings.loc[:, :] = 2190.0
+    d = decentral_heat_demand(n)
+    assert d["AA"] == pytest.approx((20.0 + 10.0) * 8760 / 1e6)

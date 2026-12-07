@@ -70,7 +70,10 @@ def decentral_resistive_heaters(n: pypsa.Network) -> pd.Index:
 
 def decentral_heat_demand(n: pypsa.Network) -> pd.Series:
     """Annual heat load of the decentral heat buses per country [TWh/a]."""
-    loads = n.loads[n.loads.bus.map(n.buses.carrier).isin(DECENTRAL_HEAT)]
+    # in prepare_sector_network the buses are still split by sector ("residential
+    # rural heat", "services urban decentral heat", ...); merged later
+    carrier = n.loads.bus.map(n.buses.carrier).fillna("")
+    loads = n.loads[carrier.str.endswith(tuple(DECENTRAL_HEAT))]
     p = pd.DataFrame(
         {i: loads.at[i, "p_set"] for i in loads.index}, index=n.snapshots, dtype=float
     )

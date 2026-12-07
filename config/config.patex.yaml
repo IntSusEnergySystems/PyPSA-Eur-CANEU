@@ -194,6 +194,10 @@ import_limits:
   norway_gas_hub: true
   production_projections: data/fossil_production_projections.csv
   outside_production_discount: 0.1
+  # Same tie-break on the oil / coal pool flows although they are uncapped: each region
+  # imports for itself (user, 2026-12-07; without it all of Europe's oil went through
+  # CH's import copy in 2035 / 2040; docs/energy.md "Fossil fuels without import caps").
+  uncapped_pool_tie_break: true
   # Green molecules traded between the PatEx region and GB / NO / CH are outside the
   # import caps (user, 2026-12-03): only imports from outside the model count. The
   # flows stay in the reports (imports and self-sufficiency).

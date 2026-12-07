@@ -196,7 +196,8 @@ def test_tie_break_on_uncapped_pool_fuel():
     user, 2026-12-07). GB counts as outside through a cap on another fuel."""
     n = pool_network()
     split_pooled_supply(n, ["GB"])
-    n.config = {"import_limits": {"transit_penalty": 0.01, "uncapped_imports": ["oil"]}}
+    n.config = {"import_limits": {"transit_penalty": 0.01, "uncapped_imports": ["oil"],
+                                  "uncapped_pool_tie_break": True}}
     nyears = 2 / 8760
     # caps on another fuel only (no oil cap), per region as in the runs
     add_supply_limits(n, {"import": {"coal": {"EU:BE": 1.0, "GB": 1.0}}}, nyears)

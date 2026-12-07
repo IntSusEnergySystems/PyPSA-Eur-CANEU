@@ -795,7 +795,8 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   is indifferent between EU fields, GB / NO fields and LNG; the discount on the PatEx
   countries' gas, oil and coal production makes the order EU fields, GB / NO fields,
   supply from outside the model. A tie-break, not a cost estimate.
-- **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `solve_network.
+- **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `import_limits.
+  uncapped_pool_tie_break`, default false, true in `config.patex.yaml`; `solve_network.
   add_supply_limits_per_fuel`): the transit tie-break on the pool flows (x, y, above)
   was only built with a cap on that fuel. With oil and coal uncapped, the world-market
   import copies of the EU, CH, GB and NO (`split_pooled_supply`: identical generators

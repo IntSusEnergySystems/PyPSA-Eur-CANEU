@@ -145,6 +145,13 @@ class ImportLimitsConfig(BaseModel):
         "abroad; without it the solver is indifferent and may route one side's imports "
         "through the other. Not a cost estimate.",
     )
+    uncapped_pool_tie_break: bool = Field(
+        False,
+        description="Apply `transit_penalty` also to the pool flows (oil, coal) of the "
+        "fuels in `uncapped_imports`. Without a cap the regions' world-market import "
+        "copies on the EU-wide bus are identical and the solver picks one arbitrarily "
+        "(e.g. all of Europe's oil through CH); with it each region imports for itself.",
+    )
     outside_production_discount: float = Field(
         0.0,
         description="Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil "

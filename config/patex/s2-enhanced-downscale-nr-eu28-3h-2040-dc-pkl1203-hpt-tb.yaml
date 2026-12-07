@@ -1,0 +1,11 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt.yaml with the transit
+# tie-break on the uncapped oil / coal pool flows (import_limits.uncapped_pool_tie_break,
+# on in config.patex.yaml since 2026-12-07; the -hpt run started before it). Add after
+# s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt.yaml (and before the cluster
+# sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb
+
+import_limits:
+  uncapped_pool_tie_break: true

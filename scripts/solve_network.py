@@ -1399,8 +1399,9 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     # itself. Without it the world-market import copies of the regions (identical
     # generators on one EU-wide bus, ``split_pooled_supply``) are interchangeable and
     # the solver picks one arbitrarily (2035: all of Europe's oil through CH; user,
-    # 2026-12-07).
-    if penalty and outside:
+    # 2026-12-07). Behind ``uncapped_pool_tie_break`` (default off: a run whose config
+    # lacks the key, e.g. one already started, is unchanged).
+    if penalty and outside and cfg.get("uncapped_pool_tie_break", False):
         for fuel in cfg.get("uncapped_imports", []) or []:
             if fuel in flow_pool and fuel not in untraded:
                 pool_terms(flow_pool[fuel], True, None)

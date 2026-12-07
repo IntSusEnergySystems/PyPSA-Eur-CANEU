@@ -159,7 +159,7 @@ technologies (heat pumps, boilers, district heating supply).
     under-reported (user, 2026-12-07), these countries can be listed in
     `patex.heat_pump_trend_floor_countries` (S2 runs: LV, HR, LU, HU), whose s0 is then
     at least the `heat_pump_trend_floor_quantile` (0.25) quantile of the other
-    countries' s0 (0.112 with the 2024 data): as far along as the slower quarter of
+    countries' s0 (0.100 with the 2024 data, CH, GB, NO included): as far along as the slower quarter of
     the EU, not the average. Data in `data/heat_pumps/`
     (README.txt: sources, dates; EHPA figures are copyrighted, not in the repository).
 - **Heating electricity cap (user, option A, 2026-12-06).** With the heat-pump cap

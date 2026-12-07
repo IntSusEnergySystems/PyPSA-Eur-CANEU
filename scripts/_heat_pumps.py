@@ -79,7 +79,10 @@ def decentral_heat_demand(n: pypsa.Network) -> pd.Series:
     w = n.snapshot_weightings.generators
     nyears = w.sum() / 8760.0
     energy = p.mul(w, axis=0).sum() / nyears / 1e6
-    return energy.groupby(loads.bus.map(n.buses.country)).sum()
+    # country of the bus's location: heat buses get their own ``country`` only later
+    # (empty while prepare_sector_network adds the components)
+    country = loads.bus.map(n.buses.location).map(n.buses.country)
+    return energy.groupby(country).sum()
 
 
 def add_heat_pump_limits(

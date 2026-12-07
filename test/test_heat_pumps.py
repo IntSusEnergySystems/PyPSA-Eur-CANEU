@@ -165,3 +165,10 @@ def test_decentral_heat_demand_per_country():
     d = decentral_heat_demand(n)
     assert list(d.index) == ["AA"]  # urban central heat not counted
     assert d["AA"] == pytest.approx(20.0 * 8760 / 1e6)
+
+
+def test_decentral_heat_demand_country_from_location():
+    # as in prepare_sector_network: heat bus without its own country
+    n = _network()
+    n.buses.loc["AA0 rural heat", "country"] = ""
+    assert list(decentral_heat_demand(n).index) == ["AA"]

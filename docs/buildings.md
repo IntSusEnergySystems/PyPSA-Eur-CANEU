@@ -44,6 +44,7 @@ PyPSA-Eur models it through the COP.
 | existing heating stock | `add_existing_baseyear`, `scripts/_heating_stock.py` | first horizon, `heating_stock.enable`: each decentral heat bus gets 1.65 × its peak heat load (first horizon's demand) of existing heating, split by the country's 2023 mix (JRC-IDEES 2023; coal boilers kept); replaces upstream's 2012 stock split by population (see [existing_2025.md](existing_2025.md)) |
 | heat-pump cap | `add_heat_pump_limits`, `solve_network.add_heat_pump_limit_constraints` (`scripts/_heat_pumps.py`) | `patex.heat_pump_cap`: per PatEx country, annual heat of all decentral heat pumps (rural, urban decentral; existing and new) ≤ bundle `heat pump heat` (PatEx heat-pump useful heat of the horizon), global constraint `heat pump limit <ct>` (type `heat_pump_limit`, dual in `mu`); district heating heat pumps and fallback countries not capped. With `patex.heat_pump_cap_source: trend` the level is instead `resources/heat_pump_trend.csv` (rule `build_heat_pump_trend`) share of the horizon × the network's annual decentral heat load (`decentral_heat_demand`), see Why |
 | heat pumps follow demand | `solve_network.prepare_network`, `apply_heat_pump_profile` (`scripts/_heat_pumps.py`) | `patex.heat_pump_profile`: each decentral heat pump's heat output ≤ `p_nom` × (heat load of its bus / its peak) in every snapshot (`p_min_pu`, reversed link); applied at solve time, so to the brownfield stock too; all countries |
+| resistive heat cap | `add_resistive_limits`, `solve_network.add_resistive_limit_constraints` (`scripts/_heat_pumps.py`), rule `build_heat_pump_trend` | `patex.resistive_heat_cap` (with method B): per PatEx country, annual electricity of the decentral resistive heaters (rural, urban decentral; existing and new) ≤ `resources/resistive_heating_today.csv` (2023 building space + water heating electricity − heat-pump electricity), global constraint `resistive heat limit <ct>` (type `resistive_heat_limit`); district heating and fallback countries not capped |
 | heating electricity cap | `add_heat_electricity_limits`, `solve_network.add_heat_electricity_limit_constraints` (`scripts/_heat_pumps.py`) | `patex.heat_electricity_cap`: per PatEx country, annual electricity of all decentral heat pumps (`-p0` × 1/COP of each snapshot) and decentral resistive heaters (rural, urban decentral; existing and new) ≤ bundle `electricity {residential,services} {space,water}` (PatEx's heat-pump plus direct electric electricity of the horizon), global constraint `heat electricity limit <ct>` (type `heat_electricity_limit`, dual in `mu`); district heating and fallback countries not capped |
 | non-electric cooking | `add_patex_cooking_loads` | per node and fuel a flat load (`gas / oil / coal / solid biomass for cooking` bus) fed from the fuel bus by a link with the fuel's CO2 (PatEx intensity; none for solid biomass), `H2 for cooking` on the H2 bus; split over nodes like PyPSA-Eur's cooking totals. Fallback countries: none (as upstream) |
 
@@ -206,6 +207,18 @@ technologies (heat pumps, boilers, district heating supply).
   line `patex.heat_pump_cap: ... (market trend <h>)`.
 - Resistive cap: log line `patex.resistive_heat_cap:` (values per country), duals
   `resistive heat limit <ct>`.
+- Method B, first horizon: in the first myopic horizon `cluster_heat_buses` runs only in
+  `add_existing_baseyear`, so when `prepare_sector_network` adds the trend cap the heat
+  buses are still split by sector (`residential rural heat`, ...) and have no `country`:
+  `decentral_heat_demand` matches the carrier suffix and maps through `location`. Check
+  that the `patex.heat_pump_cap: ... (market trend <h>)` log line lists every PatEx
+  country before solving.
+- Method B, known gaps: the existing decentral heat pumps of the first horizon come from
+  `heating_stock` (JRC-IDEES 2023 shares × 1.65 × peak load), not from the trend's 2024
+  start; where that stock could give more heat than the 2030 cap (PT, BG, GR with the
+  2024 data) part of it stays idle (minor: a few TWh; user, 2026-12-07). DK's resistive
+  cap is 0 (Eurostat's heat-pump electricity exceeds its 2023 building heating
+  electricity), so Danish decentral resistive heaters do not run.
 - Heat-pump cap: log line `patex.heat_pump_cap:` (values per country), duals
   `heat pump limit <ct>` in `global_constraints.mu`; profile: log line
   `patex.heat_pump_profile:` (number of heat pumps, mean ceiling).

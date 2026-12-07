@@ -795,9 +795,21 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   is indifferent between EU fields, GB / NO fields and LNG; the discount on the PatEx
   countries' gas, oil and coal production makes the order EU fields, GB / NO fields,
   supply from outside the model. A tie-break, not a cost estimate.
+- **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `solve_network.
+  add_supply_limits_per_fuel`): the transit tie-break on the pool flows (x, y, above)
+  was only built with a cap on that fuel. With oil and coal uncapped, the world-market
+  import copies of the EU, CH, GB and NO (`split_pooled_supply`: identical generators
+  on the one EU-wide bus, same price) were interchangeable and the solver chose one
+  arbitrarily: S2-enhanced EU28 pkl1203-hec, all of the EU's world oil through the `EU`
+  copy in 2030 (4815 TWh) and through `CH` in 2035 (3519 TWh, passed on to the EU) and
+  2040 (1302 TWh). No cost effect, but the imports and self-sufficiency per region
+  were arbitrary. Now the pool flows of every fuel in `uncapped_imports` that is on a
+  pool (oil, coal) carry the same 0.01 EUR/MWh: each region imports for itself; NO's
+  production still flows to the EU (its 0.1 EUR/MWh discount is larger).
 - Log lines: `import_limits.uncapped_imports:`, `PatEx countries' production
-  projections <h>`; constraints `domestic limit gas <ct>` per PatEx country,
-  `domestic limit oil EU`, `domestic limit coal EU`.
+  projections <h>`, `import_limits: transit tie-break on the <fuel> pool flows`;
+  constraints `domestic limit gas <ct>` per PatEx country, `domestic limit oil EU`,
+  `domestic limit coal EU`.
 
 - **Share of GB / NO oil going to the EU** (`export_shares`, CSV
   `data/fossil_export_shares.csv`, user 2026-12-03): a non-PatEx country's net flow

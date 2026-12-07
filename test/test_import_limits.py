@@ -190,6 +190,29 @@ def test_tie_break_each_side_imports_for_itself():
     assert p["EU oil"] == pytest.approx(100.0)  # BE's demand, the EU's import
 
 
+def test_tie_break_on_uncapped_pool_fuel():
+    """Oil uncapped (``uncapped_imports``): the tie-break on the pool flows still makes
+    each side import for itself (the EU's and GB's world-market copies are identical;
+    user, 2026-12-07). GB counts as outside through a cap on another fuel."""
+    n = pool_network()
+    split_pooled_supply(n, ["GB"])
+    n.config = {"import_limits": {"transit_penalty": 0.01, "uncapped_imports": ["oil"]}}
+    nyears = 2 / 8760
+    # caps on another fuel only (no oil cap), per region as in the runs
+    add_supply_limits(n, {"import": {"coal": {"EU:BE": 1.0, "GB": 1.0}}}, nyears)
+    assert not any(a.startswith("oil") for a in n.global_constraints.carrier_attribute)
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_supply_limits_per_fuel(n, sns))
+    p = n.generators_t.p.sum()
+    assert p["GB EU oil"] == pytest.approx(50.0)  # GB's demand, its own import
+    assert p["EU oil"] == pytest.approx(100.0)  # BE's demand, the EU's import
+    # GB as the cheaper route (EU oil 0.005 dearer, below the penalty): still its own
+    n.generators.loc["EU oil", "marginal_cost"] = 10.005
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: add_supply_limits_per_fuel(n, sns))
+    assert n.generators_t.p.sum()["GB EU oil"] == pytest.approx(50.0)
+
+
 def test_tie_break_on_boundary_pipelines_only():
     from scripts.prepare_sector_network import add_boundary_tie_break
 

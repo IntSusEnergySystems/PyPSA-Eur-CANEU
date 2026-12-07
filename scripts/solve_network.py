@@ -1394,6 +1394,19 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
             lhs, glc.sense, glc.constant, name=f"GlobalConstraint-{name}"
         )
 
+    # Uncapped pool fuels (``uncapped_imports``, e.g. fossil oil and coal): no cap, but
+    # the same tie-break on the pool flows, so that each region still imports for
+    # itself. Without it the world-market import copies of the regions (identical
+    # generators on one EU-wide bus, ``split_pooled_supply``) are interchangeable and
+    # the solver picks one arbitrarily (2035: all of Europe's oil through CH; user,
+    # 2026-12-07).
+    if penalty and outside:
+        for fuel in cfg.get("uncapped_imports", []) or []:
+            if fuel in flow_pool and fuel not in untraded:
+                pool_terms(flow_pool[fuel], True, None)
+                logger.info(f"import_limits: transit tie-break on the {fuel} pool flows "
+                            f"of {sorted(outside)} (uncapped fuel)")
+
 
 def add_co2_atmosphere_constraint(n, snapshots):
     glcs = n.global_constraints[n.global_constraints.type == "co2_atmosphere"]

@@ -68,8 +68,7 @@ dashed, rate above), and the recent deployment pace held constant (`C2025 + s (y
 `s` from `trend.capacity`, dotted red, rate below). GW/year rather than a growth rate in
 %: capacity targets and market statistics are stated in GW added per year, and the two
 slopes then compare directly (a constant % rate would also back-load the additions, e.g.
-EU PV 43 GW/yr in 2026 against 204 GW/yr in 2040 for the same 2040 capacity). The two
-panels use a numeric year axis. Why 2021-2025 for `s`: over the countries with at least 0.5 GW, a linear fit on these five
+EU PV 43 GW/yr in 2026 against 204 GW/yr in 2040 for the same 2040 capacity). Why 2021-2025 for `s`: over the countries with at least 0.5 GW, a linear fit on these five
 years leaves the 2025 point on the line (median residual 0.005 years of slope, median
 R² 0.97); fits starting 2015-2019 put 2025 0.3-1.8 years of slope above the line, i.e.
 they understate today's pace (deployment accelerated after 2020). Bidding zones inside a

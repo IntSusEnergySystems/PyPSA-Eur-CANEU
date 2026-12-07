@@ -3800,6 +3800,20 @@
           "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
           "type": "boolean"
         },
+        "heat_pump_cap_source": {
+          "default": "patex",
+          "description": "Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. 'trend': share of the decentral heat demand of the horizon on a logistic diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), times the decentral heat load of the network.",
+          "enum": [
+            "patex",
+            "trend"
+          ],
+          "type": "string"
+        },
+        "heat_pump_trend_spf": {
+          "default": 3.0,
+          "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
+          "type": "number"
+        },
         "heat_electricity_cap": {
           "default": false,
           "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
@@ -18027,6 +18041,20 @@
           "default": false,
           "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
           "type": "boolean"
+        },
+        "heat_pump_cap_source": {
+          "default": "patex",
+          "description": "Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. 'trend': share of the decentral heat demand of the horizon on a logistic diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), times the decentral heat load of the network.",
+          "enum": [
+            "patex",
+            "trend"
+          ],
+          "type": "string"
+        },
+        "heat_pump_trend_spf": {
+          "default": 3.0,
+          "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
+          "type": "number"
         },
         "heat_electricity_cap": {
           "default": false,

@@ -134,6 +134,20 @@ class PatexConfig(BaseModel):
         "`heat_pump_limit` global constraint per country. District heating heat pumps "
         "are not capped; fallback countries neither.",
     )
+    heat_pump_cap_source: Literal["patex", "trend"] = Field(
+        "patex",
+        description="Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. "
+        "'trend': share of the decentral heat demand of the horizon on a logistic "
+        "diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient "
+        "heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), "
+        "times the decentral heat load of the network.",
+    )
+    heat_pump_trend_spf: float = Field(
+        3.0,
+        description="Seasonal performance factor turning Eurostat's ambient heat into "
+        "heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: "
+        "trend`.",
+    )
     heat_electricity_cap: bool = Field(
         False,
         description="Annual electricity of the decentral heat pumps and decentral "

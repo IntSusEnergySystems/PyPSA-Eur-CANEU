@@ -10,6 +10,7 @@ from scripts._heat_pumps import (
     add_heat_pump_limit_constraints,
     add_heat_pump_limits,
     apply_heat_pump_profile,
+    decentral_heat_demand,
     decentral_heat_pumps,
     heat_load_ceiling,
 )
@@ -155,3 +156,12 @@ def test_heating_electricity_cap_without_it():
     n.optimize(solver_name="highs", include_objective_constant=False,
                extra_functionality=lambda n, sns: add_heat_pump_limit_constraints(n, sns))
     assert n.links_t.p0["AA0 rural resistive heater"].sum() == pytest.approx(50.0)
+
+
+def test_decentral_heat_demand_per_country():
+    # 4 snapshots weighted 2190 h each = one year; rural load mean 20 MW -> 175.2 GWh
+    n = _network()
+    n.snapshot_weightings.loc[:, :] = 2190.0
+    d = decentral_heat_demand(n)
+    assert list(d.index) == ["AA"]  # urban central heat not counted
+    assert d["AA"] == pytest.approx(20.0 * 8760 / 1e6)

@@ -1841,6 +1841,8 @@ patex:
   district_heating: true
   heating_efficiencies: true
   heat_pump_cap: false
+  heat_pump_cap_source: patex
+  heat_pump_trend_spf: 3.0
   heat_electricity_cap: false
   heat_pump_profile: false
   base_load: true

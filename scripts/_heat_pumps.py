@@ -68,14 +68,33 @@ def decentral_resistive_heaters(n: pypsa.Network) -> pd.Index:
     return links.index[rh & on_decentral]
 
 
+def decentral_heat_demand(n: pypsa.Network) -> pd.Series:
+    """Annual heat load of the decentral heat buses per country [TWh/a]."""
+    loads = n.loads[n.loads.bus.map(n.buses.carrier).isin(DECENTRAL_HEAT)]
+    p = pd.DataFrame(
+        {i: loads.at[i, "p_set"] for i in loads.index}, index=n.snapshots, dtype=float
+    )
+    varying = loads.index.intersection(n.loads_t.p_set.columns)
+    p[varying] = n.loads_t.p_set[varying]
+    w = n.snapshot_weightings.generators
+    nyears = w.sum() / 8760.0
+    energy = p.mul(w, axis=0).sum() / nyears / 1e6
+    return energy.groupby(loads.bus.map(n.buses.country)).sum()
+
+
 def add_heat_pump_limits(
-    n: pypsa.Network, heat: pd.Series, countries: list[str], nyears: float
+    n: pypsa.Network,
+    heat: pd.Series,
+    countries: list[str],
+    nyears: float,
+    source: str = "PatEx",
 ) -> None:
     """
     One ``heat_pump_limit`` global constraint per country of ``countries`` in ``heat``.
 
-    ``heat``: country → PatEx heat-pump useful heat [TWh/a] (bundle ``heat pump
-    heat``). ``constant`` in MWh over the modelled period (``nyears``).
+    ``heat``: country → heat-pump useful heat [TWh/a] (bundle ``heat pump heat``, or
+    the trend share × decentral heat demand). ``constant`` in MWh over the modelled
+    period (``nyears``).
     """
     heat = heat.reindex([c for c in countries if c in heat.index]).dropna()
     for ct, value in heat.items():
@@ -88,7 +107,7 @@ def add_heat_pump_limits(
             constant=value * 1e6 * nyears,
         )
     logger.info(
-        "patex.heat_pump_cap: decentral heat pump heat [TWh/a] at most PatEx's:\n"
+        f"patex.heat_pump_cap: decentral heat pump heat [TWh/a] at most ({source}):\n"
         + heat.round(2).to_string()
     )
 

@@ -8728,8 +8728,28 @@ def main(
     if patex_dh_loss is not None:
         add_patex_district_heating_losses(n, patex_dh_loss)
 
-    # PatEx soft-link: decentral heat pump heat at most PatEx's per country
-    if patex["enable"] and patex["heat_pump_cap"]:
+    # PatEx soft-link: decentral heat pump heat at most PatEx's per country, or at
+    # most the logistic market trend's share of the decentral heat demand
+    if (
+        patex["enable"]
+        and patex["heat_pump_cap"]
+        and patex["heat_pump_cap_source"] == "trend"
+    ):
+        from scripts._heat_pumps import add_heat_pump_limits, decentral_heat_demand
+
+        shares = pd.read_csv(inputs.heat_pump_trend, index_col=0)[str(current_horizon)]
+        demand = decentral_heat_demand(n)
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_pump_limits(
+            n,
+            (shares * demand).dropna(),
+            patex_countries,
+            nyears,
+            source=f"market trend {current_horizon}",
+        )
+    elif patex["enable"] and patex["heat_pump_cap"]:
         from scripts._heat_pumps import add_heat_pump_limits
 
         parameters = pd.read_csv(inputs.patex_parameters, index_col=0)

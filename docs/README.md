@@ -80,6 +80,8 @@ keep PyPSA-Eur's values.
 | `heating_efficiencies` | true | PatEx's final-to-useful heat efficiencies: heat demand = PatEx useful heat ([buildings.md](buildings.md)) |
 | `heat_pump_cap` | false (true in `config.patex.yaml`) | decentral heat-pump heat per country ≤ PatEx's (bundle `heat pump heat`) ([buildings.md](buildings.md)) |
 | `heat_pump_profile` | false (true in `config.patex.yaml`) | decentral heat pumps follow their bus heat load (output ≤ p_nom × load / peak) ([buildings.md](buildings.md)) |
+| `heat_pump_cap_source` | `patex` | level of `heat_pump_cap`: `patex` (bundle `heat pump heat`) or `trend` (logistic market trend of the heat-pump share × decentral heat demand, rule `build_heat_pump_trend`) ([buildings.md](buildings.md)) |
+| `heat_pump_trend_spf` | 3.0 | SPF turning Eurostat ambient heat into heat-pump heat for `heat_pump_cap_source: trend` |
 | `heat_electricity_cap` | false (true in `config.patex.yaml`) | decentral heat-pump + resistive heater electricity per country ≤ PatEx's space and water heating electricity (bundle `electricity {residential,services} {space,water}`) ([buildings.md](buildings.md)) |
 | `base_load` | true | residual electricity load (required by `energy_totals`) |
 | `cooling` | true (false by default) | PatEx residential and services electric cooling as its own load with the Hotmaps cooling profiles, today's (JRC-IDEES) out of the measured load (audit #5b) |

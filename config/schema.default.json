@@ -3814,6 +3814,19 @@
           "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
           "type": "number"
         },
+        "heat_pump_trend_floor_countries": {
+          "default": [],
+          "description": "Countries whose 2024 heat-pump share (Eurostat ambient heat) is judged under-reported: their starting share is at least `heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "heat_pump_trend_floor_quantile": {
+          "default": 0.25,
+          "description": "Quantile of the other countries' 2024 heat-pump shares used as the floor of `heat_pump_trend_floor_countries`.",
+          "type": "number"
+        },
         "heat_electricity_cap": {
           "default": false,
           "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
@@ -18054,6 +18067,19 @@
         "heat_pump_trend_spf": {
           "default": 3.0,
           "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
+          "type": "number"
+        },
+        "heat_pump_trend_floor_countries": {
+          "default": [],
+          "description": "Countries whose 2024 heat-pump share (Eurostat ambient heat) is judged under-reported: their starting share is at least `heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "heat_pump_trend_floor_quantile": {
+          "default": 0.25,
+          "description": "Quantile of the other countries' 2024 heat-pump shares used as the floor of `heat_pump_trend_floor_countries`.",
           "type": "number"
         },
         "heat_electricity_cap": {

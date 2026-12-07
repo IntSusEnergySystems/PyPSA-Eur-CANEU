@@ -155,7 +155,12 @@ technologies (heat pumps, boilers, district heating supply).
   - *Caveats.* EHPA counts units of all types, air-to-air and hot-water heat pumps
     included; the rate assumes the mix stays. Eurostat's ambient heat is mostly
     estimated by countries (stock × SPF × hours), and is very low in HR, LU, LV
-    (s0 ≤ 2 %), so the cap there stays far below PatEx's. Data in `data/heat_pumps/`
+    (s0 ≤ 2 %; HU 3 %), so the cap there stays far below PatEx's: judged
+    under-reported (user, 2026-12-07), these countries can be listed in
+    `patex.heat_pump_trend_floor_countries` (S2 runs: LV, HR, LU, HU), whose s0 is then
+    at least the `heat_pump_trend_floor_quantile` (0.25) quantile of the other
+    countries' s0 (0.112 with the 2024 data): as far along as the slower quarter of
+    the EU, not the average. Data in `data/heat_pumps/`
     (README.txt: sources, dates; EHPA figures are copyrighted, not in the repository).
 - **Heating electricity cap (user, option A, 2026-12-06).** With the heat-pump cap
   alone, the first EU28 runs with it (S2 / S2-enhanced, 2030-2040) used far more than

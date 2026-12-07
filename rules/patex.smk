@@ -81,6 +81,8 @@ rule build_heat_pump_trend:
         countries=config_provider("countries"),
         energy_totals_year=config_provider("energy", "energy_totals_year"),
         spf=config_provider("patex", "heat_pump_trend_spf"),
+        floor_countries=config_provider("patex", "heat_pump_trend_floor_countries"),
+        floor_quantile=config_provider("patex", "heat_pump_trend_floor_quantile"),
         base_year=2024,
     log:
         logs("build_heat_pump_trend.log"),

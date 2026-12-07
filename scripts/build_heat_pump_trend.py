@@ -17,6 +17,9 @@ Method (fork ``docs/buildings.md``, "Heat-pump cap from the market trend"):
 - Starting share s0 = their ratio. One EU diffusion rate r: slope of logit(s) over
   2012-2024, with s the EHPA 19-country heat-pump stock scaled to the 2024 heat share
   of the EHPA countries (EHPA Market Report 2025, Fig. 3).
+- Countries in ``heat_pump_trend_floor_countries`` (Eurostat ambient heat judged
+  under-reported): s0 at least the ``heat_pump_trend_floor_quantile`` quantile of the
+  other countries' s0.
 - s(t) = 1 / (1 + (1/s0 - 1) exp(-r (t - 2024))): ceiling = all decentral heat.
 
 Output: country x year (base year .. 2060) shares; columns ``s0`` and the years.
@@ -121,6 +124,16 @@ if __name__ == "__main__":
     if missing:
         logger.warning(f"heat pump trend: no Eurostat ambient heat for {missing}")
     s0 = s0.dropna()
+    floor_countries = [c for c in snakemake.params.floor_countries if c in s0.index]
+    if floor_countries:
+        others = s0.drop(floor_countries)
+        floor = float(others.quantile(snakemake.params.floor_quantile))
+        logger.info(
+            f"heat pump trend: s0 floor {floor:.3f} (quantile "
+            f"{snakemake.params.floor_quantile} of the other countries) for "
+            f"{floor_countries}, was:\n" + s0[floor_countries].round(3).to_string()
+        )
+        s0[floor_countries] = s0[floor_countries].clip(lower=floor)
     shares = logistic_shares(s0, rate, base, list(range(base, 2061)))
     shares.insert(0, "s0", s0)
     shares.index.name = "country"

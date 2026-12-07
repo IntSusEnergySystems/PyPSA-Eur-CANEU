@@ -148,6 +148,17 @@ class PatexConfig(BaseModel):
         "heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: "
         "trend`.",
     )
+    heat_pump_trend_floor_countries: list[str] = Field(
+        [],
+        description="Countries whose 2024 heat-pump share (Eurostat ambient heat) is "
+        "judged under-reported: their starting share is at least "
+        "`heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+    )
+    heat_pump_trend_floor_quantile: float = Field(
+        0.25,
+        description="Quantile of the other countries' 2024 heat-pump shares used as the "
+        "floor of `heat_pump_trend_floor_countries`.",
+    )
     heat_electricity_cap: bool = Field(
         False,
         description="Annual electricity of the decentral heat pumps and decentral "

@@ -61,19 +61,19 @@ powerplantmatching misses units (even with no retirement it lists 225 GW of gas,
 biomass); coal differs by country in both directions (not yet checked plant by plant);
 Ember's hydro capacity seems to include pumped storage in some countries (AT) only.
 
-**Deployment lines in the PV and wind panels** (user, 2026-12-07). Two lines from the
-2025 bar: the modelled path, joining the tops of the bars, each interval labelled with
-its deployment rate in GW/year (`(C_i - C_i-1) / (y_i - y_i-1)`), and the recent
-deployment pace held constant (`C2025 + s (y-2025)`, `s` from `trend.capacity`, its rate
-written at the end of the line). GW/year rather than a growth rate in %: capacity targets
-and market statistics are stated in GW added per year, and the two lines then compare
-directly (a constant % rate also back-loads the additions, e.g. EU PV 43 GW/yr in 2026
-against 204 GW/yr in 2040 for the same 2040 capacity). Why
-2021-2025 for `s`: over the countries with at least 0.5 GW, a linear fit on these five
+**Deployment lines in the PV and wind panels** (user, 2026-12-07). Two straight lines
+from the 2025 bar to 2040, each labelled with its rate in GW/year at its middle: the
+average deployment needed to reach the modelled 2040 capacity (`(C2040 - C2025) / 15`,
+dashed, rate above), and the recent deployment pace held constant (`C2025 + s (y-2025)`,
+`s` from `trend.capacity`, dotted red, rate below). GW/year rather than a growth rate in
+%: capacity targets and market statistics are stated in GW added per year, and the two
+slopes then compare directly (a constant % rate would also back-load the additions, e.g.
+EU PV 43 GW/yr in 2026 against 204 GW/yr in 2040 for the same 2040 capacity). The two
+panels use a numeric year axis. Why 2021-2025 for `s`: over the countries with at least 0.5 GW, a linear fit on these five
 years leaves the 2025 point on the line (median residual 0.005 years of slope, median
 R² 0.97); fits starting 2015-2019 put 2025 0.3-1.8 years of slope above the line, i.e.
 they understate today's pace (deployment accelerated after 2020). Bidding zones inside a
-country get the modelled path only (Ember is national). `--trend-only` swaps only these
+country get the needed-rate line only (Ember is national). `--trend-only` swaps only these
 rows of an existing `statistics_2025.csv`.
 
 **Ember reads as gross generation** (checked 2026-12-07 against Eurostat `nrg_cb_pem`,

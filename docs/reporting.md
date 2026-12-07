@@ -82,7 +82,8 @@ books 2.3 TWh under coal and 0.9 TWh as other). Net imports agree with Eurostat 
 country (BE 13.4 TWh; Elia 14). The model's generation is net output to the grid, so the
 2025 bars sit some 5 % (up to 11 %) above a like-for-like comparison. The nuclear gap
 (BE 7 %, FR and EU about 5 %) is the size of the plants' own consumption, hence "gross";
-Ember's methodology note was not checked.
+Ember's methodology note was not checked. **Decision** (Julien, 2026-12-07): keep
+Ember (transparent, one source for every country), labelled as gross generation.
 
 ## Mappings
 
@@ -198,9 +199,7 @@ from Chart 7.6 and checked against the Chart 7.7 totals).
   official 2025 statistics appear ([energy.md](energy.md), "Existing batteries").
 - Year mix: generation 2025 (Ember), final energy and CO2 2024 (latest official year);
   the column is labelled 2025.
-- Electricity mix 2025: Ember is gross generation (see above); net figures (Eurostat
-  `nrg_cb_pem`, or Ember scaled by Eurostat's net/gross ratios) are a decision pending
-  (Julien, 2026-12-07).
+
 - Transmission costs: Sweden's tariff (congestion income?) and the base-case lower bound
   (Belgium −46 % against Elia's revenue); a per-country check against TSO allowed
   revenues (regulators' decisions) would replace the UTT where it is published.

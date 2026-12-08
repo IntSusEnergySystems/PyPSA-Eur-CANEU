@@ -807,6 +807,20 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   were arbitrary. Now the pool flows of every fuel in `uncapped_imports` that is on a
   pool (oil, coal) carry the same 0.01 EUR/MWh: each region imports for itself; NO's
   production still flows to the EU (its 0.1 EUR/MWh discount is larger).
+  Why one copy rather than another: the copies differ only by PyPSA-Eur's cost noise
+  (~1e-4 EUR/MWh), well below the 0.01 EUR/MWh tie-break.
+- **Runs solved without it**: `PATEX_PyPSA/scripts/correct_pool_origin.py <pypsa-eur>
+  <run>` (2026-12-08, user) moves the copies' dispatch afterwards to where the tie-break
+  puts it: each outside country's copy supplies its own net annual draw from the pool
+  (hourly profile = its hourly net draw), the EU's original the rest; where the world
+  import is smaller than the outside draw (coal, supplied by domestic production) the
+  copies share it in proportion. The copies are on the same bus and extendable at zero
+  capital cost, so no balance changes (`p_nom_opt` follows the new peak); the objective
+  only by the cost noise. Originals kept as `solved_<h>_before_pool_correction.nc`;
+  `n.meta["pool_origin_correction"]` marks a corrected network. Checked on the -hpt-tb
+  run (solved with the tie-break): the script reproduces the solver's allocation
+  (< 0.001 TWh), and the corrected -hpt imports table equals -hpt-tb's. Applied to
+  `…-pkl1203-hpt`. Its `csvs/` (make_summary) still hold the uncorrected split.
 - Log lines: `import_limits.uncapped_imports:`, `PatEx countries' production
   projections <h>`, `import_limits: transit tie-break on the <fuel> pool flows`;
   constraints `domestic limit gas <ct>` per PatEx country, `domestic limit oil EU`,

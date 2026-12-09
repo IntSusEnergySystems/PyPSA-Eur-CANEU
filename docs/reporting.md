@@ -129,6 +129,21 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   They get their own row (statistics only) and are deducted in the statistics'
   self-sufficiency, so that it is the usual domestic / (domestic + imports - exports).
 
+**Self-sufficiency per fuel group** (user, 2026-12-09; chart of the page, pypsa2html
+`SELF_SUFFICIENCY_GROUPS`): besides electricity and molecules, one line each for fossil
+gas, fossil oil, fossil fuels (gas + oil; coal left out), hydrogen (domestic:
+electrolysis; H2 from methane reforming is a transformation of gas), electrofuels
+(domestic: output of Sabatier / methanation, Fischer-Tropsch, methanolisation,
+Haber-Bosch; trade: synthetic gas and oil, methanol, NH3) and green molecules (domestic:
+biogas, solid biomass, bioliquids, electrolytic H2; trade: every green vector; municipal
+waste left out, part fossil). Gas and oil cross the regions' borders mixed: the flows are
+split fossil / green / electrofuel by the exporting region's yearly supply mix, as the
+"of which green" rows; electrobiofuels (biomass carbon with added H2) count as bio, not
+as electrofuels. Imports of gas and oil from outside the model are fossil (the green
+imports have their own vectors). Statistics points: gas, oil, fossil fuels and green
+molecules (solid biomass, bioliquids, biogas) from the per-vector rows; none for
+hydrogen and electrofuels (no official statistic).
+
 First values (25 countries): net generation 2659 TWh (2025); natural gas 301 TWh produced,
 3301 TWh imported of which 1096 TWh from NO / GB (2025); oil 7139 TWh imported (2024);
 molecules self-sufficiency about 24 %.

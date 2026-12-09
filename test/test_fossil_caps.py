@@ -115,3 +115,25 @@ def test_domestic_fields_come_first():
     assert p["NL0 0 gas production"] == pytest.approx(120.0)
     assert p["GB0 0 gas production"] == pytest.approx(60.0)
     assert p["BE0 0 gas"] == pytest.approx(20.0)
+
+
+def test_projection_files_are_concatenated(tmp_path):
+    """import_limits.production_projections as a list (oil file next to the gas one)."""
+    _projections(tmp_path / "proj.csv")
+    pd.DataFrame(
+        [("EU27", "oil", 2023, 1.0), ("EU27", "oil", 2030, 0.5),
+         ("NL", "oil", 2023, 10.0), ("NL", "oil", 2030, 2.0)],
+        columns=["country", "fuel", "year", "value"],
+    ).to_csv(tmp_path / "oil.csv", index=False)
+    f = production_projection_factors(
+        [tmp_path / "proj.csv", tmp_path / "oil.csv"], ["NL", "BE"],
+        {"NL": 2023, "BE": 2023}, 2030, default="EU27",
+    )
+    assert f.at["NL", "oil"] == pytest.approx(0.2)  # own rows
+    assert f.at["BE", "oil"] == pytest.approx(0.5)  # pooled EU27 rows
+    assert f.at["BE", "gas"] == pytest.approx(160.0 / 370.0)
+    # the same (country, fuel, year) in two files is an error
+    with pytest.raises(ValueError, match="duplicate"):
+        production_projection_factors(
+            [tmp_path / "oil.csv", tmp_path / "oil.csv"], ["NL"], {"NL": 2023}, 2030
+        )

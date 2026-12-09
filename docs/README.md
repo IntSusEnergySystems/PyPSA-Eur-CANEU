@@ -96,6 +96,9 @@ keep PyPSA-Eur's values.
 | `non_modelled_emissions` | false (true in config.patex.yaml) | CO2 of the 1990 baseline scope without a flow in the model (CRF 1.A.1.c, 1.B, 3.G/H) as fixed emissions, no capture ([energy.md](energy.md), audit #10) |
 | `shipping_override` | enable false (true in config.patex.yaml) | fuel mix of international shipping from `shares` (IEA NZE 2023: ammonia, gas, methanol; oil the rest), PatEx energy kept ([transport.md](transport.md)) |
 | `import_limits` | true | with `import_limits.enable`: import caps per fuel = PatEx imports of the modelled countries, except the fuels in `import_limits.uncapped_imports` (gas, oil, coal in `config.patex.yaml`); domestic caps of the PatEx countries from PatEx or, with `import_limits.patex_domestic: eurostat`, Eurostat × official projections ([energy.md](energy.md), "Fossil fuels without import caps") |
+| `bioenergy` | `patex_imports` (`self_sufficient` in the `-bio` runs) | bio imports capped at PatEx's; `self_sufficient`: no bio imports, domestic supply ≤ min(PyPSA-Eur potential, PatEx production + imports); `pypsa_potentials`: no bio imports, PyPSA-Eur's potentials only ([energy.md](energy.md), "Bioenergy supply") |
+| `bio_phaseout_base_year` | null | Eurostat year of PyPSA-Eur's "unsustainable" (today's) bioenergy, GB scaled by DUKES; null = upstream (2019 with GB) ([energy.md](energy.md)) |
+| `biogas_costs` | `technology_data` | `dea_v0015`: biogas feedstock = manure (ENSPRESO), plant and upgrading costs from the Danish Energy Agency catalogue v0015 (`data/biogas_costs_dea_v0015.csv`) ([energy.md](energy.md), "Biogas costs") |
 | `phev_fleet_factor` | 0 | weight of a plug-in hybrid in the EV fleet (chargers, EV batteries) |
 
 Run configs: `config/config.patex.yaml` (settings common to every PatEx run) plus overlays

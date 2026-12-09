@@ -898,6 +898,14 @@ rule build_biomass_potentials:
             else []
         ),
         country_shapes=resources("country_shapes.geojson"),
+        # fork (patex.bio_phaseout_base_year): GB's bioenergy after Eurostat's last year
+        gb_dukes=lambda w: (
+            "data/gb_bioenergy_production_dukes.csv"
+            if config_provider("patex", "enable")(w)
+            and config_provider("patex", "bio_phaseout_base_year")(w)
+            and "GB" in config_provider("countries")(w)
+            else []
+        ),
     output:
         biomass_potentials_all=resources("biomass_potentials_all_{horizon}.csv"),
         biomass_potentials=resources("biomass_potentials_{horizon}.csv"),
@@ -914,6 +922,11 @@ rule build_biomass_potentials:
         municipal_waste_full=lambda w: bool(
             config_provider("patex", "enable")(w)
             and config_provider("patex", "renewable_waste")(w)
+        ),
+        bio_phaseout_base_year=lambda w: (
+            config_provider("patex", "bio_phaseout_base_year")(w)
+            if config_provider("patex", "enable")(w)
+            else None
         ),
     script:
         scripts("build_biomass_potentials.py")

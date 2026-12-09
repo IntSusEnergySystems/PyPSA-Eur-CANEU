@@ -1,0 +1,25 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb.yaml with the
+# bioenergy and domestic oil decisions of 2026-12-09 (user; docs/energy.md "Bioenergy
+# potentials without the PatEx cap", "Biogas costs", "Domestic oil depletion"):
+# - solid biomass, biogas, bioliquids: PyPSA-Eur's potentials (ENSPRESO ENS_Med, all
+#   residue classes, no stemwood or energy crops), no PatEx cap, no bio imports;
+# - PyPSA-Eur's phase-out of today's bioenergy anchored on Eurostat 2023 (GB: 2019 x DUKES);
+# - biogas: manure feedstock (JRC ENSPRESO) + Danish Energy Agency plant and upgrading
+#   costs (catalogue v0015);
+# - EU crude oil production: national forecasts (DK, NL), 2P-reserve decline (IT, DE,
+#   PL, HU, HR), pooled decline for the others (data/oil_production_projections.csv).
+# Add after s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb.yaml (and before the
+# cluster sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil
+
+patex:
+  bioenergy: pypsa_potentials
+  bio_phaseout_base_year: 2023
+  biogas_costs: dea_v0015
+
+import_limits:
+  production_projections:
+  - data/fossil_production_projections.csv
+  - data/oil_production_projections.csv

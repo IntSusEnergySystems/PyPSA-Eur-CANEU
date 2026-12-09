@@ -240,7 +240,7 @@ class PatexConfig(BaseModel):
         "every country of the bundle / their population, JRC ARDECO) x the country's "
         "population (user, 2026-11-10); `eurostat` = its own Eurostat imports today.",
     )
-    bioenergy: Literal["patex_imports", "self_sufficient"] = Field(
+    bioenergy: Literal["patex_imports", "self_sufficient", "pypsa_potentials"] = Field(
         "patex_imports",
         description="Bioenergy supply (needs `import_limits`). `patex_imports`: imports "
         "of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = "
@@ -249,7 +249,30 @@ class PatexConfig(BaseModel):
         "modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + "
         "imports of the PatEx countries + PyPSA-Eur's potential of the other countries); "
         "PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) "
-        "becomes an upper bound instead of a forced use.",
+        "becomes an upper bound instead of a forced use. `pypsa_potentials` (user, "
+        "2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = "
+        "PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or "
+        "energy crops) plus the phased-out 'unsustainable' part.",
+    )
+    bio_phaseout_base_year: int | None = Field(
+        None,
+        description="Base year of PyPSA-Eur's 'unsustainable' bioenergy (today's primary "
+        "production of solid biofuels, biogas and liquid biofuels, phased out with "
+        "`biomass.share_unsustainable_use_retained`): Eurostat `nrg_bal_c` PPRD of this "
+        "year per country (latest earlier year where missing); GB (no Eurostat data "
+        "after 2019): its 2019 Eurostat value x DUKES Table 1.1 bioenergy & waste "
+        "production of this year / 2019 (`data/gb_bioenergy_production_dukes.csv`). "
+        "None: upstream's year (2019 with GB modelled, else 2021).",
+    )
+    biogas_costs: Literal["technology_data", "dea_v0015"] = Field(
+        "technology_data",
+        description="Biogas cost assumptions. `technology_data`: upstream's (fuel 'biogas' "
+        "from 'JRC and Zappa', plant and upgrading from an earlier Danish Energy Agency "
+        "edition). `dea_v0015` (user, 2026-12-09): feedstock = technology-data's "
+        "'biogas manure' fuel (JRC ENSPRESO) and the plant and upgrading investment, "
+        "fixed and variable O&M of the Danish Energy Agency's catalogue 'Renewable "
+        "fuels' version 0015 (sheets 81 and 91, small plants; "
+        "`data/biogas_costs_dea_v0015.csv`).",
     )
     inventory_product_carbon: bool = Field(
         False,

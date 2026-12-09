@@ -20,6 +20,7 @@ assumptions of the planning horizon.
 """
 
 import logging
+import os
 from itertools import product
 from types import SimpleNamespace
 
@@ -7538,15 +7539,22 @@ def add_norway_gas_hub(n: pypsa.Network, gas_input_nodes: pd.DataFrame) -> None:
 
 
 def production_projection_factors(
-    fn: str, countries: list[str], base_years: dict[str, int], year: int,
+    fn: str | list[str], countries: list[str], base_years: dict[str, int], year: int,
     default: str | None = None,
 ) -> pd.DataFrame:
     """Factor per country and fuel = projection(``year``) / projection(base year of the
     country), linear between the listed years (``import_limits.production_projections``).
     ``default`` (e.g. "EU27"): rows of that pseudo-country are the trajectory of the
     countries without rows of their own for that fuel. Countries or fuels without
-    rows: no factor (NaN)."""
-    df = pd.read_csv(fn, comment="#")
+    rows: no factor (NaN). ``fn`` may be a list of CSVs (concatenated)."""
+    fns = [fn] if isinstance(fn, (str, os.PathLike)) else list(fn)
+    df = pd.concat([pd.read_csv(f, comment="#") for f in fns], ignore_index=True)
+    dup = df.duplicated(["country", "fuel", "year"])
+    if dup.any():
+        raise ValueError(
+            f"production projections {fns}: duplicate rows "
+            f"{df.loc[dup, ['country', 'fuel', 'year']].values.tolist()}"
+        )
     if default is not None:
         own = set(zip(df.country, df.fuel))
         base = df[df.country == default]
@@ -7564,7 +7572,7 @@ def production_projection_factors(
         for y in (base, year):
             if not s.index.min() <= y <= s.index.max():
                 raise ValueError(
-                    f"{fn}: {ct} {fuel} has no data around {y} "
+                    f"{fns}: {ct} {fuel} has no data around {y} "
                     f"({s.index.min()}-{s.index.max()})"
                 )
         grid = s.reindex(s.index.union([base, year])).interpolate("index")
@@ -8404,19 +8412,28 @@ def main(
             ).items():
                 limits[kind].update(values)
         if patex["enable"] and patex["import_limits"] and (
-            patex["bioenergy"] == "self_sufficient"
+            patex["bioenergy"] in ("self_sufficient", "pypsa_potentials")
         ):
-            # audit #7: no bio imports into the modelled region; domestic supply
-            # <= min(PyPSA-Eur potential, PatEx domestic + imports); no forced use
-            for fuel, cap in patex_bio_limits(
-                n,
-                inputs.biomass_potentials,
-                inputs.patex_supply,
-                patex["fallback_countries"],
-            ).items():
+            # audit #7: no bio imports into the modelled region; no forced use.
+            # self_sufficient: domestic supply <= min(PyPSA-Eur potential, PatEx
+            # domestic + imports); pypsa_potentials (user, 2026-12-09): PyPSA-Eur's
+            # potentials only (no PatEx cap)
+            for fuel in BIO_SUPPLY:
                 limits["import"][fuel] = 0.0
-                if cap is not None:
-                    limits["domestic"][fuel] = cap
+            if patex["bioenergy"] == "self_sufficient":
+                for fuel, cap in patex_bio_limits(
+                    n,
+                    inputs.biomass_potentials,
+                    inputs.patex_supply,
+                    patex["fallback_countries"],
+                ).items():
+                    if cap is not None:
+                        limits["domestic"][fuel] = cap
+            else:
+                logger.info(
+                    "Bioenergy (patex.bioenergy: pypsa_potentials): no imports, domestic "
+                    "supply = PyPSA-Eur's potentials (no PatEx cap)"
+                )
             relax_unsustainable_biomass(n)
         # fuels without an import cap (e.g. fossil: the CO2 cap decides; user,
         # 2026-12-03); their domestic caps stay

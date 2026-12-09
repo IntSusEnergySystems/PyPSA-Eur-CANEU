@@ -1,0 +1,36 @@
+# Biogas plant and upgrading costs (patex.biogas_costs: dea_v0015), Danish Energy Agency, "Technology Data for Energy Carrier
+# Generation and Conversion - Renewable fuels", data sheets version 0015 (https://ens.dk/media/6444/download, CC BY 4.0):
+# sheet "81 Biogas, Basic Plant, small" (~3,000 Nm3 CH4/h; "all costs are without costs for biomass and transport", note L)
+# and "91 Upgrading Biogas, small" (amine scrubber, ~3,000 Nm3 CH4/h). Central estimates, 2020 EUR as published.
+# FOM = total (plant) / fixed (upgrading) O&M [kEUR/MW/a] / specific investment. VOM: EUR/GJ output x 3.6.
+# Linear between the DEA years; the feedstock is technology-data's "biogas manure" fuel (JRC ENSPRESO), set in process_cost_data.
+technology,parameter,year,value,unit
+biogas,investment,2020,1032.46,EUR/kW
+biogas,investment,2025,1032.46,EUR/kW
+biogas,investment,2030,898.24,EUR/kW
+biogas,investment,2040,867.26,EUR/kW
+biogas,investment,2050,815.64,EUR/kW
+biogas,FOM,2020,7.777,%/year
+biogas,FOM,2025,7.777,%/year
+biogas,FOM,2030,7.777,%/year
+biogas,FOM,2040,7.777,%/year
+biogas,FOM,2050,7.777,%/year
+biogas,lifetime,2020,20,years
+biogas,lifetime,2050,20,years
+biogas upgrading,investment,2020,192.97,EUR/kW
+biogas upgrading,investment,2025,192.97,EUR/kW
+biogas upgrading,investment,2030,150.52,EUR/kW
+biogas upgrading,investment,2040,128.29,EUR/kW
+biogas upgrading,investment,2050,117.71,EUR/kW
+biogas upgrading,FOM,2020,17.040,%/year
+biogas upgrading,FOM,2025,17.040,%/year
+biogas upgrading,FOM,2030,17.040,%/year
+biogas upgrading,FOM,2040,17.814,%/year
+biogas upgrading,FOM,2050,17.040,%/year
+biogas upgrading,VOM,2020,4.161,EUR/MWh
+biogas upgrading,VOM,2025,4.161,EUR/MWh
+biogas upgrading,VOM,2030,3.246,EUR/MWh
+biogas upgrading,VOM,2040,2.892,EUR/MWh
+biogas upgrading,VOM,2050,2.538,EUR/MWh
+biogas upgrading,lifetime,2020,20,years
+biogas upgrading,lifetime,2050,20,years

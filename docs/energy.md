@@ -788,7 +788,8 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   Downloaded documents: `data/fossil_production/national_gas_forecasts/README.txt`.
   The cap only sets where the EU's gas comes from (imports are uncapped): it moves the
   self-sufficiency indicators, not the CO2 or the fossil volume. Oil and coal:
-  Eurostat value, flat (no projection). PatEx's domestic production is no longer used (PatEx books as
+  Eurostat value, flat (no projection; oil: optional national depletion paths, "Domestic
+  oil depletion" below). PatEx's domestic production is no longer used (PatEx books as
   production the demand it does not import; see "Why the domestic caps" above).
 - **EU fields first** (`domestic_production_discount`, 0.2 EUR/MWh, larger than
   `outside_production_discount`, checked at build): at the same fuel price the solver
@@ -842,6 +843,70 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   UK imports by partner after 2020). Gas: no share (nearly all exports go to modelled
   countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
   oil <ct>` (dual in `mu`).
+
+### Domestic oil depletion (2026-12-09)
+
+Option: `import_limits.production_projections` as a list, with
+`data/oil_production_projections.csv` next to `data/fossil_production_projections.csv`
+(run overlay `…-pkl1203-hpt-tb-ens-oil.yaml`; user, 2026-12-09). Without it EU crude
+production stays at Eurostat 2023 (219 TWh, `PPRD` O4000XBIO) in every horizon, although
+the fields deplete. With it the cap of the PatEx region = Σ over countries of Eurostat
+2023 × value(h) / value(2023), by the hierarchy below (rows in TWh: 2023 and 2024 =
+Eurostat; projections scaled to Eurostat 2024 by each source's own 2024 or 2025 actual).
+
+1. **National field-by-field forecasts** where the agency publishes one:
+   - DK: Energistyrelsen, *Ressourceopgørelse og prognose 2025* (4 Sept 2025), expected
+     course ("forventede forløb": reserves + risk-weighted contingent resources; the
+     operators' cessation dates, licence expiry, North Sea Agreement end in 2050). Table 5
+     for 2025-2029, the 6.4 mio m³ peak in 2030 (text p. 15), 72.6 mio m³ in total to
+     2050 (table 8). Its yearly values after 2030 are only in a chart; the yearly shape
+     is taken from KEFM's *KF26 Forudsætningsnotater, tal bag figurer* (Sept 2026, fig.
+     2.2, built on ENS's forecast) scaled by 0.791 so that 2025-2050 = 72.6 (KF26 itself
+     sums to 83.9 = ENS's "possible course", with technological and exploration
+     resources). Ratio to 2024 production 3.7 mio m³: 1.73 (2030), 0.92 (2035), 0.61
+     (2040), 0 (2050).
+   - NL: NLOG / TNO, *Natural Resources and Geothermal Energy in the Netherlands, annual
+     report 2024* (2025), Annex E, expected supply from reserves (operators' profiles,
+     PRMS median; 7.2 mio Sm³ in total to 2040): 0.4-0.5 mio Sm³ a year to 2040, 0
+     after (the reserves are produced by 2040; NLOG's forecast stops there).
+     Contingent resources (development pending, 7.8 mio Sm³) are left out.
+2. **Decline from official 2P reserves** (proven + probable, i.e. the median estimate
+   of fields producing or decided) where no forecast is published: production falls
+   exponentially at rate P/R, so that cumulative production equals the reserves
+   (P(t) = P₀ e^{−(P₀/R)(t−t₀)}):
+   - IT: UNMIG databook 2026, reserves at 31.12.2025 P1 76,952 + P2 42,079 kt,
+     production 2025 3,886.5 kt (R/P 30.6 y). Check: Italy's PNIEC 2024 (table 90)
+     gives 0.89 / 0.71 of 2022 in 2030 / 2040, this method 0.85 / 0.61 of 2025.
+   - DE: BVEG, sichere + wahrscheinliche Reserven 21.1 Mt (31.12.2024), Förderung 2024
+     1.62 Mt (R/P 13.0 y).
+   - PL: PIG-PIB, resources at 31.12.2025: "zasoby przemysłowe" 8,191.8 kt (the part
+     of the economic resources recoverable under the deposits' development plans: the
+     analogue of PRMS reserves; the economic resources A+B+C are 18,781 kt), production
+     2025 770.3 kt (R/P 10.6 y).
+   - HU: SZTFH, *Magyarország ásványvagyona 2025*, table 1: conventional crude oil
+     recoverable 26,737.1 kt (1.1.2025), production 2024 1,056.2 kt (R/P 25.3 y).
+   - HR: Ministry of Economy, *Energija u Hrvatskoj 2024*, tables 3.1.1-3.1.2: 2P oil
+     3,877.3 + condensate 275.0 thousand m³ (2024), production 541.3 + 39.0 thousand m³
+     (R/P 7.2 y).
+3. **Other producers** (RO, AT, FR, CZ, GR, LT…; no official reserve figure found, or
+   not legible): the pooled P/R of group 2 (Σ production / Σ reserves, HR at 0.85 t/m³:
+   R/P 22.8 y) from 2024, as `EU27` oil rows (the default trajectory of countries
+   without own rows).
+
+EU total of the cap (TWh): 219 (2023), ~191 (2030), ~104 (2040), ~48 (2050).
+
+Why: oil had no depletion while gas had official projections; the EU Reference
+Scenario 2020 (PRIMES) starts ~30 % above today's production (EU27 2025 24.5 Mtoe vs
+Eurostat 2023 18.8; DK 6.9 vs 3.0, NL 1.7 vs 0.7) and its production is a policy-scenario
+input, not a depletion assessment. Reserves-based paths use the official reserve
+categories (2P = what DK and NL call reserves); contingent and prospective resources
+are left out (DK's expected course includes its own risk-weighted share). The cap sets
+where the EU's oil comes from (oil imports are uncapped): it moves the self-sufficiency
+indicators, not the CO2 or the oil volume. Downloaded documents:
+`data/fossil_production/oil_projections/README.txt`, `…/oil_reserves/README.txt`.
+
+Implementation: `prepare_sector_network.production_projection_factors` reads every file
+of the list (duplicate country / fuel / year rows are an error).
 
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside
@@ -2103,7 +2168,8 @@ Why:
   forestry residues, sawdust, landscape care; biogas = manure and sewage sludge; energy
   crops and stemwood not included; no liquid commodity. Share available: 33 % in 2030,
   100 % from 2040 (`share_sustainable_potential_available`);
-- *"unsustainable"*: Eurostat primary production today (2019 when GB is modelled) of
+- *"unsustainable"*: Eurostat primary production today (2019 when GB is modelled;
+  option `patex.bio_phaseout_base_year`, below) of
   solid biofuels, biogases and liquid biofuels, × 66 % in 2030, 0 from 2040
   (`share_unsustainable_use_retained`). With the sustainable share it is a linear move
   from today's production (2020–2025) to the sustainable potential (2040); the shares
@@ -2163,6 +2229,71 @@ Why:
   energy from saw logs, veneer logs, industrial roundwood, stumps and roots, nor for new
   electricity-only forest biomass plants without CCS) is met by PyPSA-Eur's classes and
   its CHP-only biomass power.
+
+### Bioenergy potentials without the PatEx cap (`pypsa_potentials`, 2026-12-09)
+
+`patex.bioenergy: pypsa_potentials` (user, 2026-12-09; run overlay
+`…-pkl1203-hpt-tb-ens-oil.yaml`): as `self_sufficient` (no bio imports, "unsustainable"
+amounts as upper bounds) without the PatEx cap. Domestic supply = PyPSA-Eur's potentials:
+ENSPRESO `ENS_Med`, every residue class (agricultural waste, fuelwood residues,
+secondary forestry residues, sawdust, landscape care; manure and sewage sludge for
+biogas; municipal waste), no stemwood (`FuelwoodRW`, `C&P_RW`) and no energy crops.
+EU27 ENSPRESO 2040 (TWh): solid residues Low 496 / Med 956 / High 2,405; biogas
+157 / 308 / 458; excluded crops 747 / 903 / 1,264 and stemwood 572 / 632 / 740.
+
+Why:
+
+- the PatEx cap was PatEx's domestic production + its "imports" (its balancing item);
+  PatEx's solid-biomass production is far below Eurostat's today and its import term
+  falls to 0, so the cap shrank every horizon and bound with a rising marginal value:
+  PatEx does not model biomass resources, so its total is no potential;
+- ENS_Med is JRC's reference case. Forest residues in it (499 TWh in 2040) exceed the
+  Commission's 2040 impact assessment (SWD(2024) 63, Annex 6: forest residues 20 Mtoe,
+  233 TWh; stemwood 30 Mtoe); kept uncut (user): the Commission's figures are a scenario
+  of use, and its total domestic bio and waste feedstock (210-230 Mtoe, about
+  2,400-2,700 TWh in 2040, with stemwood and energy plantations) is above PyPSA-Eur's;
+- stemwood and energy crops left out (user): stemwood lowers the forest carbon sink
+  (the Commission limits it; RED Art. 3(3c) excludes saw and veneer logs from support),
+  crops compete with food and land (RED Art. 26 caps crop fuels);
+- no bio imports (CAN self-sufficiency, as `self_sufficient`).
+
+### Base year of today's bioenergy (`patex.bio_phaseout_base_year`, 2026-12-09)
+
+PyPSA-Eur moves from today's bioenergy ("unsustainable": × 0.66 in 2030, × 0.33 in
+2035, 0 from 2040) to the sustainable potential (× 0.33, 0.66, 1). Upstream takes
+today's production from Eurostat 2019 whenever GB is modelled (Eurostat has no UK data
+after 2019; else 2021). With `bio_phaseout_base_year: 2023` (user, 2026-12-09): Eurostat
+`nrg_bal_c` PPRD 2023 per country (the fork's `energy_totals_year`; a country without
+2023 data: its latest earlier year), GB = Eurostat 2019 × DUKES 2026 Table 1.1
+"Bioenergy & waste" production 2023 / 2019 = 1.190 (`data/gb_bioenergy_production_
+dukes.csv`; DUKES gives no split by fuel, so one ratio for solid, gaseous and liquid).
+EU27 2023: solid biofuels 1,088 TWh (2019: 1,105), biogases 184, liquid biofuels 188.
+Code: `build_biomass_potentials.eurostat_bio_production`.
+
+### Biogas costs (`patex.biogas_costs`, 2026-12-09)
+
+Upstream (technology-data v0.15.0) charges biomethane ~113 EUR/MWh: biogas "fuel" 78.8
+EUR/MWh ("JRC and Zappa, from old pypsa cost assumptions", input 59 EUR/MWh, origin not
+found) + the digester and upgrading investment on the `biogas to gas` link (1,201 +
+214 EUR/kW in 2030, an earlier Danish Energy Agency edition; ~30 EUR/MWh at full load) +
+4.6 EUR/MWh VOM. The DEA digester cost excludes feedstock ("all costs are without costs
+for biomass and transport", sheet 81, note L), so the 78.8 looks like a full biogas cost
+counted on top of the plant. Published biomethane production costs: ACER 2025 market
+data average 61 EUR/MWh (40-86, capex + opex + feedstock, no subsidy); Ifri (June 2026,
+quoting EBA) 75-80 on average, anaerobic digestion plants 54-91, large plants with the
+best feedstock 45-60, small plants 90-130.
+
+`biogas_costs: dea_v0015` (user, 2026-12-09; `process_cost_data.apply_biogas_costs`,
+`data/biogas_costs_dea_v0015.csv`): feedstock = technology-data's "biogas manure" fuel
+(25.2 EUR/MWh, JRC ENSPRESO cost of `MINBIOGAS1`; the potential is manure and sewage
+sludge); digester ("biogas", "biogas CC") and upgrading investment, fixed O&M, VOM and
+lifetime from the DEA *Technology Data – Renewable fuels* data sheets v0015 (sheets
+"81 Biogas, Basic Plant, small" and "91 Upgrading Biogas, small", central values, 2020
+EUR as published, linear between the DEA years): digester 1,032 / 898 / 867 EUR/kW
+(2025 / 2030 / 2040), FOM 7.78 %/a; upgrading 193 / 151 / 128 EUR/kW, FOM 17.0 %/a,
+VOM 4.2 / 3.2 / 2.9 EUR/MWh. Result ~55 EUR/MWh of biomethane in 2030 (7 %, 20 y, full
+load), within ACER's range. Not changed: the CO2 credit of the captured or vented
+biogenic CO2, the biogas potential.
 
 ## Countries outside PatEx (2026-11-12)
 

@@ -64,6 +64,35 @@ def overwrite_costs(costs: pd.DataFrame, custom_costs: pd.DataFrame) -> pd.DataF
     return costs
 
 
+def apply_biogas_costs(costs: pd.DataFrame, fn: str, cost_year: str) -> pd.DataFrame:
+    """
+    PyPSA-Eur-CANEU ``patex.biogas_costs: dea_v0015`` (user, 2026-12-09): biogas plant
+    ("biogas", "biogas CC") and upgrading investment, FOM, VOM and lifetime from the
+    Danish Energy Agency's catalogue (``fn``: technology, parameter, year, value, unit;
+    linear between its years), and the biogas feedstock = technology-data's "biogas
+    manure" fuel (JRC ENSPRESO) instead of the "JRC and Zappa" biogas cost. Expects
+    ``costs`` already in MW units (after ``_convert_to_MW``).
+    """
+    df = pd.read_csv(fn, comment="#")
+    year = int(cost_year)
+    changed = []
+    for (tech, param), g in df.groupby(["technology", "parameter"]):
+        s = g.set_index("year").value.sort_index().astype(float)
+        if not s.index.min() <= year <= s.index.max():
+            raise ValueError(f"{fn}: {tech} {param} has no data around {year}")
+        value = float(s.reindex(s.index.union([year])).interpolate("index")[year])
+        if g.unit.iloc[0].endswith("/kW"):
+            value *= 1e3
+        for t in [tech] + (["biogas CC"] if tech == "biogas" else []):
+            changed.append(f"{t} {param} {costs.at[t, param]:.4g} -> {value:.4g}")
+            costs.at[t, param] = value
+    fuel = costs.at["biogas manure", "fuel"]
+    changed.append(f"biogas fuel {costs.at['biogas', 'fuel']:.4g} -> {fuel:.4g}")
+    costs.at["biogas", "fuel"] = fuel
+    logger.info(f"Biogas costs (DEA v0015, {cost_year}): " + "; ".join(changed))
+    return costs
+
+
 def prepare_costs(
     costs: pd.DataFrame,
     config: dict,
@@ -72,6 +101,7 @@ def prepare_costs(
     nyears: float = 1.0,
     custom_costs_fn: str = None,
     network_costs: dict | None = None,
+    biogas_costs_fn: str | None = None,
 ) -> pd.DataFrame:
     """
     Standardize and prepare extended costs data.
@@ -90,6 +120,8 @@ def prepare_costs(
         Number of years for investment, by default 1.0
     custom_costs_fn : str, optional
         Custom cost modifications file path (default None).
+    biogas_costs_fn : str, optional
+        PyPSA-Eur-CANEU: biogas plant and upgrading costs (``apply_biogas_costs``).
 
     Returns
     -------
@@ -140,6 +172,8 @@ def prepare_costs(
 
     # Process overwrites for various attributes
     costs = overwrite_costs(costs, custom_raw)
+    if biogas_costs_fn:
+        costs = apply_biogas_costs(costs, biogas_costs_fn, cost_year)
     costs = costs.fillna(config["fill_values"])
     for attr in (
         "investment",
@@ -273,6 +307,7 @@ if __name__ == "__main__":
         nyears,
         snakemake.input.custom_costs,
         snakemake.params.get("network_costs"),
+        snakemake.input.get("biogas_costs") or None,
     )
 
     costs_processed.to_csv(snakemake.output[0])

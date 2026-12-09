@@ -160,12 +160,13 @@ class ImportLimitsConfig(BaseModel):
         "pipeline entries, world oil) at the same price. Must exceed "
         "`transit_penalty`. Not a cost estimate.",
     )
-    production_projections: str | None = Field(
+    production_projections: str | list[str] | None = Field(
         None,
-        description="CSV of official production projections (country, fuel, year, "
-        "value): the domestic gas / oil / coal cap of a modelled non-PatEx country = "
-        "its Eurostat production × projection(horizon) / projection(Eurostat year), "
-        "linear between the listed years. Fuels without rows keep Eurostat's value.",
+        description="CSV (or list of CSVs, concatenated) of official production "
+        "projections (country, fuel, year, value): the domestic gas / oil / coal cap of "
+        "a modelled non-PatEx country = its Eurostat production × projection(horizon) / "
+        "projection(Eurostat year), linear between the listed years. Fuels without rows "
+        "keep Eurostat's value.",
     )
     norway_gas_hub: bool = Field(
         False,

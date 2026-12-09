@@ -4,8 +4,9 @@ User request (2026-12-02): the pypsa2html charts that compare horizons start wit
 system, from statistics, before the modelled horizons. pypsa2html (`can-climact` branch)
 reads a long table in its `summary.csv` format through `model.reference` (`year`, `file`,
 `label`) and draws that year first, shaded and labelled "statistics", with the sources
-under the chart. Only the tables in the file get the column; costs, prices, dispatch,
-self-sufficiency stay on the modelled horizons.
+under the chart. Only the tables in the file get the column; costs, prices, dispatch and
+the per-node self-sufficiency stay on the modelled horizons (the EU imports page has its
+own, see below).
 
 Build (PATEX_PyPSA, in the PyPSA-Eur pixi env with `PYTHONPATH=<pypsa2html>/src`):
 
@@ -30,6 +31,7 @@ licence of each file).
 | Key-figures PV and wind panels: extrapolation lines (`trend.capacity`, MW/year) | least-squares slope of Ember's installed capacity (global file, `Capacity (GW)`, Solar and Wind) over 2021-2025, per country, summed into the groups | 2021-2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
+| EU imports and self-sufficiency (`supply.region`, node EU) | electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*` | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
@@ -88,6 +90,48 @@ country (BE 13.4 TWh; Elia 14). The model's generation is net output to the grid
 Ember's methodology note was not checked. **Decision** (Julien, 2026-12-07): keep
 Ember (transparent, one source for every country), labelled as gross generation in the
 chart note (`SRC_EMBER`).
+
+## EU imports and self-sufficiency (`supply.region`)
+
+User request (2026-12-09): the imports page of the report is built for the EU region only
+(the PatEx region of the import caps; GB, NO and CH are modelled regions outside it), the
+primary-energy block is gone, the domestic molecules are split per vector, and a column
+of official statistics comes first. `build_statistics_2025.py` writes the rows for the
+report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an existing
+`statistics_2025.csv`). Data: `data/statistics_2025/eurostat_trade/` and
+`eurostat_monthly/` (`README.txt`: URLs, date, licence).
+
+- **Region**: the run's EU countries (25: EU-27 without CY and MT), summed country by
+  country, not Eurostat's EU27_2020 aggregate. Trade with CY and MT therefore counts as
+  trade with non-modelled countries.
+- **Partners**: imports and exports of each country are split into the run's other
+  countries (GB = Eurostat `UK`, NO, CH: "modelled regions"), the other countries of the
+  region (internal, dropped) and the rest ("outside the model": `TOTAL` minus the two
+  others, so the residual partner codes such as `EUR_OTH` or `NSP` count as outside).
+- **Why monthly 2025 for gas and electricity**: the complete 2025 balance (`nrg_bal_c`) is
+  not out yet (all its 2025 cells are `:` on 2026-12-09); the monthly gas tables carry
+  the partner, so gas is fully 2025. Gas is in TJ GCV there: x 0.9 to NCV, the
+  convention of `nrg_bal_c` and of the model (LHV). Electricity: net generation
+  (`nrg_cb_pem`, the model's definition, rather than Ember's gross figure), imports and
+  exports 2025 (`nrg_cb_em`) split with the 2024 partner shares of `nrg_ti_eh` /
+  `nrg_te_eh` (no monthly partner table: `nrg_ti_em` does not exist).
+- **Oil, coal, bio (2024)**: energy from `nrg_bal_c` (GWh NCV), partner shares from the
+  tonnes of the annual partner tables (`nrg_ti_oil` / `nrg_te_oil` siec `O4000XBIO`,
+  `nrg_ti_sff` `C0000X0350-0370`, `nrg_ti_bio` `R5111` for solid biomass, `R5210P`,
+  `R5220P`, `R5230P`, `R5290` for bioliquids). The monthly oil partner tables could not be
+  downloaded (HTTP 413) and there is no monthly coal partner table (404). Vectors as in the
+  model: oil = crude, NGL and products without blended biofuels; coal = solid fossil
+  fuels incl. lignite; solid biomass = `R5110-5150_W6000RI`.
+- **Biogas**: production only (`R5300`); no partner statistic, hardly traded.
+  **Electrolytic H2**: no official statistic (shown as nothing).
+- **Exports to non-modelled countries**: the model has no exports to the rest of the
+  world, the statistics do (oil products, re-exported LNG, gas to the Energy Community).
+  They get their own row (statistics only) and are deducted in the statistics'
+  self-sufficiency, so that it is the usual domestic / (domestic + imports - exports).
+
+First values (25 countries): net generation 2659 TWh (2025); natural gas 301 TWh produced,
+3301 TWh imported of which 1096 TWh from NO / GB (2025); oil 7139 TWh imported (2024);
+molecules self-sufficiency about 24 %.
 
 ## Mappings
 

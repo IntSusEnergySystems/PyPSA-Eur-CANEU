@@ -2291,7 +2291,7 @@ lifetime from the DEA *Technology Data – Renewable fuels* data sheets v0015 (s
 "81 Biogas, Basic Plant, small" and "91 Upgrading Biogas, small", central values, 2020
 EUR as published, linear between the DEA years): digester 1,032 / 898 / 867 EUR/kW
 (2025 / 2030 / 2040), FOM 7.78 %/a; upgrading 193 / 151 / 128 EUR/kW, FOM 17.0 %/a,
-VOM 4.2 / 3.2 / 2.9 EUR/MWh. Result ~55 EUR/MWh of biomethane in 2030 (7 %, 20 y, full
+VOM 4.2 / 3.2 / 2.9 EUR/MWh. Result ~51 EUR/MWh of biomethane in 2030 (7 %, 20 y, full
 load), within ACER's range. Not changed: the CO2 credit of the captured or vented
 biogenic CO2, the biogas potential.
 

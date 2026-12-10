@@ -145,25 +145,28 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   national total is trade with the world. Electricity: every GB and CH interconnector
   links a modelled country (the mirror misses some flows, e.g. Germany reports no trade
   with CH), so none of their electricity trade counts as outside the model.
-- **Oil and coal: the model's market rule** (user, 2026-12-10; `_market_rule`). The
-  model has one EU-wide oil market and one coal market and sees only yearly net
-  quantities (pypsa2html `pool_net`): each modelled country outside the region covers
-  its own use with its production first (tie-break) and imports its shortfall from the
-  world; only its surplus flows into the region, for oil at most share × its production
-  (`export_shares`, `data/fossil_export_shares_net.csv`). The statistics apply the same
-  rule to each country's 2024 balance: inflow from modelled regions = Σ min(net exports
-  with every partner, share × production) over the partners with a surplus; imports
-  from outside the model = the region's net need (extra-region imports - exports) minus
-  that inflow; exports to modelled and to non-modelled countries = 0. 2024 oil, EU: NO
-  surplus 1031, share × production 790 -> 790; GB (net importer, -395) and CH (-106) 0;
-  world 4871 (Eurostat by partner: 1324 gross from GB / NO / CH, 340 back). Eurostat's
-  partner columns count transit the single market cannot represent: crude to refineries
-  and products back, re-exports through GB and CH. Domestic supply and net imports, hence
-  self-sufficiency, are unchanged. The page shows a bullet on this (pypsa2html
-  `_market_rule_note`, when the source text says "market rule"). Gas needs no such rule:
-  Eurostat's gas partners are mostly the border crossed (2025: the EU "imports" 84 TWh
-  from CH, transit DE -> CH -> IT; DK 91 TWh from NO, Baltic Pipe to PL), as the model's
-  gross pipeline inflow; electricity: physical border flows in both.
+- **Oil (and coal) from modelled regions: by country of origin, in the statistics and
+  in the model** (user, 2026-12-10). The joint IEA / Eurostat oil questionnaire records
+  crude oil and NGL by country of origin and refined products by country of consignment
+  (refining and re-export hubs: GB, CH); crude by origin is the one standard measure of
+  "oil produced in a country that reaches another". *Statistics* (`_market_rule`):
+  imports from modelled regions = the region's imports of crude oil + NGL (`O4100_TOT`,
+  `O4200`; coal `C0000X0350-0370`) produced in the modelled countries outside it
+  (Eurostat `nrg_bal_c` imports × the partner's share in `nrg_ti_oil` / `nrg_ti_sff`);
+  the rest of the region's net imports comes from outside the model; exports to modelled
+  and non-modelled countries are netted out (one market, yearly net quantities in the
+  model). EU 2024: NO 797, GB 251 TWh -> 1047; world 4614. *Model* (pypsa2html
+  `SupplyBalance.origin_extra`): on the single oil bus, which barrel goes where is not
+  defined (the tie-break makes each country burn its own production first); a country
+  with an `export_share` constraint is counted as sending max(physical net flow, share ×
+  its oil production) to the EU, the oil it burns instead coming from its own world
+  imports (EU world imports - x, the country's + x; the attributed crude is fossil).
+  -ens-oil 2030: NO 663 (physical, at its limit 0.697 × 951) + GB 169 (0.717 × 235) =
+  831 TWh. Totals and self-sufficiency are unchanged. The page shows a bullet on this
+  (`_market_rule_note`, when the statistics source says "market rule"). Gas needs no
+  such rule: Eurostat's gas partners are mostly the border crossed (2025: the EU
+  "imports" 84 TWh from CH, transit DE -> CH -> IT; DK 91 TWh from NO, Baltic Pipe to
+  PL), as the model's gross pipeline inflow; electricity: physical border flows in both.
 - **Exports to non-modelled countries**: the model has no exports to the rest of the
   world, the statistics do (oil products, re-exported LNG, gas to the Energy Community).
   They get their own row (statistics only) and are deducted in the statistics'

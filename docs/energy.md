@@ -844,7 +844,7 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
   oil <ct>` (dual in `mu`).
 - **Share on the production cap, shares by origin** (`export_share_basis: cap`, CSV
-  `data/fossil_export_shares_origin.csv`, user 2026-12-10; replaced the same day by the
+  `data/fossil_export_shares_origin.csv`, user 2026-12-10, file deleted; replaced the same day by the
   surplus basis below).
   With the production basis (default, runs before 2026-12-10) the share of the country's
   crude sold to the world market has no outlet in the model: the country produces only
@@ -863,7 +863,7 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   (GWh NCV) of each EU27 country × the partner's share in `nrg_ti_oil` (tonnes, per
   siec); production NO `nrg_bal_c` `PPRD`, GB DUKES 2026 table 1.1 primary oils × 0.95.
   Built by PATEX_PyPSA `scripts/build_export_shares_origin.py`. (A net-trade variant,
-  `data/fossil_export_shares_net.csv`, mixed product consignment into the numerator and
+  `data/fossil_export_shares_net.csv`, deleted, mixed product consignment into the numerator and
   was dropped the same day.) A run solved with the production basis can be moved to this
   limit without a new solve (`scripts/correct_export_share.py`: the extra production
   replaces the EU's world oil import on the same bus, at -0.1 EUR/MWh;

@@ -1,6 +1,0 @@
-# Share of a modelled non-PatEx country's oil production that may flow into the EU (import_limits.export_shares, export_share_basis: cap).
-# EU27 imports of crude oil + NGL by country of origin / the country's crude oil + NGL production, sum of 2023 and 2024.
-# Built by PATEX_PyPSA scripts/build_export_shares_origin.py from data/statistics_2025 (README.txt there); method: docs/energy.md, "GB / NO supply".
-country,fuel,share,years,source
-GB,oil,0.7167,2023-2024,Eurostat nrg_bal_c IMP O4100_TOT+O4200 x nrg_ti_oil partner (origin) shares (EU27) / DUKES 2026 table 1.1 primary oils x 0.95
-NO,oil,0.6965,2023-2024,Eurostat nrg_bal_c IMP O4100_TOT+O4200 x nrg_ti_oil partner (origin) shares (EU27) / Eurostat nrg_bal_c PPRD O4100_TOT+O4200

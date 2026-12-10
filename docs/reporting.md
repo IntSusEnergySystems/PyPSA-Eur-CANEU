@@ -144,6 +144,17 @@ imports have their own vectors). Statistics points: gas, oil, fossil fuels and g
 molecules (solid biomass, bioliquids, biogas) from the per-vector rows; none for
 hydrogen and electrofuels (no official statistic).
 
+The statistics year is the first point of each line of the chart (no separate marker),
+under the grey "statistics" band of the key-figures charts (user, 2026-12-10).
+
+**Direct electrification rate by sector** (key-figures page, user 2026-12-10; pypsa2html
+`indicators.electrification_rate`): electricity, EV charging included, over the sector's
+final energy without ambient heat (Eurostat's final energy has none: a heat pump counts
+by its electricity). Lines: buildings (residential and tertiary), transport (road and
+rail), industry (energy uses), agriculture, international aviation and shipping, all
+sectors; non-energy uses (feedstocks) left out. Statistics year from the final-energy
+matrix `indicator.fec_matrix` of the statistics file.
+
 First values (25 countries): net generation 2659 TWh (2025); natural gas 301 TWh produced,
 3301 TWh imported of which 1096 TWh from NO / GB (2025); oil 7139 TWh imported (2024);
 molecules self-sufficiency about 24 %.

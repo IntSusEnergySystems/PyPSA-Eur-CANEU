@@ -1249,13 +1249,20 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     ``import_limits.export_shares``: for each ``export_share`` constraint ("oil|NO",
     constant = share), the country's net flow into the EU-wide oil pool minus its own
     green liquids (``GREEN_LIQUIDS``, not limited) <= share x its oil production (its
-    located ``oil production`` generators). The rest of its production is sold outside
-    the model. Named ``GlobalConstraint-<name>`` (dual in ``mu``).
+    located ``oil production`` generators; ``export_share_basis: production``) or
+    <= share x its domestic oil cap of the horizon (``export_share_basis: cap``, the
+    ``domestic_limit`` constraint "oil|<country>"; production basis if it has none).
+    The rest of its production is sold outside the model. Named
+    ``GlobalConstraint-<name>`` (dual in ``mu``).
     """
     from scripts._import_limits_config import GREEN_LIQUIDS
     from scripts.prepare_sector_network import component_countries, pool_buses
 
     glcs = n.global_constraints[n.global_constraints.type == "export_share"]
+    cfg = n.config.get("import_limits", {}) if hasattr(n, "config") else {}
+    basis = cfg.get("export_share_basis", "production")
+    caps = n.global_constraints[n.global_constraints.type == "domestic_limit"]
+    caps = caps.set_index("carrier_attribute").constant
     w = n.snapshot_weightings.loc[sns, "generators"]
     buses = set(pool_buses(n, "oil"))
     gen_ct = component_countries(n, "Generator")
@@ -1268,7 +1275,13 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         if net is None or prod.empty:
             logger.info(f"{name}: no pool flow or production, constraint skipped")
             continue
-        lhs = net - glc.constant * (n.model["Generator-p"].loc[sns, prod] * w).sum()
+        cap = caps.get(f"{fuel}|{country}") if basis == "cap" else None
+        if basis == "cap" and cap is None:
+            logger.warning(f"{name}: no domestic oil cap for {country}, production basis")
+        if cap is not None:
+            lhs = net  # <= share x cap (constant), right-hand side below
+        else:
+            lhs = net - glc.constant * (n.model["Generator-p"].loc[sns, prod] * w).sum()
         green = n.generators.index[n.generators.carrier.isin(GREEN_LIQUIDS["Generator"])
                                    & n.generators.bus.isin(buses)
                                    & gen_ct.eq(country).values]
@@ -1283,7 +1296,10 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
             k = port[3:]
             coeff = n.links.loc[links, "efficiency" if k == "1" else f"efficiency{k}"]
             lhs = lhs - (n.model["Link-p"].loc[sns, links] * coeff * w).sum()
-        n.model.add_constraints(lhs <= 0, name=f"GlobalConstraint-{name}")
+        rhs = glc.constant * float(cap) if cap is not None else 0.0
+        n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
+        logger.info(f"{name}: net fossil oil flow <= {glc.constant:.3f} x "
+                    + (f"cap ({rhs / 1e6:.1f} TWh)" if cap is not None else "production"))
 
 
 def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:

@@ -1784,6 +1784,7 @@ import_limits:
   norway_gas_hub: false
   trade_outside_caps: []
   export_shares:
+  export_share_basis: production
   bio_imports: []
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#interconnection_limits_cf

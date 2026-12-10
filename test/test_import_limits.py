@@ -359,3 +359,27 @@ def test_export_share_limits_outside_oil_flowing_to_the_eu(tmp_path):
     n = solve(True)
     assert n.links_t.p0["GB0 0 Fischer-Tropsch"].sum() == pytest.approx(40.0)  # at capacity
     assert n.generators_t.p.sum()["GB EU oil production"] == pytest.approx(100.0)
+
+
+def test_export_share_on_the_production_cap(tmp_path):
+    """``export_share_basis: cap``: GB's net flow into the pool <= share x its domestic
+    oil cap (a constant), not x its production. Cap 80 MWh, share 0.5: net flow
+    <= 40, so production = its own 50 MWh + 40 = 90 (production basis: 100, where the
+    share of the rest had no outlet and the exports followed GB's own use)."""
+    from scripts.prepare_sector_network import add_export_share_limits
+    from scripts.solve_network import add_export_share_limits as solve_shares
+
+    pd.DataFrame({"country": ["GB"], "fuel": ["oil"], "share": [0.5]}
+                 ).to_csv(tmp_path / "shares.csv", index=False)
+    n = pool_network()
+    split_pooled_supply(n, ["GB"])
+    n.generators.loc["GB EU oil production", "marginal_cost"] = 1.0
+    add_export_share_limits(n, tmp_path / "shares.csv", ["GB"])
+    n.add("GlobalConstraint", "domestic limit oil GB", type="domestic_limit",
+          carrier_attribute="oil|GB", sense="<=", constant=80.0)
+    n.config = {"import_limits": {"export_share_basis": "cap"}}
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: solve_shares(n, sns))
+    p = n.generators_t.p.sum()
+    assert p["GB EU oil production"] == pytest.approx(90.0)
+    assert p["EU oil"] == pytest.approx(60.0)

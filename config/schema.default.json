@@ -3032,6 +3032,15 @@
           "default": null,
           "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
         },
+        "export_share_basis": {
+          "default": "production",
+          "description": "What `export_shares` multiplies. `production`: the country's oil production in the solution (then the share of its crude sold to the world market has no outlet in the model: the country produces only what it burns itself plus the share, so its exports follow its own oil use). `cap`: its domestic production cap of the horizon (`domestic limit oil <country>`): a fixed limit on the net flow, whatever it produces.",
+          "enum": [
+            "production",
+            "cap"
+          ],
+          "type": "string"
+        },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
           "items": {
@@ -17879,6 +17888,15 @@
           ],
           "default": null,
           "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
+        },
+        "export_share_basis": {
+          "default": "production",
+          "description": "What `export_shares` multiplies. `production`: the country's oil production in the solution (then the share of its crude sold to the world market has no outlet in the model: the country produces only what it burns itself plus the share, so its exports follow its own oil use). `cap`: its domestic production cap of the horizon (`domestic limit oil <country>`): a fixed limit on the net flow, whatever it produces.",
+          "enum": [
+            "production",
+            "cap"
+          ],
+          "type": "string"
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",

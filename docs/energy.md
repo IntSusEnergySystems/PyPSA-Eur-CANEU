@@ -2221,8 +2221,13 @@ inventory. Imports stay capped at PatEx's (`import_limits`).
   generators `solid biomass` + `unsustainable solid biomass`, `biogas` + `unsustainable
   biogas`, `unsustainable bioliquids` (bundle columns `<carrier> production` and
   `<carrier>`); logged by `prepare_sector_network.patex_bio_limits`;
-- the "unsustainable" amounts become upper bounds (`e_sum_min = 0`, global constraint
-  `<=`), PyPSA-Eur decides how much of today's production it keeps.
+- the "unsustainable" amounts (today's production × the retained share) are used in full,
+  as upstream (`e_sum_min = e_sum_max`, global constraint `==`):
+  `patex.unsustainable_bio_use: fixed` (default, user 2026-12-10). With
+  `upper_bound` (audit #7, runs from 2026-11-17 to 2026-12-10) they are upper bounds
+  (`e_sum_min = 0`, global constraint `<=`) and PyPSA-Eur decides how much it keeps.
+  With `self_sufficient` and `fixed`, a PatEx cap below the forced amount stops
+  `prepare_sector_network` with an error (the solve would be infeasible).
 
 Why:
 
@@ -2239,8 +2244,11 @@ Why:
   (residues only, no energy crops, no stemwood); PatEx's total binds where it is lower,
   so PatEx's scenario is never exceeded. Summed over the region because trade between
   modelled countries is allowed;
-- upper bound: PatEx sets what is served, PyPSA-Eur how; forcing today's production
-  into the 2030 system would impose uses PatEx may not have.
+- forced use (2026-12-10): as an upper bound (audit #7 rationale: PatEx sets what is
+  served, PyPSA-Eur how), the "unsustainable" part was not used in 2030 even after its
+  price was lowered, so 2030 dropped most of today's bioenergy at once, inconsistent with
+  the phase-out path (× 0.66 of today in 2030) and with the scenario's other figures
+  (user). Fixed use keeps upstream's trajectory; its cost no longer changes the amount.
 - not modelled: RED Art. 26 (food and feed crop fuels ≤ 7 % of transport energy, high
   ILUC to 0 % by 2030), ReFuelEU Aviation Art. 4(5) and FuelEU Maritime (crop fuels
   excluded or counted as fossil): crop-based liquids exist only as PyPSA-Eur's
@@ -2253,7 +2261,7 @@ Why:
 
 `patex.bioenergy: pypsa_potentials` (user, 2026-12-09; run overlay
 `…-pkl1203-hpt-tb-ens-oil.yaml`): as `self_sufficient` (no bio imports, "unsustainable"
-amounts as upper bounds) without the PatEx cap. Domestic supply = PyPSA-Eur's potentials:
+amounts per `patex.unsustainable_bio_use`) without the PatEx cap. Domestic supply = PyPSA-Eur's potentials:
 ENSPRESO `ENS_Med`, every residue class (agricultural waste, fuelwood residues,
 secondary forestry residues, sawdust, landscape care; manure and sewage sludge for
 biogas; municipal waste), no stemwood (`FuelwoodRW`, `C&P_RW`) and no energy crops.

@@ -7753,7 +7753,11 @@ BIO_SUPPLY = {
 
 
 def patex_bio_limits(
-    n: pypsa.Network, potentials_fn: str, supply_fn: str, fallback: list[str]
+    n: pypsa.Network,
+    potentials_fn: str,
+    supply_fn: str,
+    fallback: list[str],
+    fixed_unsustainable: bool = False,
 ) -> dict[str, float | None]:
     """
     PatEx soft-link, ``patex.bioenergy: self_sufficient`` (audit #7): cap on the
@@ -7763,6 +7767,9 @@ def patex_bio_limits(
     Cap = min(PyPSA-Eur potential of the region, PatEx domestic production + imports
     of the PatEx countries + PyPSA-Eur potential of the countries without PatEx data).
     With no bio imports into the region, PatEx's imports have to be produced inside it.
+    ``fixed_unsustainable`` (``patex.unsustainable_bio_use: fixed``): the forced
+    "unsustainable" amount must fit under the cap, else the solve would be infeasible:
+    ValueError.
     """
     pot = pd.read_csv(potentials_fn, index_col=0) / 1e6  # MWh/a per node → TWh/a
     country = pot.index.to_series().map(n.buses.country)
@@ -7771,6 +7778,12 @@ def patex_bio_limits(
     countries = sorted(set(country))
     patex = [c for c in countries if c not in set(fallback)]
     caps = {}
+    by_unsus = {
+        fuel: pot.reindex(
+            columns=[c for c in cols if c.startswith("unsustainable ")], fill_value=0.0
+        ).sum().sum()
+        for fuel, (cols, _) in BIO_SUPPLY.items()
+    }
     for fuel, (pot_cols, patex_cols) in BIO_SUPPLY.items():
         by_ct = pot.reindex(columns=pot_cols, fill_value=0.0).sum(axis=1).groupby(country).sum()
         missing = [c for c in patex_cols if c not in supply]
@@ -7790,6 +7803,14 @@ def patex_bio_limits(
             + (f"capped at {cap:.1f}" if cap < pypsa_total else "PyPSA-Eur's potential kept")
         )
         caps[fuel] = cap if cap < pypsa_total else None
+        forced = float(by_unsus.get(fuel, 0.0))
+        if fixed_unsustainable and caps[fuel] is not None and forced > cap + 1e-6:
+            raise ValueError(
+                f"Bioenergy {fuel}: forced 'unsustainable' use {forced:.1f} TWh/a exceeds "
+                f"the PatEx cap {cap:.1f} TWh/a (infeasible); use "
+                "patex.unsustainable_bio_use: upper_bound or patex.bioenergy: "
+                "pypsa_potentials"
+            )
     return caps
 
 
@@ -7797,7 +7818,9 @@ def relax_unsustainable_biomass(n: pypsa.Network) -> None:
     """
     PyPSA-Eur forces the use of its "unsustainable" biomass (today's production × the
     retained share): ``e_sum_min = e_sum_max`` per generator and, with faux biomass
-    transport, a ``==`` global constraint on the total. Made upper bounds (audit #7).
+    transport, a ``==`` global constraint on the total. Made upper bounds (audit #7),
+    only with ``patex.unsustainable_bio_use: upper_bound``; the default ``fixed`` keeps
+    upstream's forced use (user, 2026-12-10).
     """
     unsus = n.generators.carrier.str.startswith("unsustainable ")
     n.generators.loc[unsus, "e_sum_min"] = 0.0
@@ -8414,7 +8437,9 @@ def main(
         if patex["enable"] and patex["import_limits"] and (
             patex["bioenergy"] in ("self_sufficient", "pypsa_potentials")
         ):
-            # audit #7: no bio imports into the modelled region; no forced use.
+            # audit #7: no bio imports into the modelled region; "unsustainable"
+            # biomass forced (patex.unsustainable_bio_use: fixed, user 2026-12-10) or an
+            # upper bound (upper_bound, audit #7 until 2026-12-10).
             # self_sufficient: domestic supply <= min(PyPSA-Eur potential, PatEx
             # domestic + imports); pypsa_potentials (user, 2026-12-09): PyPSA-Eur's
             # potentials only (no PatEx cap)
@@ -8426,6 +8451,7 @@ def main(
                     inputs.biomass_potentials,
                     inputs.patex_supply,
                     patex["fallback_countries"],
+                    fixed_unsustainable=patex["unsustainable_bio_use"] == "fixed",
                 ).items():
                     if cap is not None:
                         limits["domestic"][fuel] = cap
@@ -8434,7 +8460,13 @@ def main(
                     "Bioenergy (patex.bioenergy: pypsa_potentials): no imports, domestic "
                     "supply = PyPSA-Eur's potentials (no PatEx cap)"
                 )
-            relax_unsustainable_biomass(n)
+            if patex["unsustainable_bio_use"] == "upper_bound":
+                relax_unsustainable_biomass(n)
+            else:
+                logger.info(
+                    "Unsustainable biomass (patex.unsustainable_bio_use: fixed): forced "
+                    "use of PyPSA-Eur's phased-out amounts kept"
+                )
         # fuels without an import cap (e.g. fossil: the CO2 cap decides; user,
         # 2026-12-03); their domestic caps stay
         uncapped = params.import_limits["uncapped_imports"]

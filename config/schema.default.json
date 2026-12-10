@@ -3942,11 +3942,20 @@
         },
         "bioenergy": {
           "default": "patex_imports",
-          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) as set by `unsustainable_bio_use`. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
           "enum": [
             "patex_imports",
             "self_sufficient",
             "pypsa_potentials"
+          ],
+          "type": "string"
+        },
+        "unsustainable_bio_use": {
+          "default": "fixed",
+          "description": "PyPSA-Eur's 'unsustainable' biomass (today's production x `biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream (`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to 2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
+          "enum": [
+            "fixed",
+            "upper_bound"
           ],
           "type": "string"
         },
@@ -18244,11 +18253,20 @@
         },
         "bioenergy": {
           "default": "patex_imports",
-          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) as set by `unsustainable_bio_use`. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
           "enum": [
             "patex_imports",
             "self_sufficient",
             "pypsa_potentials"
+          ],
+          "type": "string"
+        },
+        "unsustainable_bio_use": {
+          "default": "fixed",
+          "description": "PyPSA-Eur's 'unsustainable' biomass (today's production x `biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream (`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to 2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
+          "enum": [
+            "fixed",
+            "upper_bound"
           ],
           "type": "string"
         },

@@ -249,10 +249,19 @@ class PatexConfig(BaseModel):
         "modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + "
         "imports of the PatEx countries + PyPSA-Eur's potential of the other countries); "
         "PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) "
-        "becomes an upper bound instead of a forced use. `pypsa_potentials` (user, "
+        "as set by `unsustainable_bio_use`. `pypsa_potentials` (user, "
         "2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = "
         "PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or "
         "energy crops) plus the phased-out 'unsustainable' part.",
+    )
+    unsustainable_bio_use: Literal["fixed", "upper_bound"] = Field(
+        "fixed",
+        description="PyPSA-Eur's 'unsustainable' biomass (today's production x "
+        "`biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` "
+        "or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream "
+        "(`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's "
+        "bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to "
+        "2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
     )
     bio_phaseout_base_year: int | None = Field(
         None,

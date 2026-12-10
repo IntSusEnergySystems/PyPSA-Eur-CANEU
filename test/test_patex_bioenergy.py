@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""Bioenergy self-sufficiency (patex.bioenergy: self_sufficient, audit #7)."""
+"""Bioenergy self-sufficiency (patex.bioenergy: self_sufficient, audit #7) and
+patex.unsustainable_bio_use."""
 
 import pandas as pd
 import pypsa
@@ -53,3 +54,14 @@ def test_relax_unsustainable(tmp_path):
     assert n.generators.at["BE0 0 unsustainable biogas", "e_sum_min"] == 0.0
     assert n.generators.at["BE0 0 unsustainable biogas", "e_sum_max"] == 5.0
     assert n.global_constraints.at["unsustainable biomass limit", "sense"] == "<="
+
+
+def test_fixed_unsustainable_fits_under_cap(tmp_path):
+    # patex.unsustainable_bio_use: fixed; solid: forced 5 <= cap 30, bioliquids: 2 > 1.5
+    pot, supply = files(tmp_path)
+    import pytest
+
+    with pytest.raises(ValueError, match="bioliquids"):
+        patex_bio_limits(network(), pot, supply, ["GB"], fixed_unsustainable=True)
+    caps = patex_bio_limits(network(), pot, supply, ["GB"], fixed_unsustainable=False)
+    assert caps["bioliquids"] == 1.5

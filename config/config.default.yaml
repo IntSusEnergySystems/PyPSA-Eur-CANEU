@@ -1866,6 +1866,7 @@ patex:
   import_limits: true
   fallback_import_caps: eu_per_capita
   bioenergy: patex_imports
+  unsustainable_bio_use: fixed
   bio_phaseout_base_year:
   biogas_costs: technology_data
   inventory_product_carbon: false

@@ -7450,6 +7450,17 @@ def add_boundary_tie_break(n: pypsa.Network, outside: list[str], penalty: float)
     logger.info(f"transit tie-break {penalty} EUR/MWh on {int(cross.sum())} pipelines")
 
 
+def import_prices_for(fn: str, year: int) -> dict[str, float]:
+    """``import_limits.import_prices``: carrier -> price [EUR/MWh] of the horizon
+    ``year``, linear between the years of ``fn`` (carrier, year, price), flat outside."""
+    df = pd.read_csv(fn, comment="#")
+    out = {}
+    for carrier, g in df.groupby("carrier"):
+        g = g.sort_values("year")
+        out[carrier] = float(np.interp(year, g.year.astype(float), g.price.astype(float)))
+    return out
+
+
 def add_export_share_limits(n: pypsa.Network, fn: str, outside: list[str]) -> None:
     """One ``GlobalConstraint`` of type ``export_share`` per country of ``outside`` with
     a row in ``fn`` (``import_limits.export_shares``); ``constant`` = the share,
@@ -8408,6 +8419,11 @@ def main(
         )
 
     if options["imports"]["enable"]:
+        if params.import_limits["enable"] and inputs.get("import_prices"):
+            prices = import_prices_for(inputs.import_prices, investment_year)
+            logger.info(f"import_limits.import_prices ({investment_year}): {prices}")
+            options = {**options, "imports": {**options["imports"],
+                       "price": {**options["imports"]["price"], **prices}}}
         add_import_options(n, costs, options, spatial, gas_input_nodes)
 
     if params.import_limits["enable"]:

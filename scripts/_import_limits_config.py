@@ -183,6 +183,13 @@ class ImportLimitsConfig(BaseModel):
         "import cap; imports from outside the model still do. For fuels made in the "
         "model (H2, methanol, NH3). The flows stay in the reports.",
     )
+    import_prices: str | None = Field(
+        None,
+        description="CSV (carrier, year, price [EUR/MWh in the currency year of the cost "
+        "data], source): prices of the world-market imports of `sector.imports` per "
+        "horizon (linear between the years given, flat outside), replacing "
+        "`sector.imports.price` for the carriers listed (e.g. H2, NH3, methanol).",
+    )
     export_shares: str | None = Field(
         None,
         description="CSV (country, fuel, share): a modelled non-PatEx country's net "

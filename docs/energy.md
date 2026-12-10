@@ -885,6 +885,37 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   moves a solved run to these limits. Why not by origin: crude by origin counts who sells
   a barrel, not who frees it; the model's flows had to be relabelled to match it.
 
+### World-market import prices (2026-12-10)
+
+Option `import_limits.import_prices` (CSV `data/import_prices.csv`, on in
+`config.patex.yaml`; user, 2026-12-10): the prices of PyPSA-Eur's world-market imports
+(`sector.imports`) per horizon, linear between the years given, instead of upstream's flat
+`sector.imports.price` (H2 74, NH3 97, methanol 121 EUR/MWh, no source given). Values:
+Hampp, Düren, Brown (2023), *Import options for chemical energy carriers from renewable
+sources to Germany*, PLOS ONE 18(2) e0281380, S7 Table (levelised cost of energy delivered
+to Germany, EUR/MWh LHV), **10 % p.a. WACC**: the paper's reference case, after IRENA's
+10 % for non-OECD countries; 5 % is its optimistic sensitivity, and would finance an
+exporter's plant more cheaply than PyPSA-Eur's 7 % for plants in Europe. **H2 by pipeline
+from Morocco** (user); **NH3 and methanol by ship from the cheapest exporter** of the
+table (Argentina; Saudi Arabia for methanol in 2050). The paper's costs are EUR2015 (its
+cost inputs); technology-data v0.15.0 gives monetary values in EUR2025, so × 1.2876 (euro
+area HICP, Eurostat `prc_hicp_aind` CP00 EA20, 2025 / 2015 = 128.76 / 100.00).
+
+| EUR2025/MWh | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco) | 115.4 | 90.6 | 77.5 |
+| NH3 (ship) | 122.2 | 102.4 | 89.9 |
+| methanol (ship) | 168.5 | 140.7 | 120.8 |
+
+Other sources checked (copies in `data/import_prices/`, README there): Fraunhofer HYPAT
+final report 2024, hydrogen imports to Europe 3.5-6.5 EUR/kg in 2030, 2.5-3.5 (elsewhere in
+the report 2.5-4.5) EUR/kg in 2050 (a high case); European Hydrogen Backbone 2022, North
+Africa corridor production 2.1-3.8 EUR/kg in 2030, 1.4-2.8 in 2040; IRENA Innovation
+Outlooks: renewable ammonia USD 475-950/t in 2030, 310-610 in 2050 (production, shipping
++45-100 USD/t), e-methanol USD 410-750/t in 2030, 250-630 in 2050 (production, Table 24).
+Overlay `…-ens-oil-sur-imp`: H2 and NH3 imports without PatEx's cap
+(`uncapped_imports`).
+
 ### Domestic oil depletion (2026-12-09)
 
 Option: `import_limits.production_projections` as a list, with

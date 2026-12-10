@@ -3020,6 +3020,18 @@
           },
           "type": "array"
         },
+        "import_prices": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (carrier, year, price [EUR/MWh in the currency year of the cost data], source): prices of the world-market imports of `sector.imports` per horizon (linear between the years given, flat outside), replacing `sector.imports.price` for the carriers listed (e.g. H2, NH3, methanol)."
+        },
         "export_shares": {
           "anyOf": [
             {
@@ -17886,6 +17898,18 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "import_prices": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (carrier, year, price [EUR/MWh in the currency year of the cost data], source): prices of the world-market imports of `sector.imports` per horizon (linear between the years given, flat outside), replacing `sector.imports.price` for the carriers listed (e.g. H2, NH3, methanol)."
         },
         "export_shares": {
           "anyOf": [

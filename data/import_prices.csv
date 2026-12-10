@@ -1,0 +1,19 @@
+# World-market import prices per horizon (import_limits.import_prices), EUR2025/MWh LHV
+# delivered (to Germany in the source). Hampp J., Dueren M., Brown T. (2023), "Import options
+# for chemical energy carriers from renewable sources to Germany", PLOS ONE 18(2): e0281380,
+# S7 Table (Table 5, LCoE), 10 % p.a. WACC (the paper's reference case, after IRENA's 10 % for
+# non-OECD countries); H2 by pipeline from Morocco (MA, user 2026-12-10); NH3 and methanol by
+# ship from the cheapest exporter of the table (AR: Argentina, SA: Saudi Arabia).
+# EUR2015 (the paper's cost inputs) -> EUR2025 (technology-data v0.15.0 monetary values) with
+# the euro-area HICP, Eurostat prc_hicp_aind CP00 EA20 annual average: 128.76 / 100.00.
+# Copies of the sources: data/import_prices/ (README.txt). Method: docs/energy.md.
+carrier,year,price,price_eur2015,exporter,chain
+H2,2030,115.39,89.62,MA,pipeline-h2
+H2,2040,90.61,70.37,MA,pipeline-h2
+H2,2050,77.47,60.17,MA,pipeline-h2
+NH3,2030,122.18,94.89,AR,shipping-lnh3
+NH3,2040,102.38,79.51,AR,shipping-lnh3
+NH3,2050,89.93,69.84,AR,shipping-lnh3
+methanol,2030,168.51,130.87,AR,shipping-meoh
+methanol,2040,140.68,109.26,AR,shipping-meoh
+methanol,2050,120.78,93.8,SA,shipping-meoh

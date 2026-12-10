@@ -168,6 +168,14 @@ def get_compose_inputs(w):
             and cfg["import_limits"]["production_projections"]
             else []
         ),
+        # world-market import prices per horizon (sector.imports)
+        import_prices=(
+            cfg["import_limits"]["import_prices"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["import_limits"]["import_prices"]
+            else []
+        ),
         # share of GB / NO oil production that may flow into the EU
         export_shares=(
             cfg["import_limits"]["export_shares"]

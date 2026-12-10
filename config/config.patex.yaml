@@ -208,6 +208,10 @@ import_limits:
   # docs/energy.md "Share of GB / NO oil").
   export_shares: data/fossil_export_shares_destination.csv
   export_share_basis: surplus
+  # World-market import prices per horizon (sector.imports), EUR2025/MWh: Hampp et al.
+  # 2023 (PLOS ONE), 10 % WACC, H2 by pipeline from Morocco, NH3 / methanol by ship from
+  # the cheapest exporter (user, 2026-12-10; docs/energy.md "World-market import prices").
+  import_prices: data/import_prices.csv
 
 # Network costs (user, 2026-11-10; method and sources: fork docs/energy.md "Network
 # costs"). Regulated network assets (distribution, transmission, offshore wind grid

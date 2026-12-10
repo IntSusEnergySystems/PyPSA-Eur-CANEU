@@ -1,0 +1,12 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil-sur.yaml with
+# hydrogen and ammonia imports from the world market without a cap (user, 2026-12-10):
+# PatEx's import caps on H2 and NH3 dropped in every region (EU, GB, NO, CH); the
+# import prices per horizon (config.patex.yaml `import_limits.import_prices`, Hampp et al.
+# 2023) and the entry capacities (H2: the gas pipeline entry points) still apply.
+# Methanol stays capped. Add after ...-ens-oil-sur.yaml (before the cluster sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-imp
+
+import_limits:
+  uncapped_imports: [gas, oil, coal, H2, NH3]

@@ -1783,6 +1783,7 @@ import_limits:
   production_projections:
   norway_gas_hub: false
   trade_outside_caps: []
+  import_prices:
   export_shares:
   export_share_basis: production
   bio_imports: []

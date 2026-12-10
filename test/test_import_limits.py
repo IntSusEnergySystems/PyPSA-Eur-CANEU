@@ -407,3 +407,14 @@ def test_export_share_on_the_surplus(tmp_path):
     assert p["GB EU oil production"] == pytest.approx(65.0)
     # world oil, EU's or GB's copy (same price): the rest of the 150 MWh demand
     assert p["EU oil"] + p["GB EU oil"] == pytest.approx(85.0)
+
+
+def test_import_prices_per_horizon(tmp_path):
+    """``import_limits.import_prices``: linear between the years given, flat outside."""
+    from scripts.prepare_sector_network import import_prices_for
+
+    pd.DataFrame({"carrier": ["H2", "H2", "NH3"], "year": [2030, 2040, 2030],
+                  "price": [100.0, 80.0, 120.0]}).to_csv(tmp_path / "p.csv", index=False)
+    assert import_prices_for(tmp_path / "p.csv", 2035) == {"H2": 90.0, "NH3": 120.0}
+    assert import_prices_for(tmp_path / "p.csv", 2050)["H2"] == 80.0
+    assert import_prices_for(tmp_path / "p.csv", 2025)["H2"] == 100.0

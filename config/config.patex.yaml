@@ -203,10 +203,11 @@ import_limits:
   # flows stay in the reports (imports and self-sufficiency).
   trade_outside_caps: [H2, methanol, NH3]
   # Share of GB / NO oil that may flow into the EU, held constant (user, 2026-12-03):
-  # net EU27 oil trade with the country / its production, 2023-2024 (user, 2026-12-10),
-  # times its production cap of the horizon (not its production in the solution, which
-  # tied its exports to its own oil use; docs/energy.md "Share of GB / NO oil").
-  export_shares: data/fossil_export_shares_net.csv
+  # EU27 imports of their crude + NGL by country of origin / their crude + NGL
+  # production, 2023-2024 (user, 2026-12-10), times their production cap of the horizon
+  # (not their production in the solution, which tied their exports to their own oil
+  # use; docs/energy.md "Share of GB / NO oil").
+  export_shares: data/fossil_export_shares_origin.csv
   export_share_basis: cap
 
 # Network costs (user, 2026-11-10; method and sources: fork docs/energy.md "Network

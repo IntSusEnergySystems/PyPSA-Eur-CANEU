@@ -843,25 +843,30 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   UK imports by partner after 2020). Gas: no share (nearly all exports go to modelled
   countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
   oil <ct>` (dual in `mu`).
-- **Share on the production cap, net shares** (`export_share_basis: cap`, CSV
-  `data/fossil_export_shares_net.csv`, user 2026-12-10; on in `config.patex.yaml`). With
-  the production basis (default, runs before 2026-12-10) the share of the country's crude
-  sold to the world market has no outlet in the model: the country produces only its own
-  oil use / (1 - share), so its exports follow its own oil use (-ens-oil 2030: Norway
-  produced 325 of its 951 TWh cap and sent 239 TWh to the EU, against ~790 TWh/a net in
-  2023-2024). With `cap` the net flow is limited by share × the horizon's domestic cap
-  (`domestic limit oil <ct>`), a constant: Norway sells up to that, at the discounted
-  production price, whatever its own use. The shares are net, as the constraint: (EU27
-  oil imports from the country - EU27 oil exports to it, crude + products,
-  `O4000XBIO`, Eurostat `nrg_bal_c` split with the `nrg_ti_oil` / `nrg_te_oil` partner
-  shares) / its oil production (NO `nrg_bal_c` `PPRD`; GB DUKES 2026 table 1.1 primary
-  oils × 0.95), sum of 2023 and 2024: **NO 0.694, GB 0.672** (gross crude shares 0.735 and
-  0.771: for GB the EU sends back about 45 % of what it buys from it, as products). GB
-  produces less than it uses in the model and stays a net importer: its cap does not bind.
-  Built by PATEX_PyPSA `scripts/build_export_shares_net.py`. A run solved with the
-  production basis can be moved to this limit without a new solve
-  (`scripts/correct_export_share.py`: the extra production replaces the EU's world oil
-  import on the same bus, at -0.1 EUR/MWh; `n.meta["export_share_correction"]`).
+- **Share on the production cap, shares by origin** (`export_share_basis: cap`, CSV
+  `data/fossil_export_shares_origin.csv`, user 2026-12-10; on in `config.patex.yaml`).
+  With the production basis (default, runs before 2026-12-10) the share of the country's
+  crude sold to the world market has no outlet in the model: the country produces only
+  its own oil use / (1 - share), so its exports follow its own oil use (-ens-oil 2030:
+  Norway produced 325 of its 951 TWh cap and sent 239 TWh to the EU). With `cap` the net
+  flow is limited by share × the horizon's domestic cap (`domestic limit oil <ct>`), a
+  constant: Norway sells up to that, at the discounted production price, whatever its own
+  use. **Share = EU27 imports of the country's crude oil and NGL by country of origin /
+  its crude oil and NGL production**, sum of 2023 and 2024: **NO 0.697, GB 0.717**. Why
+  by origin: the joint IEA / Eurostat oil questionnaire records crude oil and NGL by
+  country of origin and refined products by country of consignment (refining and
+  re-export hubs such as GB and CH); crude by origin is the one standard measure of "oil
+  produced in the country that reaches the EU". The same definition is used in the
+  report's statistics column and in its attribution of the model's flows (fork
+  `docs/reporting.md`). Data: Eurostat `nrg_bal_c` imports of `O4100_TOT` and `O4200`
+  (GWh NCV) of each EU27 country × the partner's share in `nrg_ti_oil` (tonnes, per
+  siec); production NO `nrg_bal_c` `PPRD`, GB DUKES 2026 table 1.1 primary oils × 0.95.
+  Built by PATEX_PyPSA `scripts/build_export_shares_origin.py`. (A net-trade variant,
+  `data/fossil_export_shares_net.csv`, mixed product consignment into the numerator and
+  was dropped the same day.) A run solved with the production basis can be moved to this
+  limit without a new solve (`scripts/correct_export_share.py`: the extra production
+  replaces the EU's world oil import on the same bus, at -0.1 EUR/MWh;
+  `n.meta["export_share_correction"]`).
 
 ### Domestic oil depletion (2026-12-09)
 

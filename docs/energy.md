@@ -2368,11 +2368,15 @@ best feedstock 45-60, small plants 90-130.
 (25.2 EUR/MWh, JRC ENSPRESO cost of `MINBIOGAS1`; the potential is manure and sewage
 sludge); digester ("biogas", "biogas CC") and upgrading investment, fixed O&M, VOM and
 lifetime from the DEA *Technology Data – Renewable fuels* data sheets v0015 (sheets
-"81 Biogas, Basic Plant, small" and "91 Upgrading Biogas, small", central values, 2020
-EUR as published, linear between the DEA years): digester 1,032 / 898 / 867 EUR/kW
-(2025 / 2030 / 2040), FOM 7.78 %/a; upgrading 193 / 151 / 128 EUR/kW, FOM 17.0 %/a,
-VOM 4.2 / 3.2 / 2.9 EUR/MWh. Result ~51 EUR/MWh of biomethane in 2030 (7 %, 20 y, full
-load), within ACER's range. Not changed: the CO2 credit of the captured or vented
+"81 Biogas, Basic Plant, small" and "91 Upgrading Biogas, small", central values, linear between the DEA years; published
+in EUR2020, converted to EUR2025, the currency year of technology-data v0.15.0, with the
+euro-area HICP: × 1.2257, Eurostat `prc_hicp_aind` CP00 EA20, 128.76 / 105.05; user,
+2026-12-10; runs before -ens-oil-sur-imp used the EUR2020 values): digester 1,265 / 1,101
+/ 1,063 EUR/kW (2025 / 2030 / 2040; EUR2020 1,032 / 898 / 867), FOM 7.78 %/a; upgrading
+237 / 184 / 157 EUR/kW, FOM 17.0 %/a, VOM 5.1 / 4.0 / 3.5 EUR/MWh. The manure feedstock
+(technology-data "biogas manure", 25.2 EUR/MWh) is already EUR2025. Result ~56 EUR/MWh
+of biomethane in 2030 (7 %, 20 y, full load; ~51 with the EUR2020 values), within
+ACER's range. Not changed: the CO2 credit of the captured or vented
 biogenic CO2, the biogas potential.
 
 ## Countries outside PatEx (2026-11-12)

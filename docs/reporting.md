@@ -31,7 +31,7 @@ licence of each file).
 | Key-figures PV and wind panels: extrapolation lines (`trend.capacity`, MW/year) | least-squares slope of Ember's installed capacity (global file, `Capacity (GW)`, Solar and Wind) over 2021-2025, per country, summed into the groups | 2021-2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
-| EU imports and self-sufficiency (`supply.region`, node EU) | electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*` | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
+| EU imports and self-sufficiency (`supply.region`, nodes EU and Europe) | GB DUKES 2026 tables 1.1 and 6.1, CH BFE Gesamtenergiestatistik (node Europe, split by partner with mirror statistics); electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*` | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
@@ -124,6 +124,27 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   fuels incl. lignite; solid biomass = `R5110-5150_W6000RI`.
 - **Biogas**: production only (`R5300`); no partner statistic, hardly traded.
   **Electrolytic H2**: no official statistic (shown as nothing).
+- **Whole modelled area (node `Europe`)** (user, 2026-12-10): the same rows for every
+  country of the run (EU + GB, NO, CH; no modelled region outside it), drawn next to the
+  EU region in the chart and the summary table (`supply_regions: [EU, Europe]`). GB
+  (Eurostat stopped its balances in 2020) and CH (not in `nrg_bal_c`) come from their
+  national balances: GB DESNZ DUKES 2026 tables 1.1 (oil = primary oils + petroleum
+  products, coal = coal + manufactured fuels; 2024; gas and electricity 2025; ktoe GCV,
+  x 0.95, gas x 0.9) and 6.1 (2024: solid biomass = wood, waste wood, plant and animal
+  biomass; biogas = anaerobic digestion, sewage and landfill gas; bioliquids = liquid
+  biofuels; renewable and non-renewable waste left out, as municipal waste); CH BFE
+  Gesamtenergiestatistik (`ogd115_gest_bilanz`: oil = crude + products, gas, coal, solid
+  biomass = wood; bioliquids = imports and exports of "other renewables", whose production
+  is mostly ambient and solar heat; Swiss biogas therefore missing, about 1 TWh).
+  Electricity generation: DUKES thermal output + wind, solar, hydro; BFE output of hydro,
+  nuclear, thermal and other renewable plants (both gross, unlike Eurostat's net figure:
+  a few % of these two countries). **Partners (mirror statistics)**: the two countries
+  report no partner table to Eurostat, so their trade with the region is what the
+  reporting countries declare with partner `UK` / `CH` (energy of the reporter's flow x
+  the partner's share in its partner table; gas: monthly TJ GCV); the rest of their
+  national total is trade with the world. Electricity: every GB and CH interconnector
+  links a modelled country (the mirror misses some flows, e.g. Germany reports no trade
+  with CH), so none of their electricity trade counts as outside the model.
 - **Exports to non-modelled countries**: the model has no exports to the rest of the
   world, the statistics do (oil products, re-exported LNG, gas to the Energy Community).
   They get their own row (statistics only) and are deducted in the statistics'

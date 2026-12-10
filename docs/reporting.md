@@ -145,6 +145,18 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   national total is trade with the world. Electricity: every GB and CH interconnector
   links a modelled country (the mirror misses some flows, e.g. Germany reports no trade
   with CH), so none of their electricity trade counts as outside the model.
+- **Oil and coal: net flow per partner** (user, 2026-12-10). The model has one EU-wide
+  oil market and one coal market: it sees only each outside country's net annual flow
+  into it (pypsa2html `pool_net`), never crude going in and products coming back. The
+  statistics follow: per modelled partner, net = EU imports from it - EU exports to it;
+  the positive parts are "imports from modelled regions", the negative parts "exports to
+  modelled regions" (2024 oil: NO +792, GB +248, CH -56 TWh, instead of 1324 TWh gross
+  imports and 340 gross exports). GB and CH are refining and trading hubs (GB sells North
+  Sea crude to EU refineries and imports other crude and products; CH buys products
+  refined in the EU): in a model with one market their trade is world oil they import
+  for themselves, so the model shows no flow for them; Norway's flow is the comparable
+  one. Self-sufficiency is unchanged (net imports are the same). Gas stays gross
+  (pipeline inflow in the model too); electricity and bio as before.
 - **Exports to non-modelled countries**: the model has no exports to the rest of the
   world, the statistics do (oil products, re-exported LNG, gas to the Energy Community).
   They get their own row (statistics only) and are deducted in the statistics'

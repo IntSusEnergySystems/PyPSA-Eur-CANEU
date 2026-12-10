@@ -190,14 +190,18 @@ class ImportLimitsConfig(BaseModel):
         "liquids) <= share x its oil production; the rest of its production goes to the "
         "world market. Only `oil` (gas exports stay within the modelled countries).",
     )
-    export_share_basis: Literal["production", "cap"] = Field(
+    export_share_basis: Literal["production", "cap", "surplus"] = Field(
         "production",
         description="What `export_shares` multiplies. `production`: the country's oil "
         "production in the solution (then the share of its crude sold to the world "
         "market has no outlet in the model: the country produces only what it burns "
         "itself plus the share, so its exports follow its own oil use). `cap`: its "
         "domestic production cap of the horizon (`domestic limit oil <country>`): a "
-        "fixed limit on the net flow, whatever it produces.",
+        "fixed limit on the net flow, whatever it produces. `surplus`: its potential "
+        "surplus, cap - its own fossil oil use (net flow <= share x (cap - own use), "
+        "written as a limit on its production so that a net importer is not forced to "
+        "draw from the pool), plus the `cap` limit; the share is then the part of the "
+        "country's oil exports that goes to the EU.",
     )
     bio_imports: list[str] = Field(
         default_factory=list,

@@ -145,25 +145,26 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   national total is trade with the world. Electricity: every GB and CH interconnector
   links a modelled country (the mirror misses some flows, e.g. Germany reports no trade
   with CH), so none of their electricity trade counts as outside the model.
-- **Oil (and coal) from modelled regions: by country of origin, in the statistics and
-  in the model** (user, 2026-12-10). The joint IEA / Eurostat oil questionnaire records
-  crude oil and NGL by country of origin and refined products by country of consignment
-  (refining and re-export hubs: GB, CH); crude by origin is the one standard measure of
-  "oil produced in a country that reaches another". *Statistics* (`_market_rule`):
-  imports from modelled regions = the region's imports of crude oil + NGL (`O4100_TOT`,
-  `O4200`; coal `C0000X0350-0370`) produced in the modelled countries outside it
-  (Eurostat `nrg_bal_c` imports × the partner's share in `nrg_ti_oil` / `nrg_ti_sff`);
-  the rest of the region's net imports comes from outside the model; exports to modelled
-  and non-modelled countries are netted out (one market, yearly net quantities in the
-  model). EU 2024: NO 797, GB 251 TWh -> 1047; world 4614. *Model* (pypsa2html
-  `SupplyBalance.origin_extra`): on the single oil bus, which barrel goes where is not
-  defined (the tie-break makes each country burn its own production first); a country
-  with an `export_share` constraint is counted as sending max(physical net flow, share ×
-  its oil production) to the EU, the oil it burns instead coming from its own world
-  imports (EU world imports - x, the country's + x; the attributed crude is fossil).
-  -ens-oil 2030: NO 663 (physical, at its limit 0.697 × 951) + GB 169 (0.717 × 235) =
-  831 TWh. Totals and self-sufficiency are unchanged. The page shows a bullet on this
-  (`_market_rule_note`, when the statistics source says "market rule"). Gas needs no
+- **Oil (and coal) from modelled regions: their surplus, in the statistics and in the
+  model (security view)** (user, 2026-12-10). The model has one EU-wide oil market and
+  yearly net quantities: a modelled country outside the region covers its own use first
+  (own production, then its own world imports, the tie-break) and only its surplus flows
+  into the region. *Model*: the physical net annual flow of each outside country into the
+  pool (`SupplyBalance.pool_net`); for oil limited to f × (production cap - own fossil
+  use), f = the share of the country's oil exports going to the EU (`export_share_basis:
+  surplus`, `docs/energy.md`). *Statistics* (`_market_rule`): imports from modelled
+  regions = sum over the modelled countries outside the region of surplus (net exports of
+  oil / coal with every partner, 2024, 0 for a net importer; national balances for GB
+  and CH) × the share of its exports going to the region (`export_share_to`, 2024: own
+  `nrg_te_*` declarations for NO, mirror for GB and CH); the rest of the region's net
+  imports comes from outside the model; exports to modelled and non-modelled countries
+  are netted out. EU 2024: NO 1031 × 0.712 = 734 TWh, GB and CH net importers: 0; world
+  4928. A net importer that ships crude to the EU (GB) supplies nothing: that crude is
+  replaced by its own world imports, so the EU depends on the world market. Crude by
+  country of origin (the IEA / Eurostat recording of crude) was tried the same day and
+  dropped: it counts who sells a barrel, not who frees it, and needed relabelling the
+  model's flows. Totals and self-sufficiency are unchanged. The page shows a bullet on
+  this (`_market_rule_note`, when the statistics source says "market rule"). Gas needs no
   such rule: Eurostat's gas partners are mostly the border crossed (2025: the EU
   "imports" 84 TWh from CH, transit DE -> CH -> IT; DK 91 TWh from NO, Baltic Pipe to
   PL), as the model's gross pipeline inflow; electricity: physical border flows in both.

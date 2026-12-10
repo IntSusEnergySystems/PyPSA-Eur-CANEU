@@ -844,7 +844,8 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
   oil <ct>` (dual in `mu`).
 - **Share on the production cap, shares by origin** (`export_share_basis: cap`, CSV
-  `data/fossil_export_shares_origin.csv`, user 2026-12-10; on in `config.patex.yaml`).
+  `data/fossil_export_shares_origin.csv`, user 2026-12-10; replaced the same day by the
+  surplus basis below).
   With the production basis (default, runs before 2026-12-10) the share of the country's
   crude sold to the world market has no outlet in the model: the country produces only
   its own oil use / (1 - share), so its exports follow its own oil use (-ens-oil 2030:
@@ -867,6 +868,22 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   limit without a new solve (`scripts/correct_export_share.py`: the extra production
   replaces the EU's world oil import on the same bus, at -0.1 EUR/MWh;
   `n.meta["export_share_correction"]`).
+- **Share on the surplus, shares by destination** (`export_share_basis: surplus`, CSV
+  `data/fossil_export_shares_destination.csv`, user 2026-12-10; on in
+  `config.patex.yaml`). Security view: what a country sends to the EU is its surplus, not
+  the barrels it ships (a net importer shipping crude to the EU replaces it with its own
+  world imports). Net fossil flow <= f × (cap - D), D its own fossil oil use, **f = the
+  country's oil exports going to the EU27 / its total oil exports** (crude and products,
+  2023 + 2024): **NO 0.727** (its own `nrg_te_oil` declarations, tonnes), **GB 0.829**
+  (mirror: EU27 `nrg_bal_c` imports x GB's share in their `nrg_ti_oil` / DUKES 2026
+  table 1.1 exports of primary oils and petroleum products). Written on production,
+  f P - (1 - f) W + (1 - f) net <= f cap (P production, W its located world-market
+  copies), so that a net importer (D > cap: GB) is not forced to draw from the pool; the
+  `cap` limit (net <= f cap) stays and bounds re-exports of W. The report's statistics
+  apply the same rule (surplus × this share, 2024; `docs/reporting.md`). Built by
+  PATEX_PyPSA `scripts/build_export_shares_destination.py`; `correct_export_share.py`
+  moves a solved run to these limits. Why not by origin: crude by origin counts who sells
+  a barrel, not who frees it; the model's flows had to be relabelled to match it.
 
 ### Domestic oil depletion (2026-12-09)
 

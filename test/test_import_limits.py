@@ -383,3 +383,27 @@ def test_export_share_on_the_production_cap(tmp_path):
     p = n.generators_t.p.sum()
     assert p["GB EU oil production"] == pytest.approx(90.0)
     assert p["EU oil"] == pytest.approx(60.0)
+
+
+def test_export_share_on_the_surplus(tmp_path):
+    """``export_share_basis: surplus``: GB's net flow into the pool <= share x (its
+    domestic oil cap - its own oil use). Cap 80, own use 50, share 0.5: net flow <= 15,
+    so production = 65, 85 from the world market (cap basis: 90 and 60)."""
+    from scripts.prepare_sector_network import add_export_share_limits
+    from scripts.solve_network import add_export_share_limits as solve_shares
+
+    pd.DataFrame({"country": ["GB"], "fuel": ["oil"], "share": [0.5]}
+                 ).to_csv(tmp_path / "shares.csv", index=False)
+    n = pool_network()
+    split_pooled_supply(n, ["GB"])
+    n.generators.loc["GB EU oil production", "marginal_cost"] = 1.0
+    add_export_share_limits(n, tmp_path / "shares.csv", ["GB"])
+    n.add("GlobalConstraint", "domestic limit oil GB", type="domestic_limit",
+          carrier_attribute="oil|GB", sense="<=", constant=80.0)
+    n.config = {"import_limits": {"export_share_basis": "surplus"}}
+    n.optimize(solver_name="highs", include_objective_constant=False,
+               extra_functionality=lambda n, sns: solve_shares(n, sns))
+    p = n.generators_t.p.sum()
+    assert p["GB EU oil production"] == pytest.approx(65.0)
+    # world oil, EU's or GB's copy (same price): the rest of the 150 MWh demand
+    assert p["EU oil"] + p["GB EU oil"] == pytest.approx(85.0)

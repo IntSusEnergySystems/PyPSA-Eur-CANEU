@@ -1247,13 +1247,23 @@ def pool_net_flow(n: pypsa.Network, sns: pd.DatetimeIndex, pool: str, country: s
 def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     """
     ``import_limits.export_shares``: for each ``export_share`` constraint ("oil|NO",
-    constant = share), the country's net flow into the EU-wide oil pool minus its own
-    green liquids (``GREEN_LIQUIDS``, not limited) <= share x its oil production (its
-    located ``oil production`` generators; ``export_share_basis: production``) or
-    <= share x its domestic oil cap of the horizon (``export_share_basis: cap``, the
-    ``domestic_limit`` constraint "oil|<country>"; production basis if it has none).
+    constant = share f), the country's net flow into the EU-wide oil pool minus its own
+    green liquids (``GREEN_LIQUIDS``, not limited), "net fossil flow", is limited
+    (``export_share_basis``):
+
+    - ``production``: <= f x its oil production (its located ``oil production``
+      generators);
+    - ``cap``: <= f x its domestic oil cap of the horizon (the ``domestic_limit``
+      constraint "oil|<country>"; production basis if it has none);
+    - ``surplus``: the ``cap`` limit and <= f x (cap - D), D its own fossil oil use
+      (its located fossil supply P + W, production and its world-market copies, minus
+      its net fossil flow). Written on production, P <= f cap + (1 - f) D, i.e.
+      ``f P - (1 - f) W + (1 - f) net <= f cap``: the same limit for a surplus country
+      (W = 0), not binding for a net importer (D > cap), which covers its shortfall with
+      its own world imports instead of being forced to draw from the pool.
+
     The rest of its production is sold outside the model. Named
-    ``GlobalConstraint-<name>`` (dual in ``mu``).
+    ``GlobalConstraint-<name>`` (``-surplus`` for the second one; dual in ``mu``).
     """
     from scripts._import_limits_config import GREEN_LIQUIDS
     from scripts.prepare_sector_network import component_countries, pool_buses
@@ -1267,6 +1277,7 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     buses = set(pool_buses(n, "oil"))
     gen_ct = component_countries(n, "Generator")
     link_ct = component_countries(n, "Link")
+    green_carriers = GREEN_LIQUIDS["Generator"]
     for name, glc in glcs.iterrows():
         fuel, _, country = glc.carrier_attribute.partition("|")
         net = pool_net_flow(n, sns, "oil", country)
@@ -1275,14 +1286,14 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         if net is None or prod.empty:
             logger.info(f"{name}: no pool flow or production, constraint skipped")
             continue
-        cap = caps.get(f"{fuel}|{country}") if basis == "cap" else None
-        if basis == "cap" and cap is None:
+        cap = caps.get(f"{fuel}|{country}") if basis in ("cap", "surplus") else None
+        if basis != "production" and cap is None:
             logger.warning(f"{name}: no domestic oil cap for {country}, production basis")
         if cap is not None:
             lhs = net  # <= share x cap (constant), right-hand side below
         else:
             lhs = net - glc.constant * (n.model["Generator-p"].loc[sns, prod] * w).sum()
-        green = n.generators.index[n.generators.carrier.isin(GREEN_LIQUIDS["Generator"])
+        green = n.generators.index[n.generators.carrier.isin(green_carriers)
                                    & n.generators.bus.isin(buses)
                                    & gen_ct.eq(country).values]
         if len(green):
@@ -1300,6 +1311,17 @@ def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
         logger.info(f"{name}: net fossil oil flow <= {glc.constant:.3f} x "
                     + (f"cap ({rhs / 1e6:.1f} TWh)" if cap is not None else "production"))
+        if basis != "surplus" or cap is None:
+            continue
+        f = float(glc.constant)
+        world = n.generators.index[n.generators.bus.isin(buses) & gen_ct.eq(country).values
+                                   & ~n.generators.carrier.isin(green_carriers)]
+        world = world.difference(prod)
+        surplus = f * (n.model["Generator-p"].loc[sns, prod] * w).sum() + (1 - f) * lhs
+        if len(world):
+            surplus = surplus - (1 - f) * (n.model["Generator-p"].loc[sns, world] * w).sum()
+        n.model.add_constraints(surplus <= rhs, name=f"GlobalConstraint-{name}-surplus")
+        logger.info(f"{name}: net fossil oil flow <= {f:.3f} x (cap - own fossil use)")
 
 
 def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:

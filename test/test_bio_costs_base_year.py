@@ -21,10 +21,10 @@ def _costs():
 
 def test_dea_biogas_costs():
     costs = apply_biogas_costs(_costs(), "data/biogas_costs_dea_v0015.csv", "2035")
-    # linear between 2030 (898.24) and 2040 (867.26) EUR/kW -> EUR/MW
-    assert costs.at["biogas", "investment"] == pytest.approx((898.24 + 867.26) / 2 * 1e3)
+    # linear between 2030 (1100.97) and 2040 (1063.00) EUR2025/kW -> EUR/MW
+    assert costs.at["biogas", "investment"] == pytest.approx((1100.97 + 1063.00) / 2 * 1e3)
     assert costs.at["biogas CC", "investment"] == costs.at["biogas", "investment"]
-    assert costs.at["biogas upgrading", "VOM"] == pytest.approx((3.246 + 2.892) / 2)
+    assert costs.at["biogas upgrading", "VOM"] == pytest.approx((3.98 + 3.54) / 2)
     assert costs.at["biogas", "fuel"] == 25.2  # manure feedstock, not "JRC and Zappa"
     assert costs.at["biogas CC", "fuel"] == 0.0
     with pytest.raises(ValueError, match="no data around"):

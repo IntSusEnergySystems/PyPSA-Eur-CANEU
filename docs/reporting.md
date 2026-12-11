@@ -175,20 +175,19 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   They get their own row (statistics only) and are deducted in the statistics'
   self-sufficiency, so that it is the usual domestic / (domestic + imports - exports).
 
-**Self-sufficiency per energy carrier: EU and the other modelled regions** (section
+**Self-sufficiency per energy carrier: EU and the whole modelled region** (section
 title and content: user, 2026-12-09, revised 2026-12-11; pypsa2html
-`SELF_SUFFICIENCY_PANELS` / `SELF_SUFFICIENCY_GROUPS`): one panel per carrier, one line
-per supply region (EU, each modelled country outside it: CH, GB, NO, and all modelled
-countries together), whatever `features.supply_regions` (which restricts only the
-tables). Panels: fossil gas, fossil oil, fossil fuels (gas + oil; coal left out),
-hydrogen (domestic: electrolysis; H2 from methane reforming is a transformation of gas),
-ammonia (domestic: Haber-Bosch output; trade: NH3), green molecules = hydrogen + ammonia
+`SELF_SUFFICIENCY_LINES` / `SELF_SUFFICIENCY_GROUPS`): one chart, one line per carrier
+and region, for the regions of `features.supply_regions` only: the EU and all modelled
+countries together (no single country). One dash per carrier, one colour per region.
+Carriers: fossil gas, fossil oil, fossil fuels (gas + oil; coal left out), hydrogen
+(domestic: electrolysis; H2 from methane reforming is a transformation of gas), ammonia
+(domestic: Haber-Bosch output; trade: NH3), green molecules = hydrogen + ammonia
 (domestic: electrolytic H2, the ammonia made from it not counted again; trade: H2 and
 NH3) and primary energy. Gas and oil cross the regions' borders mixed: the flows are
 split fossil / green by the exporting region's yearly supply mix, as the "of which green"
 rows. Imports of gas and oil from outside the model are fossil (the green imports have
-their own vectors). The y-axes stop at 300 %: a value above (Norway's gas, oil, primary
-energy) is drawn at the top with a triangle and its value.
+their own vectors).
 
 *Primary energy*: production / (production + net imports) over every vector, electricity
 included: the counterpart of Eurostat's energy dependence, net imports / gross available
@@ -204,9 +203,9 @@ countries: 42.5 %, i.e. a dependence of 57.5 %, Eurostat's EU figure being 57 %;
 *Final energy*: no official body (Eurostat, IEA, European Commission, EEA, JRC, UN)
 defines self-sufficiency on final energy consumption (checked 2026-12-11; the renewable
 share in gross final consumption is a renewable share, not a self-sufficiency), so the
-chart has no such panel.
+chart has no such line.
 
-Statistics points of the fuel panels: gas, oil and fossil fuels from the per-vector rows
+Statistics points of the fuel lines: gas, oil and fossil fuels from the per-vector rows
 (EU and the whole modelled area); none for hydrogen and ammonia (no official statistic of
 them as energy carriers).
 

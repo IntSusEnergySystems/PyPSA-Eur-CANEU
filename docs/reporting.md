@@ -178,8 +178,9 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
 **Self-sufficiency per energy carrier: EU and the whole modelled region** (section
 title and content: user, 2026-12-09, revised 2026-12-11; pypsa2html
 `SELF_SUFFICIENCY_LINES` / `SELF_SUFFICIENCY_GROUPS`): one chart, one line per carrier
-and region, for the regions of `features.supply_regions` only: the EU and all modelled
-countries together (no single country). One colour per carrier, the same for both
+and region, for the regions of `features.self_sufficiency_regions`: the EU and all
+modelled countries together (no single country). The section "EU imports per energy
+vector and import caps" shows the EU only (`supply_regions: [EU]`, user 2026-12-11). One colour per carrier, the same for both
 regions, from the report's palette; EU solid lines, the whole region dashed.
 Carriers: fossil gas, fossil oil, fossil fuels (gas + oil; coal left out), hydrogen
 (domestic: electrolysis; H2 from methane reforming is a transformation of gas), ammonia

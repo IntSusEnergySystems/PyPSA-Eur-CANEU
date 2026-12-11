@@ -199,7 +199,7 @@ electricity input; product RA600 of `nrg_bal_c`, in its primary production). The
 of international bunkers stay in the supply (the model's demand includes them). Statistics
 point: `nrg_bal_c` 2024, TOTAL (PPRD, IMP, EXP) summed over the region's countries (EU 25
 countries: 42.5 %, i.e. a dependence of 57.5 %, Eurostat's EU figure being 57 %; NO
-772 %); none for GB and CH (not in `nrg_bal_c`) nor for the whole modelled area.
+771 %); none for GB and CH (not in `nrg_bal_c`) nor for the whole modelled area.
 
 *Final energy*: no official body (Eurostat, IEA, European Commission, EEA, JRC, UN)
 defines self-sufficiency on final energy consumption (checked 2026-12-11; the renewable

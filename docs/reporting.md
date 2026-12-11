@@ -31,7 +31,7 @@ licence of each file).
 | Key-figures PV and wind panels: extrapolation lines (`trend.capacity`, MW/year) | least-squares slope of Ember's installed capacity (global file, `Capacity (GW)`, Solar and Wind) over 2021-2025, per country, summed into the groups | 2021-2025 |
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
-| EU imports and self-sufficiency (`supply.region`, nodes EU and Europe) | GB DUKES 2026 tables 1.1 and 6.1, CH BFE Gesamtenergiestatistik (node Europe, split by partner with mirror statistics); electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*` | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
+| EU imports and self-sufficiency (`supply.region`, nodes EU and Europe; primary energy also NO) | GB DUKES 2026 tables 1.1 and 6.1, CH BFE Gesamtenergiestatistik (node Europe, split by partner with mirror statistics); electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*`; primary energy: `nrg_bal_c` TOTAL (EU countries, NO) | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
@@ -163,8 +163,10 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   replaced by its own world imports, so the EU depends on the world market. Crude by
   country of origin (the IEA / Eurostat recording of crude) was tried the same day and
   dropped: it counts who sells a barrel, not who frees it, and needed relabelling the
-  model's flows. Totals and self-sufficiency are unchanged. The page shows a bullet on
-  this (`_market_rule_note`, when the statistics source says "market rule"). Gas needs no
+  model's flows. Totals and self-sufficiency are unchanged. The summary table shows this
+  as an info icon (bullets) on the oil and coal lines of the inflow from modelled regions
+  (`_market_rule_info`, when the statistics source says "market rule"; user 2026-12-11,
+  as the capture lines of the key figures). Gas needs no
   such rule: Eurostat's gas partners are mostly the border crossed (2025: the EU
   "imports" 84 TWh from CH, transit DE -> CH -> IT; DK 91 TWh from NO, Baltic Pipe to
   PL), as the model's gross pipeline inflow; electricity: physical border flows in both.
@@ -173,20 +175,40 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
   They get their own row (statistics only) and are deducted in the statistics'
   self-sufficiency, so that it is the usual domestic / (domestic + imports - exports).
 
-**Self-sufficiency per fuel group** (user, 2026-12-09; chart of the page, pypsa2html
-`SELF_SUFFICIENCY_GROUPS`): besides electricity and molecules, one line each for fossil
-gas, fossil oil, fossil fuels (gas + oil; coal left out), hydrogen (domestic:
-electrolysis; H2 from methane reforming is a transformation of gas), electrofuels
-(domestic: output of Sabatier / methanation, Fischer-Tropsch, methanolisation,
-Haber-Bosch; trade: synthetic gas and oil, methanol, NH3) and green molecules (domestic:
-biogas, solid biomass, bioliquids, electrolytic H2; trade: every green vector; municipal
-waste left out, part fossil). Gas and oil cross the regions' borders mixed: the flows are
-split fossil / green / electrofuel by the exporting region's yearly supply mix, as the
-"of which green" rows; electrobiofuels (biomass carbon with added H2) count as bio, not
-as electrofuels. Imports of gas and oil from outside the model are fossil (the green
-imports have their own vectors). Statistics points: gas, oil, fossil fuels and green
-molecules (solid biomass, bioliquids, biogas) from the per-vector rows; none for
-hydrogen and electrofuels (no official statistic).
+**Self-sufficiency per energy carrier: EU and the other modelled regions** (section
+title and content: user, 2026-12-09, revised 2026-12-11; pypsa2html
+`SELF_SUFFICIENCY_PANELS` / `SELF_SUFFICIENCY_GROUPS`): one panel per carrier, one line
+per supply region (EU, each modelled country outside it: CH, GB, NO, and all modelled
+countries together), whatever `features.supply_regions` (which restricts only the
+tables). Panels: fossil gas, fossil oil, fossil fuels (gas + oil; coal left out),
+hydrogen (domestic: electrolysis; H2 from methane reforming is a transformation of gas),
+ammonia (domestic: Haber-Bosch output; trade: NH3), green molecules = hydrogen + ammonia
+(domestic: electrolytic H2, the ammonia made from it not counted again; trade: H2 and
+NH3) and primary energy. Gas and oil cross the regions' borders mixed: the flows are
+split fossil / green by the exporting region's yearly supply mix, as the "of which green"
+rows. Imports of gas and oil from outside the model are fossil (the green imports have
+their own vectors). The y-axes stop at 300 %: a value above (Norway's gas, oil, primary
+energy) is drawn at the top with a triangle and its value.
+
+*Primary energy*: production / (production + net imports) over every vector, electricity
+included: the counterpart of Eurostat's energy dependence, net imports / gross available
+energy (metadata `sdg_07_50`, updated 2026-02-24), without stock changes. Production as
+Eurostat's balances count it: wind, solar, hydro, biomass, domestic fossil fuels,
+nuclear heat (reactor heat input) and ambient heat of heat pumps (heat output -
+electricity input; product RA600 of `nrg_bal_c`, in its primary production). The fuels
+of international bunkers stay in the supply (the model's demand includes them). Statistics
+point: `nrg_bal_c` 2024, TOTAL (PPRD, IMP, EXP) summed over the region's countries (EU 25
+countries: 42.5 %, i.e. a dependence of 57.5 %, Eurostat's EU figure being 57 %; NO
+772 %); none for GB and CH (not in `nrg_bal_c`) nor for the whole modelled area.
+
+*Final energy*: no official body (Eurostat, IEA, European Commission, EEA, JRC, UN)
+defines self-sufficiency on final energy consumption (checked 2026-12-11; the renewable
+share in gross final consumption is a renewable share, not a self-sufficiency), so the
+chart has no such panel.
+
+Statistics points of the fuel panels: gas, oil and fossil fuels from the per-vector rows
+(EU and the whole modelled area); none for hydrogen and ammonia (no official statistic of
+them as energy carriers).
 
 The statistics year is the first point of each line of the chart (no separate marker),
 under the grey "statistics" band of the key-figures charts (user, 2026-12-10).

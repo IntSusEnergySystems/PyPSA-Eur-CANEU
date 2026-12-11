@@ -916,6 +916,42 @@ Outlooks: renewable ammonia USD 475-950/t in 2030, 310-610 in 2050 (production, 
 Overlay `…-ens-oil-sur-imp`: H2 and NH3 imports without PatEx's cap
 (`uncapped_imports`).
 
+**Prices aligned with the model's costs** (CSV `data/import_prices_aligned.csv`, overlay
+`…-ens-oil-sur-imp-al`; user, 2026-12-11). Why: Hampp's chains use technology-data v0.4.0
+(electrolysis 450 / 300 / 250 EUR2015/kW in 2030 / 2040 / 2050), while the model's own
+electrolysers use v0.15.0 (1886 / 1509 / 1257 EUR2025/kW, after technology-data PR #129,
+"private communications; IEA"): imports then win partly because the same machine is
+assumed four to five times cheaper abroad. Method (PATEX_PyPSA
+`scripts/build_import_prices_aligned.py`): Hampp's optimal designs (installed capacities
+from hourly renewable profiles at the exporter's sites; Zenodo 7293102 `results.csv`, CC
+BY 4.0) are kept and every component is re-costed with v0.15.0 (investment, lifetime,
+FOM), at the model's cost of capital (7 %, PyPSA-Eur's default; 4 % for pipelines, as
+`network_costs`), and with the model's lower electrolyser efficiency (renewables,
+batteries and electrolysers scaled by 0.68 / 0.6217 in 2030, 0.715 / 0.6532 in 2040,
+0.75 / 0.6994 in 2050). For H2 by pipeline only the leg outside the EU is kept: Hampp's
+Morocco -> Germany route is 4,564 km, of which his Spain -> Germany length (2,193 km) lies
+inside the EU, where the model builds its own H2 network from the entry point; the price is
+per MWh at the EU border (no losses on the EU leg, 2.1 %/1000 km). Any design is a feasible
+plant, so the price of a horizon is the lowest over Hampp's designs (2030 / 2040 / 2050, WACC
+10 % and 5 %), an upper bound of the optimum with our costs. The lowest is the 2030 design for
+all three chains: with a cheap electrolyser Hampp's 2040 Morocco plant switches to solar with
+twice the electrolysers at a 34 % load factor, a poor design at our electrolyser cost. Check
+of the method: re-annualising Hampp's 10 % designs at 5 % gives his own re-optimised 5 % results
+within 0.1 % (median of 72 chains, at most 3.7 %).
+
+| EUR2025/MWh LHV, at the EU border | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco) | 141.7 | 115.0 | 96.3 |
+| NH3 (ship, Argentina) | 155.0 | 128.5 | 108.0 |
+| methanol (ship, Argentina) | 198.4 | 166.2 | 142.1 |
+
+Comparison: Genge & Müsgens (2025, arXiv; 7 % WACC, electrolysis ~800 EUR/kW) NH3 at the EU
+border 141 / 123 EUR2023/MWh in 2030 / 2040; H2Global's first award (Fertiglobe, Egypt, July
+2024, deliveries 2027-2033) 1,000 EUR/t NH3 delivered (~193 EUR/MWh); HYPAT (2024) H2 imports
+3.5-6.5 EUR/kg in 2030 (105-195 EUR/MWh); Egli et al. (2025, Nature Energy) African H2 to
+Rotterdam 4.3-5.0 EUR/kg (129-150 EUR/MWh, WACC 10.6 % and more). Copies in
+`data/import_prices/review_2026-12-11/` (README there).
+
 ### Domestic oil depletion (2026-12-09)
 
 Option: `import_limits.production_projections` as a list, with

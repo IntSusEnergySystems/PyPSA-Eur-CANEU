@@ -1,0 +1,19 @@
+# World-market import prices per horizon (import_limits.import_prices), EUR2025/MWh LHV
+# at the EU border, aligned with the model's cost assumptions: Hampp, Dueren, Brown
+# (2023), PLOS ONE 18(2) e0281380, optimal chain designs (Zenodo 7293102, CC BY 4.0)
+# re-costed with technology-data v0.15.0 (all technologies), 7 % cost of capital
+# (pipelines 4 %), our electrolyser efficiency, H2 pipeline leg outside the EU only;
+# lowest cost over Hampp's designs (design = year/WACC case): an upper bound.
+# H2 by pipeline from Morocco (MA, user 2026-12-10); NH3 and methanol by ship from the
+# cheapest non-EU exporter (AR: Argentina). Built by PATEX_PyPSA
+# scripts/build_import_prices_aligned.py; method: docs/energy.md.
+carrier,year,price,exporter,chain,design
+H2,2030,141.68,MA,pipeline-h2,2030/lowhomogeneous
+H2,2040,115.01,MA,pipeline-h2,2030/lowhomogeneous
+H2,2050,96.34,MA,pipeline-h2,2030/lowhomogeneous
+NH3,2030,154.96,AR,shipping-lnh3,2030/homogeneous
+NH3,2040,128.46,AR,shipping-lnh3,2030/homogeneous
+NH3,2050,108.01,AR,shipping-lnh3,2030/homogeneous
+methanol,2030,198.44,AR,shipping-meoh,2030/homogeneous
+methanol,2040,166.18,AR,shipping-meoh,2030/homogeneous
+methanol,2050,142.08,AR,shipping-meoh,2030/homogeneous

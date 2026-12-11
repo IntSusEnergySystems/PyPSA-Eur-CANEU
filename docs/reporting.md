@@ -179,7 +179,8 @@ report's EU group (`supply_rows`; `--supply-only` swaps only these rows of an ex
 title and content: user, 2026-12-09, revised 2026-12-11; pypsa2html
 `SELF_SUFFICIENCY_LINES` / `SELF_SUFFICIENCY_GROUPS`): one chart, one line per carrier
 and region, for the regions of `features.supply_regions` only: the EU and all modelled
-countries together (no single country). One dash per carrier, one colour per region.
+countries together (no single country). One colour per carrier, the same for both
+regions, from the report's palette; EU solid lines, the whole region dashed.
 Carriers: fossil gas, fossil oil, fossil fuels (gas + oil; coal left out), hydrogen
 (domestic: electrolysis; H2 from methane reforming is a transformation of gas), ammonia
 (domestic: Haber-Bosch output; trade: NH3), green molecules = hydrogen + ammonia

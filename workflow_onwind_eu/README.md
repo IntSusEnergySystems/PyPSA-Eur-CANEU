@@ -181,6 +181,26 @@ cd .. && python scripts/update_onshore_wind_potential.py \
 
 Countries outside the run (CY, MT) keep ENSPRESO in the cap file.
 
+### Country pages of the ladder (2026-12-14)
+
+The ladder page opens a page per country (`#<ISO2>`, e.g. `#FR`): the map of the land
+each rule excludes (each 100 m cell under the first rule that removes it, in the ladder's
+order, so the map adds up to `ladder_km2`), the eligible land, the placed turbines, the
+land funnel, and the NUTS2 regions with their rules. Its data come from the ladder rerun
+with `--save-reasons` (`<region>_reasons.tif`, one band per variant, codes `REASONS` in
+`region_potential.py`; the run checks that the eligible cells equal `S8_existing`), then
+`country_maps.py` (`ladder_page/countries/<CC>_<variant>.png` + `<CC>.json`, not committed: one PNG per
+country and variant, per display pixel R = most frequent exclusion
+reason, G = eligible share, B = placed turbines).
+
+```bash
+# Lemaitre4 (inputs copied from nic6 onwind_wt, 2026-12-14): 1 core / 6000M per small
+# region, 2 cores / 12000M for resources/regions_all_big.txt
+sbatch ... --export=ALL,MODE=potential,OUT=results/ladder_v13r,RP_ARGS="--variant ladA_road ... ladF --save-reasons" \
+  scripts/cluster/regions_array_job.sh resources/regions_all_small.txt
+$PY -I scripts/country_maps.py --results results/ladder_v13r --out ladder_page/countries
+```
+
 `data/`, `resources/`, `results/` are not committed. Every `data/<layer>/` folder has a
 `README.txt` (source, edition, download date, licence).
 

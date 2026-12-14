@@ -1,0 +1,18 @@
+# -ens-oil-sur-imp-cc (reference import prices, cost of capital per exporting country) at 2h
+# (user, 2026-12-14). Add after ...-ens-oil-sur-imp-cc.yaml, instead of lm4-eu28-3h-solve-32c.yaml.
+# Lemaitre4 sizing: Gurobi's peak memory grows with its threads (3h: ~16 GB + 3.2 GB per thread,
+# 124 GB at 31 threads on Lemaitre4, 199-233 GB at 63 on nic5); at 2h (x 1.5 snapshots)
+# ~4.8 GB per thread, ~210 GB at 39 threads. Job 40 cores / 240000M / 24 h, threads = cores - 1.
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-2h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-imp-cc
+
+clustering:
+  temporal:
+    averaging: 2h
+
+solving:
+  mem_mb: 232000
+  solver_options:
+    gurobi-default:
+      threads: 39

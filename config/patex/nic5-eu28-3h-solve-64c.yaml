@@ -1,0 +1,12 @@
+# nic5 sizing of an EU28 3h solve (myopic, 2030-2040), added last to any EU28 3h stack.
+# One whole regular nic5 node (batch: 64 cores, ~252 GB, ~3.9 GB per core): on nic6
+# (1900 MB per core) 88 cores / 167 GB with Gurobi threads 87 ran out of memory in the
+# barrier ordering (2026-12-04; the same model fitted 131 GB at threads 32). Gurobi on
+# every reserved core but snakemake's (threads 63). Not the hmem partition (only for jobs
+# that do not fit the regular nodes, ULiège rule).
+# Submit with --cpus-per-task=64 --mem=250000M.
+solving:
+  mem_mb: 245000
+  solver_options:
+    gurobi-default:
+      threads: 63

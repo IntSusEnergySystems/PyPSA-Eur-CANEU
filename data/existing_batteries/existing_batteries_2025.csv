@@ -1,0 +1,60 @@
+# Stationary battery fleet at end 2025 per country: energy (MWh) and power on
+# the AC side (MW). Built by scripts/build_existing_batteries.py; sources in
+# data/existing_batteries/README.txt and docs/energy.md (Existing batteries).
+country,carrier,e_nom_mwh,p_nom_mw,duration_h,method
+DE,home battery,21427.6,10713.8,2.0,SPE share
+DE,battery,4081.4,2182.6,1.87,SPE share
+IT,home battery,11382.4,5691.2,2.0,SPE share
+IT,battery,7169.6,1861.7,3.851,SPE share
+BG,home battery,1824.3,912.1,2.0,SPE share
+BG,battery,1267.7,633.9,2.0,SPE share
+NL,home battery,1824.3,912.1,2.0,SPE share
+NL,battery,1267.7,633.9,2.0,SPE share
+ES,home battery,1824.3,912.1,2.0,SPE share
+ES,battery,1267.7,633.9,2.0,SPE share
+PL,home battery,1514.4,637.4,2.376,national statistics
+PL,battery,0.0,0.0,2.0,national statistics
+LU,home battery,101.1,50.6,2.0,national statistics
+LU,battery,0.0,0.0,2.0,national statistics
+SE,home battery,273.0,230.0,1.187,national statistics
+SE,battery,899.0,898.0,1.001,national statistics
+AT,home battery,2201.9,1101.0,2.0,national statistics
+AT,battery,0.0,0.0,2.0,national statistics
+FR,home battery,280.0,140.0,2.0,national statistics
+FR,battery,1472.4,1472.4,1.0,national statistics
+FI,home battery,140.0,70.0,2.0,national statistics
+FI,battery,980.0,980.0,1.0,national statistics
+IE,home battery,0.0,0.0,2.0,national statistics
+IE,battery,880.0,800.0,1.1,national statistics
+CH,home battery,2461.0,1230.5,2.0,national statistics
+CH,battery,135.0,67.5,2.0,national statistics
+GB,home battery,5000.0,2500.0,2.0,national statistics
+GB,battery,11000.0,6800.0,1.618,national statistics
+NO,home battery,0.0,0.0,2.0,national statistics
+NO,battery,0.0,0.0,2.0,national statistics
+BE,home battery,1525.8,762.9,2.0,rest of SPE EU total by PV capacity
+BE,battery,1060.3,530.2,2.0,rest of SPE EU total by PV capacity
+CZ,home battery,666.4,333.2,2.0,rest of SPE EU total by PV capacity
+CZ,battery,463.1,231.5,2.0,rest of SPE EU total by PV capacity
+DK,home battery,740.5,370.2,2.0,rest of SPE EU total by PV capacity
+DK,battery,514.6,257.3,2.0,rest of SPE EU total by PV capacity
+EE,home battery,144.4,72.2,2.0,rest of SPE EU total by PV capacity
+EE,battery,100.3,50.2,2.0,rest of SPE EU total by PV capacity
+GR,home battery,1625.5,812.7,2.0,rest of SPE EU total by PV capacity
+GR,battery,1129.6,564.8,2.0,rest of SPE EU total by PV capacity
+HR,home battery,193.6,96.8,2.0,rest of SPE EU total by PV capacity
+HR,battery,134.5,67.3,2.0,rest of SPE EU total by PV capacity
+HU,home battery,1199.9,600.0,2.0,rest of SPE EU total by PV capacity
+HU,battery,833.8,416.9,2.0,rest of SPE EU total by PV capacity
+LT,home battery,458.4,229.2,2.0,rest of SPE EU total by PV capacity
+LT,battery,318.6,159.3,2.0,rest of SPE EU total by PV capacity
+LV,home battery,135.3,67.6,2.0,rest of SPE EU total by PV capacity
+LV,battery,94.0,47.0,2.0,rest of SPE EU total by PV capacity
+PT,home battery,994.6,497.3,2.0,rest of SPE EU total by PV capacity
+PT,battery,691.2,345.6,2.0,rest of SPE EU total by PV capacity
+RO,home battery,915.2,457.6,2.0,rest of SPE EU total by PV capacity
+RO,battery,636.0,318.0,2.0,rest of SPE EU total by PV capacity
+SI,home battery,230.1,115.0,2.0,rest of SPE EU total by PV capacity
+SI,battery,159.9,79.9,2.0,rest of SPE EU total by PV capacity
+SK,home battery,150.9,75.4,2.0,rest of SPE EU total by PV capacity
+SK,battery,104.8,52.4,2.0,rest of SPE EU total by PV capacity

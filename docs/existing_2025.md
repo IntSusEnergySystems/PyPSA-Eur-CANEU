@@ -25,7 +25,9 @@ user, 2026-11-24): upstream's defaults would give 82 GW of V2G.
   onshore, offshore wind, 28 countries. Rooftop / ground split of existing PV: audit #6
   (`data/existing_rooftop_share.csv`).
 - **Conventional plants, hydro, pumped storage**: powerplantmatching (data archive
-  0.8.1), lifetimes as upstream; nuclear from `data/nuclear_fleet.csv` (official per
+  0.8.1), lifetimes as upstream except gas units without closure year, retired at 37
+  years (`existing_lifetime`, 2026-12-02, [energy.md](energy.md); runs 1-3 used 25);
+  nuclear from `data/nuclear_fleet.csv` (official per
   reactor, `nuclear_fleet`, as in the PatEx runs).
 - **Plant efficiencies** (`existing_only.plant_efficiencies`): upstream gives every
   existing coal, lignite, CCGT, OCGT and oil plant technology-data's single efficiency

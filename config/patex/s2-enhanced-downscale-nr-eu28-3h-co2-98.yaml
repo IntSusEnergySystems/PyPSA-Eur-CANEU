@@ -1,0 +1,19 @@
+# Climact's S2-enhanced scenario (EU27 run) split over the 25 PatEx countries by drivers with
+# partial convergence and no-regression floors (`patex-pypsa downscale-eu
+# --no-regression`, T38), docs/downscaling.md; settings of s2-enhanced-eu28-3h-co2-90.yaml
+# except the 2050 cap: -98 % of 1990 (user, 2026-11-30). Add after it (sets the run name):
+#   --configfile config/config.patex.yaml config/patex/levers2-nwe-bz.yaml \
+#                config/patex/co2-cap-90-2040-24h.yaml config/patex/24h-2023-shift.yaml \
+#                config/patex/24h-2023-shift-bio.yaml config/patex/levers2-eu28-bz-bio.yaml \
+#                config/patex/s2-enhanced-eu28-3h-co2-90.yaml \
+#                config/patex/s2-enhanced-downscale-nr-eu28-3h-co2-98.yaml
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-co2-98-3h-2023-shift-bio
+
+patex:
+  coupling_dir: ../PATEX2PYPSA/runs/S2-enhanced-downscale-nr
+
+co2_budget:
+  upper:
+    2050: 0.02

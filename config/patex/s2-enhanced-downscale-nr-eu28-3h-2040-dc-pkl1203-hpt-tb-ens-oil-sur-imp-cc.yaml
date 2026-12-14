@@ -1,0 +1,13 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil-sur-imp-al.yaml
+# with a cost of capital per exporting country (user, 2026-12-14): data/import_prices_country_coc.csv,
+# Hampp et al. (2023) chain designs re-costed as in -imp-al, but the exporter's assets at
+# 7 % plus its country premium over Germany (Hatton et al. 2025, Scientific Data 12, 1912,
+# 2030 projection); H2 by pipeline from Morocco, NH3 and methanol by ship from Australia
+# (docs/energy.md, "World-market import prices"). Replaces -imp-al as the green-imports run.
+# Add after ...-ens-oil-sur-imp.yaml (before the cluster sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-imp-cc
+
+import_limits:
+  import_prices: data/import_prices_country_coc.csv

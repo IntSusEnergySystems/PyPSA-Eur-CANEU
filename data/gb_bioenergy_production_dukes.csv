@@ -1,0 +1,16 @@
+# GB primary production of bioenergy & waste (ktoe, gross calorific values), DESNZ, Digest of UK Energy Statistics (DUKES) 2026,
+# Table 1.1 'Aggregate energy commodity balance', row Production, column 'Bioenergy & waste' (one sheet per year; published 30 July 2026;
+# https://www.gov.uk/government/statistics/energy-chapter-1-digest-of-united-kingdom-energy-statistics-dukes ; Open Government Licence v3.0).
+# Used only as a ratio (patex.bio_phaseout_base_year): GB's Eurostat 2019 bioenergy production x value(base year) / value(2019).
+year,ktoe
+2015,9091.41
+2016,10035.02
+2017,11112.9
+2018,11911.91
+2019,11620.5
+2020,12014.44
+2021,13015.58
+2022,13170.28
+2023,13827.06
+2024,14384.18
+2025,14228.75

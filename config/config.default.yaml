@@ -1652,12 +1652,12 @@ ev_flexibility:
   enable: false
   market_share:
     2020: 0.005
-    2025: 0.01
-    2030: 0.07
-    2035: 0.172
-    2040: 0.18
-    2045: 0.18
-    2050: 0.18
+    2025: 0.03
+    2030: 0.131
+    2035: 0.27
+    2040: 0.355
+    2045: 0.433
+    2050: 0.493
   avail_max:
     2020: 0.4
     2025: 0.4
@@ -1691,50 +1691,64 @@ ev_flexibility:
       cloudy_noPV: 0.0429
       work: 0.0896
     2025:
-      natural: 0.6969
-      sunny_PV: 0.0498
-      sunny_noPV: 0.0498
-      cloudy_PV: 0.0498
-      cloudy_noPV: 0.0498
-      work: 0.1039
+      natural: 0.6908
+      sunny_PV: 0.0508
+      sunny_noPV: 0.0508
+      cloudy_PV: 0.0508
+      cloudy_noPV: 0.0508
+      work: 0.106
     2030:
-      natural: 0.5054
-      sunny_PV: 0.0909
-      sunny_noPV: 0.0909
-      cloudy_PV: 0.0909
-      cloudy_noPV: 0.0909
-      work: 0.131
+      natural: 0.4652
+      sunny_PV: 0.0983
+      sunny_noPV: 0.0983
+      cloudy_PV: 0.0983
+      cloudy_noPV: 0.0983
+      work: 0.1416
     2035:
-      natural: 0.3416
-      sunny_PV: 0.1331
-      sunny_noPV: 0.1331
-      cloudy_PV: 0.1331
-      cloudy_noPV: 0.1331
-      work: 0.126
+      natural: 0.2601
+      sunny_PV: 0.1496
+      sunny_noPV: 0.1496
+      cloudy_PV: 0.1496
+      cloudy_noPV: 0.1496
+      work: 0.1415
     2040:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.237
+      sunny_PV: 0.1571
+      sunny_noPV: 0.1571
+      cloudy_PV: 0.1571
+      cloudy_noPV: 0.1571
+      work: 0.1346
     2045:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.2651
+      sunny_PV: 0.1513
+      sunny_noPV: 0.1513
+      cloudy_PV: 0.1513
+      cloudy_noPV: 0.1513
+      work: 0.1297
     2050:
-      natural: 0.3292
-      sunny_PV: 0.1381
-      sunny_noPV: 0.1381
-      cloudy_PV: 0.1381
-      cloudy_noPV: 0.1381
-      work: 0.1184
+      natural: 0.2957
+      sunny_PV: 0.145
+      sunny_noPV: 0.145
+      cloudy_PV: 0.145
+      cloudy_noPV: 0.145
+      work: 0.1243
   charging_profile_file: data/ev_charging/elia_charging_daily_profiles_local.csv
   bev_energy: 0.06
   v2g: false
+
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_batteries_cf
+existing_batteries:
+  enable: false
+  file: data/existing_batteries/existing_batteries_2025.csv
+  build_year: 2025
+  lifetime: 15.0
+
+# docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_lifetime_cf
+existing_lifetime:
+  enable: false
+  lifetime:
+    CCGT: 37.0
+    OCGT: 37.0
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#existing_only_cf
 existing_only:
@@ -1760,7 +1774,20 @@ import_limits:
   enable: false
   limits: {}
   domestic: {}
+  uncapped_imports: []
+  patex_domestic: patex
+  domestic_production_discount: 0.0
+  domestic_gas_capacity_fit: false
+  domestic_gas_netback: 0.0
   transit_penalty: 0.01
+  uncapped_pool_tie_break: false
+  outside_production_discount: 0.0
+  production_projections:
+  norway_gas_hub: false
+  trade_outside_caps: []
+  import_prices:
+  export_shares:
+  export_share_basis: production
   bio_imports: []
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#interconnection_limits_cf
@@ -1779,6 +1806,12 @@ interconnection_limits:
     2040: 1.5
     2045: 1.5
     2050: 1.5
+  needs_file: data/interconnection_needs_tyndp2024.csv
+  needs_base_year: 2030
+  budget_multiplier: 1.5
+  border_multiplier: 2.5
+  in_service_links:
+    TYNDP2022_286: 500.0
   ntc_file: data/interconnection_ntc_2030.csv
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#nuclear_fleet_cf
@@ -1812,14 +1845,33 @@ patex:
   co2_intensity: true
   district_heating: true
   heating_efficiencies: true
+  heat_pump_cap: false
+  heat_pump_cap_source: patex
+  heat_pump_trend_spf: 3.0
+  heat_pump_trend_floor_countries: []
+  heat_pump_trend_floor_quantile: 0.25
+  resistive_heat_cap: false
+  heat_electricity_cap: false
+  heat_pump_profile: false
   base_load: true
   cooling: false
+  data_centers:
+    enable: false
+    eu_total:
+      2024: 68.0
+      2030: 114.0
+    tyndp_scenario: NT
+    in_patex_base_load: false
+    share_year: 2040
   gb_load_dukes: false
   temperature_shift: {}
   phev_fleet_factor: 0.0
   import_limits: true
   fallback_import_caps: eu_per_capita
   bioenergy: patex_imports
+  unsustainable_bio_use: fixed
+  bio_phaseout_base_year:
+  biogas_costs: technology_data
   inventory_product_carbon: false
   co2_sequestration: true
   plastics_eol_co2: false

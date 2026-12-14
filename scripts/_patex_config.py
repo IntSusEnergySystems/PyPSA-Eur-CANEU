@@ -37,6 +37,45 @@ class PatexShippingOverride(BaseModel):
     source: str = Field("", description="Source of the shares (documentation only).")
 
 
+class PatexDataCenters(BaseModel):
+    """Data-centre electricity as its own flat load (docs/energy.md)."""
+
+    enable: bool = Field(
+        False,
+        description="Data centres as a flat load `<node> data centres` in the EU27 PatEx "
+        "countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, "
+        "`data/data_centres_today.csv`) taken out of the measured load (and of PatEx's "
+        "base load with `in_patex_base_load`), the horizon's added: EU27 total from "
+        "`eu_total`, then the relative "
+        "growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split "
+        "with the TYNDP shares of `share_year`, no country below today's level. Split "
+        "over a country's nodes like its measured load. Needs `base_load`.",
+    )
+    eu_total: dict[int, float] = Field(
+        default_factory=lambda: {2024: 68.0, 2030: 114.0},
+        description="EU27 data-centre electricity [TWh/a] per year, linear between the "
+        "years (Commission COM(2026) 500, from IEA 2025: 68 TWh in 2024, 114 TWh in "
+        "2030); after the last year, the relative growth of the TYNDP EU27 sum.",
+    )
+    tyndp_scenario: Literal["NT", "HEV", "LEV"] = Field(
+        "NT",
+        description="TYNDP 2026 scenario of the growth after `eu_total` and of the "
+        "country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+    )
+    in_patex_base_load: bool = Field(
+        False,
+        description="Whether PatEx's `electricity base load` holds today's data centres. "
+        "False (user, 2026-12-01: PatEx has no data-centre electricity): today's are "
+        "taken out of the measured load only (its shape), demand = PatEx base load + "
+        "horizon's data centres. True: also taken out of PatEx's base load.",
+    )
+    share_year: int = Field(
+        2040,
+        description="TYNDP year whose country shares split the EU27 total (2040: the "
+        "2030 values hold inconsistencies, e.g. IE below today's metered level).",
+    )
+
+
 class PatexConfig(BaseModel):
     """PatEx → PyPSA-Eur demand soft-link."""
 
@@ -87,6 +126,66 @@ class PatexConfig(BaseModel):
         "bundle's district heat share is on this useful heat. Fallback countries keep "
         "PyPSA-Eur's efficiencies.",
     )
+    heat_pump_cap: bool = Field(
+        False,
+        description="Annual heat of the decentral heat pumps (rural, urban decentral) of "
+        "each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle "
+        "`heat pump heat`: electricity + ambient heat of the building heat pumps), one "
+        "`heat_pump_limit` global constraint per country. District heating heat pumps "
+        "are not capped; fallback countries neither.",
+    )
+    heat_pump_cap_source: Literal["patex", "trend"] = Field(
+        "patex",
+        description="Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. "
+        "'trend': share of the decentral heat demand of the horizon on a logistic "
+        "diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient "
+        "heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), "
+        "times the decentral heat load of the network.",
+    )
+    heat_pump_trend_spf: float = Field(
+        3.0,
+        description="Seasonal performance factor turning Eurostat's ambient heat into "
+        "heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: "
+        "trend`.",
+    )
+    heat_pump_trend_floor_countries: list[str] = Field(
+        [],
+        description="Countries whose 2024 heat-pump share (Eurostat ambient heat) is "
+        "judged under-reported: their starting share is at least "
+        "`heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+    )
+    heat_pump_trend_floor_quantile: float = Field(
+        0.25,
+        description="Quantile of the other countries' 2024 heat-pump shares used as the "
+        "floor of `heat_pump_trend_floor_countries`.",
+    )
+    resistive_heat_cap: bool = Field(
+        False,
+        description="Annual electricity of the decentral resistive heaters (rural, urban "
+        "decentral; existing and new) of each PatEx country at most today's: "
+        "`energy_totals` electricity for building space and water heating of "
+        "`energy_totals_year` minus the heat pumps' (Eurostat ambient heat / (SPF - 1)), "
+        "rule `build_heat_pump_trend`; one `resistive_heat_limit` global constraint per "
+        "country. Goes with `heat_pump_cap_source: trend` (method B).",
+    )
+    heat_electricity_cap: bool = Field(
+        False,
+        description="Annual electricity of the decentral heat pumps and decentral "
+        "resistive heaters (rural, urban decentral) of each PatEx country at most "
+        "PatEx's electricity for building space and water heating of the horizon "
+        "(bundle `electricity {residential,services} {space,water}`: heat-pump plus "
+        "direct electric), one `heat_electricity_limit` global constraint per country. "
+        "With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to "
+        "resistive heaters. District heating and fallback countries are not capped.",
+    )
+    heat_pump_profile: bool = Field(
+        False,
+        description="Decentral heat pumps follow the heat demand they serve: in each "
+        "snapshot their heat output is at most p_nom × (heat load of their bus / its "
+        "peak), as a building heat pump sized on its building's demand; without it the "
+        "aggregated node runs them as base load and boilers take the peaks. Applies to "
+        "all countries.",
+    )
     base_load: bool = Field(
         True,
         description="Rescale the residual electricity load per country to the PatEx value.",
@@ -99,6 +198,11 @@ class PatexConfig(BaseModel):
         "of inside the rescaled base load; today's electric cooling (JRC-IDEES, weather "
         "year) is taken out of the measured load with the same profiles (audit #5b). "
         "Fallback countries keep cooling in their base load. Needs `base_load`.",
+    )
+    data_centers: PatexDataCenters = Field(
+        default_factory=PatexDataCenters,
+        description="Data-centre electricity as its own flat load, today's taken out "
+        "of the measured load's shape.",
     )
     gb_load_dukes: bool = Field(
         False,
@@ -136,7 +240,7 @@ class PatexConfig(BaseModel):
         "every country of the bundle / their population, JRC ARDECO) x the country's "
         "population (user, 2026-11-10); `eurostat` = its own Eurostat imports today.",
     )
-    bioenergy: Literal["patex_imports", "self_sufficient"] = Field(
+    bioenergy: Literal["patex_imports", "self_sufficient", "pypsa_potentials"] = Field(
         "patex_imports",
         description="Bioenergy supply (needs `import_limits`). `patex_imports`: imports "
         "of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = "
@@ -145,7 +249,39 @@ class PatexConfig(BaseModel):
         "modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + "
         "imports of the PatEx countries + PyPSA-Eur's potential of the other countries); "
         "PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) "
-        "becomes an upper bound instead of a forced use.",
+        "as set by `unsustainable_bio_use`. `pypsa_potentials` (user, "
+        "2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = "
+        "PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or "
+        "energy crops) plus the phased-out 'unsustainable' part.",
+    )
+    unsustainable_bio_use: Literal["fixed", "upper_bound"] = Field(
+        "fixed",
+        description="PyPSA-Eur's 'unsustainable' biomass (today's production x "
+        "`biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` "
+        "or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream "
+        "(`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's "
+        "bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to "
+        "2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
+    )
+    bio_phaseout_base_year: int | None = Field(
+        None,
+        description="Base year of PyPSA-Eur's 'unsustainable' bioenergy (today's primary "
+        "production of solid biofuels, biogas and liquid biofuels, phased out with "
+        "`biomass.share_unsustainable_use_retained`): Eurostat `nrg_bal_c` PPRD of this "
+        "year per country (latest earlier year where missing); GB (no Eurostat data "
+        "after 2019): its 2019 Eurostat value x DUKES Table 1.1 bioenergy & waste "
+        "production of this year / 2019 (`data/gb_bioenergy_production_dukes.csv`). "
+        "None: upstream's year (2019 with GB modelled, else 2021).",
+    )
+    biogas_costs: Literal["technology_data", "dea_v0015"] = Field(
+        "technology_data",
+        description="Biogas cost assumptions. `technology_data`: upstream's (fuel 'biogas' "
+        "from 'JRC and Zappa', plant and upgrading from an earlier Danish Energy Agency "
+        "edition). `dea_v0015` (user, 2026-12-09): feedstock = technology-data's "
+        "'biogas manure' fuel (JRC ENSPRESO) and the plant and upgrading investment, "
+        "fixed and variable O&M of the Danish Energy Agency's catalogue 'Renewable "
+        "fuels' version 0015 (sheets 81 and 91, small plants; "
+        "`data/biogas_costs_dea_v0015.csv`).",
     )
     inventory_product_carbon: bool = Field(
         False,

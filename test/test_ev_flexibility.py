@@ -48,3 +48,47 @@ def test_by_horizon_holds_earlier_value():
     assert by_horizon({2030: 0.07, 2040: 0.18}, 2045) == 0.18
     with pytest.raises(ValueError):
         by_horizon({2030: 0.07}, 2025)
+
+
+# --- generated weights (scripts/build_ev_charging_weights.py, ported from PyPSA-Wal) ---
+
+from scripts._ev_flexibility_config import EVFlexibilityConfig
+from scripts.build_ev_charging_weights import (
+    DEFAULT_HORIZONS,
+    location_shares,
+    smart_ceiling_from_data,
+    weights,
+)
+
+
+def _high_flex():
+    return weights("Current commitments - High Flex", DEFAULT_HORIZONS, extrapolate=True)
+
+
+def test_defaults_are_the_generator_output_for_high_flex_extrapolated():
+    w = _high_flex()
+    defaults = EVFlexibilityConfig()
+    assert defaults.market_share == w["market_share"]
+    assert defaults.charging_weights == w["charging_weights"]
+
+
+def test_default_weights_sum_to_one_on_every_horizon():
+    cfg = EVFlexibilityConfig()
+    assert set(cfg.market_share) == set(DEFAULT_HORIZONS)
+    for h, block in cfg.charging_weights.items():
+        assert sum(block.values()) == pytest.approx(1.0, abs=1e-9), h
+
+
+def test_market_share_stays_under_the_steerable_ceiling_and_rises():
+    ceiling = smart_ceiling_from_data(location_shares())  # 1 - public charging
+    shares = [EVFlexibilityConfig().market_share[h] for h in DEFAULT_HORIZONS]
+    assert max(shares) < ceiling
+    assert shares == sorted(shares)
+    natural_abs = _high_flex()["audit"]["natural_abs"].tolist()  # absolute V0 falls
+    assert natural_abs == sorted(natural_abs, reverse=True)
+
+
+def test_current_commitments_is_still_reproducible():
+    w = weights("Current commitments", DEFAULT_HORIZONS)  # the default before 2026-12-01
+    assert w["market_share"][2050] == 0.18
+    assert w["charging_weights"][2030]["natural"] == 0.5054

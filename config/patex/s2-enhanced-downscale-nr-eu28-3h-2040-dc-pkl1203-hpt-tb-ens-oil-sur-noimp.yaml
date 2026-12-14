@@ -1,0 +1,18 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil-sur-imp-al.yaml
+# without any green-molecule import from outside the model (user, 2026-12-11): no world-
+# market H2, NH3, methanol or synthetic (carbon-neutral) gas / oil, in every region (EU,
+# GB, NO, CH). PyPSA-Eur's import options (`sector.imports`) are switched off, so the
+# components `import H2`, `import NH3`, `import methanol`, `import gas`, `import oil` do
+# not exist; their caps are skipped ("no such component"), and the import prices of the
+# -imp / -imp-al overlays are not used. Bio imports stay at 0 (`patex.bioenergy:
+# pypsa_potentials`); fossil gas, oil and coal imports are unchanged (uncapped, CO2 cap).
+# Trade of green molecules between the modelled regions stays free (H2 pipelines,
+# `trade_outside_caps`). Add after ...-ens-oil-sur-imp-al.yaml (before the cluster sizing
+# overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-noimp
+
+sector:
+  imports:
+    enable: false

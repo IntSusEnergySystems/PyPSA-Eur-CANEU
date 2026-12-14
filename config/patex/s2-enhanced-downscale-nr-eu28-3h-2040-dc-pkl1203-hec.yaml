@@ -1,0 +1,12 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203.yaml with the heating
+# electricity cap (patex.heat_electricity_cap, on in config.patex.yaml since 2026-12-06,
+# option A: decentral heat-pump + resistive electricity <= PatEx's space / water heating
+# electricity per country; docs/buildings.md). New run name, so the run without the cap
+# stays as the reference. Add after s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203.yaml
+# (and before the cluster sizing overlay, e.g. lm4-eu28-3h-solve-32c.yaml).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hec
+
+patex:
+  heat_electricity_cap: true

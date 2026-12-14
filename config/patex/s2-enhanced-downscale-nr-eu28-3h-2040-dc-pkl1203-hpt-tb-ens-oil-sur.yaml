@@ -1,0 +1,10 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil.yaml with the
+# fork as of 2026-12-10 (user): GB / NO oil export share on the surplus
+# (`import_limits.export_share_basis: surplus`, data/fossil_export_shares_destination.csv,
+# set in config.patex.yaml; docs/energy.md "Share of GB / NO oil") and today's phased-out
+# bioenergy used in full again (`patex.unsustainable_bio_use: fixed`, the default).
+# Add after s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil.yaml (and
+# before the cluster sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur

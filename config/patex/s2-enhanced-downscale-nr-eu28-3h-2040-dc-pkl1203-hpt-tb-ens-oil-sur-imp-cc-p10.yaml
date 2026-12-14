@@ -1,0 +1,11 @@
+# Sensitivity of s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil-sur-imp-cc.yaml
+# (user, 2026-12-14): import prices of H2 and NH3 +10 % (x 1.1, every horizon; methanol
+# unchanged): data/import_prices_country_coc_h2nh3_p10.csv (build_import_prices_aligned.py
+# --scale H2=1.1 --scale NH3=1.1). Add after ...-ens-oil-sur-imp-cc.yaml (before the cluster
+# sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-imp-cc-p10
+
+import_limits:
+  import_prices: data/import_prices_country_coc_h2nh3_p10.csv

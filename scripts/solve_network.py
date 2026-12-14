@@ -504,6 +504,12 @@ def prepare_network(
         ):
             df.where(df.abs() > solve_opts["clip_p_max_pu"], other=0.0, inplace=True)
 
+    # PatEx soft-link: decentral heat pumps follow the heat load of their bus
+    if config.get("patex", {}).get("enable") and config["patex"].get("heat_pump_profile"):
+        from scripts._heat_pumps import apply_heat_pump_profile
+
+        apply_heat_pump_profile(n)
+
     if (load_shedding := solve_opts.get("load_shedding", {})).get("enable", False):
         # intersect between macroeconomic and surveybased willingness to pay
         # http://journal.frontiersin.org/article/10.3389/fenrg.2015.00055/full
@@ -1238,6 +1244,86 @@ def pool_net_flow(n: pypsa.Network, sns: pd.DatetimeIndex, pool: str, country: s
     return total
 
 
+def add_export_share_limits(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
+    """
+    ``import_limits.export_shares``: for each ``export_share`` constraint ("oil|NO",
+    constant = share f), the country's net flow into the EU-wide oil pool minus its own
+    green liquids (``GREEN_LIQUIDS``, not limited), "net fossil flow", is limited
+    (``export_share_basis``):
+
+    - ``production``: <= f x its oil production (its located ``oil production``
+      generators);
+    - ``cap``: <= f x its domestic oil cap of the horizon (the ``domestic_limit``
+      constraint "oil|<country>"; production basis if it has none);
+    - ``surplus``: the ``cap`` limit and <= f x (cap - D), D its own fossil oil use
+      (its located fossil supply P + W, production and its world-market copies, minus
+      its net fossil flow). Written on production, P <= f cap + (1 - f) D, i.e.
+      ``f P - (1 - f) W + (1 - f) net <= f cap``: the same limit for a surplus country
+      (W = 0), not binding for a net importer (D > cap), which covers its shortfall with
+      its own world imports instead of being forced to draw from the pool.
+
+    The rest of its production is sold outside the model. Named
+    ``GlobalConstraint-<name>`` (``-surplus`` for the second one; dual in ``mu``).
+    """
+    from scripts._import_limits_config import GREEN_LIQUIDS
+    from scripts.prepare_sector_network import component_countries, pool_buses
+
+    glcs = n.global_constraints[n.global_constraints.type == "export_share"]
+    cfg = n.config.get("import_limits", {}) if hasattr(n, "config") else {}
+    basis = cfg.get("export_share_basis", "production")
+    caps = n.global_constraints[n.global_constraints.type == "domestic_limit"]
+    caps = caps.set_index("carrier_attribute").constant
+    w = n.snapshot_weightings.loc[sns, "generators"]
+    buses = set(pool_buses(n, "oil"))
+    gen_ct = component_countries(n, "Generator")
+    link_ct = component_countries(n, "Link")
+    green_carriers = GREEN_LIQUIDS["Generator"]
+    for name, glc in glcs.iterrows():
+        fuel, _, country = glc.carrier_attribute.partition("|")
+        net = pool_net_flow(n, sns, "oil", country)
+        prod = n.generators.index[(n.generators.carrier == "oil production")
+                                  & gen_ct.eq(country).values]
+        if net is None or prod.empty:
+            logger.info(f"{name}: no pool flow or production, constraint skipped")
+            continue
+        cap = caps.get(f"{fuel}|{country}") if basis in ("cap", "surplus") else None
+        if basis != "production" and cap is None:
+            logger.warning(f"{name}: no domestic oil cap for {country}, production basis")
+        if cap is not None:
+            lhs = net  # <= share x cap (constant), right-hand side below
+        else:
+            lhs = net - glc.constant * (n.model["Generator-p"].loc[sns, prod] * w).sum()
+        green = n.generators.index[n.generators.carrier.isin(green_carriers)
+                                   & n.generators.bus.isin(buses)
+                                   & gen_ct.eq(country).values]
+        if len(green):
+            lhs = lhs - (n.model["Generator-p"].loc[sns, green] * w).sum()
+        for port in sorted(c for c in n.links if c.startswith("bus") and c[3:].isdigit()
+                           and c != "bus0"):
+            links = n.links.index[n.links.carrier.isin(GREEN_LIQUIDS["Link"])
+                                  & n.links[port].isin(buses) & link_ct.eq(country).values]
+            if links.empty:
+                continue
+            k = port[3:]
+            coeff = n.links.loc[links, "efficiency" if k == "1" else f"efficiency{k}"]
+            lhs = lhs - (n.model["Link-p"].loc[sns, links] * coeff * w).sum()
+        rhs = glc.constant * float(cap) if cap is not None else 0.0
+        n.model.add_constraints(lhs <= rhs, name=f"GlobalConstraint-{name}")
+        logger.info(f"{name}: net fossil oil flow <= {glc.constant:.3f} x "
+                    + (f"cap ({rhs / 1e6:.1f} TWh)" if cap is not None else "production"))
+        if basis != "surplus" or cap is None:
+            continue
+        f = float(glc.constant)
+        world = n.generators.index[n.generators.bus.isin(buses) & gen_ct.eq(country).values
+                                   & ~n.generators.carrier.isin(green_carriers)]
+        world = world.difference(prod)
+        surplus = f * (n.model["Generator-p"].loc[sns, prod] * w).sum() + (1 - f) * lhs
+        if len(world):
+            surplus = surplus - (1 - f) * (n.model["Generator-p"].loc[sns, world] * w).sum()
+        n.model.add_constraints(surplus <= rhs, name=f"GlobalConstraint-{name}-surplus")
+        logger.info(f"{name}: net fossil oil flow <= {f:.3f} x (cap - own fossil use)")
+
+
 def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     """
     Cap gross imports and domestic production per fuel (``import_limits``).
@@ -1253,7 +1339,9 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
     - imports also count what comes from outside the region: gross gas / H2 pipeline
       inflow (``PIPELINES``) and, for fuels on an EU-wide pool (``POOL_FLOW_FUEL``), the
       net annual flow of each outside country into the pool (EU) or out of it (that
-      country): auxiliary variables x ≥ net, y ≥ −net, x, y ≥ 0.
+      country): auxiliary variables x ≥ net, y ≥ −net, x, y ≥ 0; not for the fuels of
+      ``import_limits.trade_outside_caps`` (their trade between modelled regions is
+      free, only imports from outside the model count).
 
     Named ``GlobalConstraint-<name>`` so that its dual is written to ``mu``.
     """
@@ -1274,8 +1362,10 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         .map(n.buses.country)
     )
     flow_pool = {f: p for p, f in POOL_FLOW_FUEL.items()}
-    penalty = n.config.get("import_limits", {}).get("transit_penalty", 0.0) if hasattr(
-        n, "config") else 0.0
+    cfg = n.config.get("import_limits", {}) if hasattr(n, "config") else {}
+    penalty = cfg.get("transit_penalty", 0.0)
+    # fuels whose trade between modelled regions is outside the caps (green molecules)
+    untraded = set(cfg.get("trade_outside_caps", []) or [])
     outside = {
         r.partition("|")[2]
         for r in glcs.carrier_attribute
@@ -1319,14 +1409,18 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
             if component == "Link":
                 p = p * n.links.loc[index, "efficiency"]
             terms.append((p * weightings).sum())
-        if region and glc.type == "import_limit" and fuel in PIPELINES:
+        if region and glc.type == "import_limit" and fuel in PIPELINES and (
+            fuel not in untraded
+        ):
             pipes = n.links[n.links.carrier.isin(PIPELINES[fuel])]
             c0, c1 = pipes.bus0.map(bus_country), pipes.bus1.map(bus_country)
             inflow = pipes.index[~c0.isin(countries) & c0.notna() & c1.isin(countries)]
             if not inflow.empty:
                 p = n.model["Link-p"].loc[sns, inflow] * n.links.loc[inflow, "efficiency"]
                 terms.append((p * weightings).sum())
-        if region and glc.type == "import_limit" and fuel in flow_pool:
+        if region and glc.type == "import_limit" and fuel in flow_pool and (
+            fuel not in untraded
+        ):
             terms += pool_terms(flow_pool[fuel], eu, None if eu else region)
         if not terms:
             logger.info(f"{name}: no component, constraint skipped")
@@ -1337,6 +1431,20 @@ def add_supply_limits_per_fuel(n: pypsa.Network, sns: pd.DatetimeIndex) -> None:
         n.model.add_constraints(
             lhs, glc.sense, glc.constant, name=f"GlobalConstraint-{name}"
         )
+
+    # Uncapped pool fuels (``uncapped_imports``, e.g. fossil oil and coal): no cap, but
+    # the same tie-break on the pool flows, so that each region still imports for
+    # itself. Without it the world-market import copies of the regions (identical
+    # generators on one EU-wide bus, ``split_pooled_supply``) are interchangeable and
+    # the solver picks one arbitrarily (2035: all of Europe's oil through CH; user,
+    # 2026-12-07). Behind ``uncapped_pool_tie_break`` (default off: a run whose config
+    # lacks the key, e.g. one already started, is unchanged).
+    if penalty and outside and cfg.get("uncapped_pool_tie_break", False):
+        for fuel in cfg.get("uncapped_imports", []) or []:
+            if fuel in flow_pool and fuel not in untraded:
+                pool_terms(flow_pool[fuel], True, None)
+                logger.info(f"import_limits: transit tie-break on the {fuel} pool flows "
+                            f"of {sorted(outside)} (uncapped fuel)")
 
 
 def add_co2_atmosphere_constraint(n, snapshots):
@@ -1432,6 +1540,36 @@ def extra_functionality(
 
     if n.global_constraints.type.isin(["import_limit", "domestic_limit"]).any():
         add_supply_limits_per_fuel(n, snapshots)
+
+    if (n.global_constraints.type == "export_share").any():
+        add_export_share_limits(n, snapshots)
+
+    # decentral heat pump heat per country (patex.heat_pump_cap)
+    from scripts._heat_pumps import (
+        LIMIT_TYPE as HP_LIMIT,
+        add_heat_pump_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(HP_LIMIT).any():
+        add_heat_pump_limit_constraints(n, snapshots)
+
+    # decentral heating electricity per country (patex.heat_electricity_cap)
+    from scripts._heat_pumps import (
+        ELECTRICITY_LIMIT_TYPE as HE_LIMIT,
+        add_heat_electricity_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(HE_LIMIT).any():
+        add_heat_electricity_limit_constraints(n, snapshots)
+
+    # decentral resistive heating electricity per country (patex.resistive_heat_cap)
+    from scripts._heat_pumps import (
+        RESISTIVE_LIMIT_TYPE as RH_LIMIT,
+        add_resistive_limit_constraints,
+    )
+
+    if n.global_constraints.type.eq(RH_LIMIT).any():
+        add_resistive_limit_constraints(n, snapshots)
 
     # cross-border capacity per border (interconnection_limits, T30)
     from scripts._interconnection_limits import (

@@ -194,6 +194,14 @@ if __name__ == "__main__":
 
     ### Prices
     buses = n.buses.query("carrier in @carrier").index
+    if snakemake.config.get("patex", {}).get("enable"):
+        # PatEx: a hub bus can share a region's location (import_limits.norway_gas_hub:
+        # "NO offshore gas" at the location of its main field bus); the region is shaded
+        # by its own bus ("<location> <carrier>"), not by the hub's price.
+        location = n.buses.location[buses]
+        shared = location.duplicated(keep=False).to_numpy()
+        own = buses.to_numpy() == (location + " " + carrier).to_numpy()
+        buses = buses[~shared | own]
     demand = (
         n.statistics.energy_balance(
             bus_carrier=carrier, aggregate_time=False, groupby=["bus", "carrier"]

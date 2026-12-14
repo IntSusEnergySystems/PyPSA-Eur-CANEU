@@ -49,6 +49,7 @@ from scripts._nuclear_fleet import apply_nuclear_fleet
 from scripts._interconnection_limits import (
     apply_interconnection_limits,
     base_capacity,
+    restore_in_service_links,
 )
 from scripts._renewable_limits import (
     apply_renewable_limits,
@@ -163,6 +164,11 @@ if __name__ == "__main__":
                 n, str(current_horizon), renewable_carriers
             )
 
+    # DC links in service that upstream adds at zero capacity (Greenlink), before
+    # prepare_network fixes the floors of DC links (interconnection_limits)
+    if params.interconnection_limits["enable"]:
+        restore_in_service_links(n, params.interconnection_limits["in_service_links"])
+
     prepare_network_for_solving(n, inputs, params, costs, nyears, current_horizon)
 
     # cross-border base = the grid as built, taken before brownfield: with a non-`opt`
@@ -220,11 +226,28 @@ if __name__ == "__main__":
             if params.interconnection_limits["ntc_file"]
             else None,
             base=interconnection_base,
+            needs=pd.read_csv(inputs.interconnection_needs)
+            if params.interconnection_limits["needs_file"]
+            else None,
         )
 
     if foresight == "perfect":
         n = prepare_perfect_foresight(n, n_previous, params, current_horizon)
         apply_phase_outs(n, phase_outs, horizons)
+
+    # PatEx soft-link: one CO2 intensity per fuel on every link, brownfield vintages and
+    # fuels made from biogenic / captured carbon included (scripts/_carbon_coherence.py)
+    if params.patex["enable"] and params.patex["co2_intensity"]:
+        from scripts._carbon_coherence import FUELS, make_carbon_coherent
+
+        make_carbon_coherent(
+            n,
+            {
+                c: costs.at[c, "CO2 intensity"]
+                for c in FUELS
+                if c in costs.index and "CO2 intensity" in costs.columns
+            },
+        )
 
     apply_co2_budget_constraints(
         n, inputs=inputs, params=params, nyears=nyears, current_horizon=current_horizon

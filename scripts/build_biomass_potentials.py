@@ -295,6 +295,39 @@ def convert_nuts2_to_regions(bio_nuts2, regions):
     return bio_regions
 
 
+def eurostat_bio_production(
+    input_eurostat: str, base_year: int, gb_dukes: str | None = None
+) -> pd.DataFrame:
+    """
+    Primary production (Eurostat ``nrg_bal_c`` PPRD) of every product per country in
+    ``base_year``, or in the country's latest earlier year with data. GB (Eurostat stops
+    in 2019): its latest Eurostat value x DUKES Table 1.1 "Bioenergy & waste" production
+    of ``base_year`` / of that year (``gb_dukes``: CSV year, ktoe), if given.
+    """
+    pprd = pd.read_csv(input_eurostat).query("nrg_bal == 'PPRD' and year <= @base_year")
+    has_data = pprd.dropna(subset=["value"]).groupby("country").year.max()
+    pprd = pprd[pprd.year == pprd.country.map(has_data)]
+    out = pprd.set_index(["country", "siec"]).value.unstack("siec")
+    years = has_data.reindex(out.index)
+    old = years[years < base_year]
+    for ct, y in old.items():
+        factor = 1.0
+        if ct in ("GB", "UK") and gb_dukes:
+            dukes = pd.read_csv(gb_dukes, comment="#", index_col="year")["ktoe"]
+            if base_year in dukes.index and y in dukes.index:
+                factor = dukes[base_year] / dukes[y]
+        out.loc[ct] *= factor
+        logger.info(
+            f"Bioenergy base year {base_year}: {ct} from Eurostat {y}"
+            + (f" x DUKES {base_year}/{y} = {factor:.3f}" if factor != 1.0 else "")
+        )
+    logger.info(
+        f"Bioenergy base year {base_year} (Eurostat PPRD): "
+        f"{(years == base_year).sum()} countries in {base_year}, {len(old)} earlier"
+    )
+    return out
+
+
 def add_unsustainable_potentials(df, input_eurostat):
     """
     Add unsustainable biomass potentials to the given dataframe. The difference
@@ -313,18 +346,26 @@ def add_unsustainable_potentials(df, input_eurostat):
     pd.DataFrame
         The dataframe with added unsustainable biomass potentials.
     """
-    if "GB" in snakemake.config["countries"]:
-        latest_year = 2019
-    else:
-        latest_year = 2021
     idees_rename = {"GR": "EL", "GB": "UK"}
-    year = max(min(latest_year, int(snakemake.wildcards.horizon)), 1990)  # noqa: F841
-    df_unsustainable = (
-        pd.read_csv(input_eurostat)
-        .query("year == @year and nrg_bal == 'PPRD'")  # Primary production
-        .set_index(["country", "siec"])
-        .value.unstack("siec")
-    )
+    base_year = snakemake.params.get("bio_phaseout_base_year")
+    if base_year is None:
+        if "GB" in snakemake.config["countries"]:
+            latest_year = 2019
+        else:
+            latest_year = 2021
+        year = max(min(latest_year, int(snakemake.wildcards.horizon)), 1990)  # noqa: F841
+        df_unsustainable = (
+            pd.read_csv(input_eurostat)
+            .query("year == @year and nrg_bal == 'PPRD'")  # Primary production
+            .set_index(["country", "siec"])
+            .value.unstack("siec")
+        )
+    else:
+        # fork (patex.bio_phaseout_base_year, user 2026-12-09): today's production of
+        # a recent year per country instead of the year upstream needs for GB
+        df_unsustainable = eurostat_bio_production(
+            input_eurostat, int(base_year), snakemake.input.get("gb_dukes") or None
+        )
 
     df_unsustainable = df_unsustainable.rename(
         {v: k for k, v in idees_rename.items()}, axis=0

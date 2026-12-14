@@ -20,6 +20,7 @@ assumptions of the planning horizon.
 """
 
 import logging
+import os
 from itertools import product
 from types import SimpleNamespace
 
@@ -4946,6 +4947,93 @@ def add_biomass(
         )
 
 
+def add_industry_waste_fuel_emissions(
+    n: pypsa.Network,
+    industrial_demand: pd.DataFrame,
+    nodes: pd.Index,
+    spatial: SimpleNamespace,
+    costs: pd.DataFrame,
+    options: dict,
+    cf_industry: dict,
+    nhours: float,
+) -> None:
+    """
+    PatEx soft-link: CO2 of the solid waste burned in industry, on its own bus.
+
+    PyPSA-Eur has no carrier for industrial solid waste (refuse-derived fuel in
+    cement and lime kilns, ceramics, chemicals, paper). The bundle passes its CO2
+    (PatEx fuel x PatEx combustion factor) as ``waste fuel emission``, and the part
+    burned in cement and lime kilns as ``waste fuel emission kilns`` (a subset). One
+    constant load per node on an ``industry waste fuel emissions`` bus, sent to
+    ``co2 atmosphere`` or, with ``industry.process_emissions_cc``, through an
+    ``industry waste fuel CC`` link: in a kiln the fuel CO2 and the calcination CO2
+    leave through the same stack, so the unit, cost and capture rate are those of
+    ``process emissions CC`` (``cement capture``). Kept apart from the process
+    emissions so that it is reported as fossil fuel combustion, and so that the
+    non-kiln share (smaller, dispersed sources) can be capped. Bundles before
+    2026-12-02 had this CO2 inside ``process emission``.
+    """
+    co2 = industrial_demand.loc[nodes, "waste fuel emission"]
+    if co2.sum() <= 0:
+        return
+    carrier = "industry waste fuel emissions"
+    if options["co2_spatial"] or options["co2_network"]:
+        buses = nodes + " " + carrier
+        locations = nodes
+        p_set = -co2.set_axis(buses) / nhours
+    else:
+        buses = pd.Index([carrier])
+        locations = pd.Index(["EU"])
+        p_set = -co2.sum() / nhours
+    n.add("Carrier", carrier)
+    n.add("Bus", buses, location=locations, carrier=carrier, unit="t_co2")
+    n.add("Load", buses, bus=buses, carrier=carrier, p_set=p_set)
+    n.add(
+        "Link",
+        buses,
+        bus0=buses,
+        bus1="co2 atmosphere",
+        carrier=carrier,
+        p_nom_extendable=True,
+        efficiency=1.0,
+    )
+    kilns = industrial_demand.loc[nodes, "waste fuel emission kilns"].sum() if (
+        "waste fuel emission kilns" in industrial_demand
+    ) else float("nan")
+    logger.info(
+        "PatEx industry waste fuel: %.2f MtCO2/a on its own bus (kilns %.2f)",
+        co2.sum() / 1e6,
+        kilns / 1e6,
+    )
+    if not cf_industry["process_emissions_cc"]:
+        return
+    electricity = (
+        costs.at["cement capture", "electricity-input"]
+        + costs.at["cement capture", "compression-electricity-input"]
+    )
+    co2_nodes = (
+        spatial.co2.df.loc[locations, "nodes"].values
+        if options["co2_spatial"] or options["co2_network"]
+        else spatial.co2.nodes
+    )
+    n.add(
+        "Link",
+        buses.str.replace(" emissions", " CC"),
+        bus0=buses,
+        bus1="co2 atmosphere",
+        bus2=co2_nodes,
+        bus3=locations if options["co2_spatial"] else "",
+        carrier="industry waste fuel CC",
+        p_nom_extendable=True,
+        capital_cost=costs.at["cement capture", "capital_cost"]
+        * options["cc_capital_cost_factor"]["cement"],
+        efficiency=1 - costs.at["cement capture", "capture_rate"],
+        efficiency2=costs.at["cement capture", "capture_rate"],
+        efficiency3=-electricity if options["co2_spatial"] else 0.0,
+        lifetime=costs.at["cement capture", "lifetime"],
+    )
+
+
 def add_industry(
     n: pypsa.Network,
     costs: pd.DataFrame,
@@ -5671,6 +5759,11 @@ def add_industry(
             efficiency2=costs.at["cement capture", "capture_rate"],
             efficiency3=-efficiency3,
             lifetime=costs.at["cement capture", "lifetime"],
+        )
+
+    if "waste fuel emission" in industrial_demand:
+        add_industry_waste_fuel_emissions(
+            n, industrial_demand, nodes, spatial, costs, options, cf_industry, nhours
         )
 
     if options["ammonia"]:
@@ -7068,8 +7161,8 @@ def eurostat_latest(balances: pd.DataFrame, nrg_bal: str, countries: list[str],
     """Eurostat ``nrg_bal`` per country and fuel [TWh/a] in ``year``, or in the latest
     earlier year where that ``nrg_bal`` of the country has any non-zero value (GB:
     2019, Eurostat reports zeros after Brexit). A fuel at zero in a year with data stays
-    zero."""
-    rows = {}
+    zero. The year used per country is in ``.attrs["years"]``."""
+    rows, years = {}, {}
     for ct in countries:
         b = balances[(balances.country == ct) & (balances.nrg_bal == nrg_bal)]
         filled = b.year[(b.value.fillna(0) != 0) & (b.year <= year)]
@@ -7079,7 +7172,10 @@ def eurostat_latest(balances: pd.DataFrame, nrg_bal: str, countries: list[str],
         b = b[b.year == y].groupby("siec").value.sum()
         rows[ct] = {fuel: float(b.reindex(siec).fillna(0.0).sum())
                     for fuel, siec in codes.items()}
-    return pd.DataFrame(rows).T.reindex(countries)
+        years[ct] = y
+    out = pd.DataFrame(rows).T.reindex(countries)
+    out.attrs["years"] = years
+    return out
 
 
 #: ARDECO territory codes that differ from PyPSA-Eur's country codes
@@ -7133,6 +7229,8 @@ def patex_import_caps(
 def patex_supply_limits(
     fn: str, countries: list[str], eurostat_fn: str, year: int,
     fallback: list[str] | None = None, population_fn: str | None = None,
+    projections_fn: str | None = None, horizon: int | None = None,
+    domestic_source: str = "patex",
 ) -> dict[str, dict[str, dict[str, float]]]:
     """
     PatEx soft-link: caps per fuel and region [TWh/a], ``{kind: {fuel: {region:
@@ -7149,7 +7247,17 @@ def patex_supply_limits(
       ``population_fn`` (ARDECO), the EU's import cap per person times the country's
       population, per fuel; the EU figure = PatEx caps (imports + gap) of every country
       of the PatEx bundle ÷ their population (``patex.fallback_import_caps:
-      eu_per_capita``). Without it, its own Eurostat imports (``eurostat``).
+      eu_per_capita``). Without it, its own Eurostat imports (``eurostat``). With
+      ``projections_fn`` (``import_limits.production_projections``) its domestic caps
+      follow the official projections to ``horizon`` (Eurostat × projection(horizon) /
+      projection(Eurostat year)).
+
+    - ``domestic_source="eurostat"`` (``import_limits.patex_domestic``): the PatEx
+      countries' domestic caps are their Eurostat production (latest year ≤ ``year``)
+      × the official trajectory of ``projections_fn`` where it has rows (flat
+      otherwise): gas per country (its fields sit on the nodes), oil and coal over the
+      PatEx region (EU-wide bus). For use with uncapped fossil imports: PatEx's
+      import caps (with the gap) assume PatEx's production.
 
     ``add_supply_limits`` turns the regions into constraints: per region where the fuel
     is located per node, one summed cap where it sits on one EU-wide bus.
@@ -7174,8 +7282,38 @@ def patex_supply_limits(
     eu = "EU:" + ",".join(patex)  # the PatEx countries together
     imports = {f: {eu: float(imp_ct.loc[patex, f].sum())} for f in imp_ct}
     domestic = {f: {eu: float(dom_ct.loc[patex, f].sum())} for f in dom_ct}
+    if domestic_source == "eurostat":
+        prod_eu = real.loc[patex]
+        if projections_fn:
+            factors = production_projection_factors(
+                projections_fn, patex, prod_eu.attrs["years"], int(horizon),
+                default="EU27",
+            ).reindex(index=prod_eu.index, columns=prod_eu.columns)
+            prod_eu = prod_eu * factors.fillna(1.0)
+            given = factors.stack().dropna()
+            logger.info(
+                f"PatEx countries' production projections {horizon} (factor on "
+                "Eurostat; others flat): "
+                + "; ".join(f"{ct} {f} {v:.3f}" for (ct, f), v in given.items())
+            )
+        domestic = {
+            f: ({ct: float(prod_eu.at[ct, f]) for ct in patex} if f == "gas"
+                else {eu: float(prod_eu[f].sum())})
+            for f in prod_eu.columns
+        }
+    elif domestic_source != "patex":
+        raise ValueError(f"import_limits.patex_domestic: unknown {domestic_source!r}")
     if fallback:
         prod = eurostat_latest(balances, "PPRD", fallback, production, year)
+        if projections_fn:
+            factors = production_projection_factors(
+                projections_fn, fallback, prod.attrs["years"], int(horizon)
+            ).reindex(index=prod.index, columns=prod.columns)
+            prod = prod * factors.fillna(1.0)
+            logger.info(
+                f"production projections {horizon} (factor on Eurostat): "
+                + "; ".join(f"{ct} {f} {v:.3f}" for (ct, f), v in factors.stack().items())
+            )
         if population_fn:
             pop = ardeco_population(population_fn, bundle + fallback, year)
             per_capita = imp_ct.sum() / pop[bundle].sum()  # TWh per person
@@ -7310,6 +7448,214 @@ def add_boundary_tie_break(n: pypsa.Network, outside: list[str], penalty: float)
     cross = pipes & country[0].notna() & country[1].notna() & (out0 != out1)
     n.links.loc[cross, "marginal_cost"] += penalty
     logger.info(f"transit tie-break {penalty} EUR/MWh on {int(cross.sum())} pipelines")
+
+
+def import_prices_for(fn: str, year: int) -> dict[str, float]:
+    """``import_limits.import_prices``: carrier -> price [EUR/MWh] of the horizon
+    ``year``, linear between the years of ``fn`` (carrier, year, price), flat outside."""
+    df = pd.read_csv(fn, comment="#")
+    out = {}
+    for carrier, g in df.groupby("carrier"):
+        g = g.sort_values("year")
+        out[carrier] = float(np.interp(year, g.year.astype(float), g.price.astype(float)))
+    return out
+
+
+def add_export_share_limits(n: pypsa.Network, fn: str, outside: list[str]) -> None:
+    """One ``GlobalConstraint`` of type ``export_share`` per country of ``outside`` with
+    a row in ``fn`` (``import_limits.export_shares``); ``constant`` = the share,
+    ``carrier_attribute`` "fuel|country". ``solve_network.add_export_share_limits``
+    writes: net fossil flow into the pool <= share x the country's production."""
+    df = pd.read_csv(fn, comment="#")
+    unknown = set(df.fuel) - {"oil"}
+    if unknown:
+        raise ValueError(f"{fn}: export shares only for oil, not {sorted(unknown)}")
+    for row in df[df.country.isin(outside)].itertuples():
+        if not (n.buses.country == row.country).any():
+            continue
+        n.add("GlobalConstraint", f"export share {row.fuel} {row.country}",
+              type="export_share", carrier_attribute=f"{row.fuel}|{row.country}",
+              sense="<=", constant=float(row.share))
+        logger.info(f"export share {row.fuel} {row.country}: {row.share:.3f} of production")
+
+
+def fit_domestic_gas_capacity(
+    n: pypsa.Network, caps: dict, countries: list[str], costs: pd.DataFrame
+) -> None:
+    """Give each country of ``countries`` with a domestic gas cap (``caps``: {country:
+    TWh/year}) the field capacity to produce it (``import_limits.domestic_gas_capacity_fit``,
+    user 2026-12-14). PyPSA-Eur's field capacities come from GEM, which lists the large
+    fields only: Hungary's onshore fields add up to 156 MW (1.4 TWh/year at most, a tenth
+    of its Eurostat production) and Croatia, Czechia, Slovakia, ... have none, so their
+    caps (Eurostat production on the official trajectory) could never bind. Capacity
+    becomes at least cap / hours, i.e. the cap produced flat over the year (gas fields
+    run baseload; storage does the seasonal swing). Existing generators are scaled up;
+    a country without one gets a generator on its first gas bus at the gas fuel cost.
+    Never lowers a capacity, so production stays bounded by the cap only."""
+    gens = n.generators[n.generators.carrier == "gas production"]
+    where = component_countries(n, "Generator", ["gas production"])
+    hours_per_year = 8760.0  # caps are per year, whatever the modelled period
+    gas_buses = n.buses.index[n.buses.carrier == "gas"]
+    bus_country = bus_countries(n, pd.Series(gas_buses, index=gas_buses))
+    for country in countries:
+        cap = caps.get(country)
+        if cap is None or not np.isfinite(cap) or cap <= 0:
+            continue
+        needed = cap * 1e6 / hours_per_year  # MW
+        sel = where.index[where == country]
+        have = float(gens.loc[sel, "p_nom"].sum()) if len(sel) else 0.0
+        if have >= needed:
+            continue
+        if have > 0:
+            n.generators.loc[sel, "p_nom"] *= needed / have
+            logger.info(
+                f"domestic gas capacity {country}: {have:.0f} -> {needed:.0f} MW "
+                f"(cap {cap:.2f} TWh/year)"
+            )
+            continue
+        buses = sorted(bus_country.index[bus_country == country])
+        if not buses:
+            logger.warning(f"domestic gas capacity {country}: no gas bus, cap {cap:.2f} TWh unused")
+            continue
+        n.add(
+            "Generator",
+            buses[0],
+            suffix=" production",
+            bus=buses[0],
+            carrier="gas production",
+            p_nom=needed,
+            marginal_cost=costs.at["gas", "fuel"],
+        )
+        logger.info(
+            f"domestic gas capacity {country}: new {buses[0]} production, "
+            f"{needed:.0f} MW (cap {cap:.2f} TWh/year)"
+        )
+
+
+def add_domestic_gas_netback(n: pypsa.Network, countries: list[str], netback: float) -> None:
+    """``netback`` [EUR/MWh] off the ``gas production`` generators of ``countries`` (the
+    PatEx countries; ``import_limits.domestic_gas_netback``, user 2026-12-14): the gas
+    fuel price is a delivered hub price, which includes the import costs (LNG
+    regasification, entry tariffs) that a domestic field avoids."""
+    where = component_countries(n, "Generator", ["gas production"])
+    sel = where.index[where.isin(countries)]
+    n.generators.loc[sel, "marginal_cost"] -= netback
+    logger.info(
+        f"domestic gas netback {netback} EUR/MWh on {len(sel)} gas production "
+        "generators: " + ", ".join(sel)
+    )
+
+
+def add_outside_production_discount(
+    n: pypsa.Network, outside: list[str], discount: float, unlocated: bool = False
+) -> None:
+    """``discount`` [EUR/MWh] off the gas, oil and coal production of the countries in
+    ``outside`` (non-PatEx, e.g. GB, NO; tie-break, see
+    ``import_limits.outside_production_discount``): at equal fuel prices their own
+    fields come before supply from outside the model. ``unlocated``: also the
+    production on EU-wide buses (the PatEx countries' oil and coal, with
+    ``import_limits.domestic_production_discount``)."""
+    if not discount or not outside:
+        return
+    carriers = ["gas production", "oil production", "coal production"]
+    where = component_countries(n, "Generator", carriers)
+    sel = where.index[where.isin(outside) | (where.isna() if unlocated else False)]
+    n.generators.loc[sel, "marginal_cost"] -= discount
+    logger.info(
+        f"outside production discount {discount} EUR/MWh on {len(sel)} generators: "
+        + ", ".join(sel)
+    )
+
+
+def add_norway_gas_hub(n: pypsa.Network, gas_input_nodes: pd.DataFrame) -> None:
+    """
+    Norway's gas fields on one offshore bus ("NO offshore gas"), as the Gassled system
+    that collects them, instead of the onshore NO buses whose internal links are
+    small (upstream: 1.5-3 GW between NO zones vs ~420 GW of field capacity).
+
+    - every NO ``gas production`` generator moves to the hub;
+    - hub -> each NO bus that had fields: a link of the fields' capacity (the gas
+      processing plants landing Norway's own supply);
+    - hub -> each landing bus of a Norwegian export pipeline (SciGRID_gas entries from
+      Norway, ``norway_export`` of ``build_gas_input_locations``), at the entry's
+      capacity: Norway's exports now come from its fields and count in its domestic
+      cap, instead of free entries from outside the model.
+
+    Links are existing ``gas pipeline`` assets (fixed, infinite lifetime: re-added at
+    every horizon like the other pipelines); they are not H2-retrofit candidates.
+    """
+    if gas_input_nodes is None or "norway_export" not in gas_input_nodes:
+        logger.info("norway_gas_hub: no Norwegian export entries, nothing changed")
+        return
+    gens = n.generators[n.generators.carrier == "gas production"]
+    gens = gens[gens.bus.map(n.buses.location).map(n.buses.country) == "NO"]
+    if gens.empty:
+        raise ValueError("import_limits.norway_gas_hub: no gas production in Norway")
+    fields = gens.groupby("bus").p_nom.sum()
+    main = fields.idxmax()  # bus with the largest field capacity: hub's location
+    hub = "NO offshore gas"
+    loc = n.buses.at[main, "location"]
+    n.add("Bus", hub, carrier="gas", location=loc, country="NO",
+          x=n.buses.at[main, "x"], y=n.buses.at[main, "y"], unit="MWh_LHV")
+    n.generators.loc[gens.index, "bus"] = hub
+    n.add("Link", "gas pipeline NO offshore -> " + fields.index, bus0=hub,
+          bus1=fields.index, carrier="gas pipeline", p_nom=fields.values,
+          lifetime=np.inf)
+    exports = gas_input_nodes["norway_export"].dropna()
+    exports = exports[exports > 0].rename(lambda x: x + " gas")
+    missing = exports.index.difference(n.buses.index)
+    if len(missing):
+        raise ValueError(f"norway_gas_hub: landing buses not in the network: {list(missing)}")
+    n.add("Link", "gas pipeline NO offshore -> " + exports.index, bus0=hub,
+          bus1=exports.index, carrier="gas pipeline", p_nom=exports.values,
+          lifetime=np.inf)
+    logger.info(
+        f"norway_gas_hub: {len(gens)} NO field generators ({fields.sum() / 1e3:.1f} GW) "
+        f"on {hub!r}; exports [GW]: "
+        + ", ".join(f"{b} {v / 1e3:.1f}" for b, v in exports.items())
+    )
+
+
+def production_projection_factors(
+    fn: str | list[str], countries: list[str], base_years: dict[str, int], year: int,
+    default: str | None = None,
+) -> pd.DataFrame:
+    """Factor per country and fuel = projection(``year``) / projection(base year of the
+    country), linear between the listed years (``import_limits.production_projections``).
+    ``default`` (e.g. "EU27"): rows of that pseudo-country are the trajectory of the
+    countries without rows of their own for that fuel. Countries or fuels without
+    rows: no factor (NaN). ``fn`` may be a list of CSVs (concatenated)."""
+    fns = [fn] if isinstance(fn, (str, os.PathLike)) else list(fn)
+    df = pd.concat([pd.read_csv(f, comment="#") for f in fns], ignore_index=True)
+    dup = df.duplicated(["country", "fuel", "year"])
+    if dup.any():
+        raise ValueError(
+            f"production projections {fns}: duplicate rows "
+            f"{df.loc[dup, ['country', 'fuel', 'year']].values.tolist()}"
+        )
+    if default is not None:
+        own = set(zip(df.country, df.fuel))
+        base = df[df.country == default]
+        added = [
+            base[base.fuel == fuel].assign(country=ct)
+            for ct in countries
+            for fuel in base.fuel.unique()
+            if (ct, fuel) not in own
+        ]
+        df = pd.concat([df[df.country != default], *added])
+    out = pd.DataFrame(index=countries, dtype=float)
+    for (ct, fuel), g in df[df.country.isin(countries)].groupby(["country", "fuel"]):
+        s = g.groupby("year").value.sum().sort_index()
+        base = base_years[ct]
+        for y in (base, year):
+            if not s.index.min() <= y <= s.index.max():
+                raise ValueError(
+                    f"{fns}: {ct} {fuel} has no data around {y} "
+                    f"({s.index.min()}-{s.index.max()})"
+                )
+        grid = s.reindex(s.index.union([base, year])).interpolate("index")
+        out.loc[ct, fuel] = grid[year] / grid[base]
+    return out
 
 
 def split_pooled_supply(n: pypsa.Network, outside: list[str]) -> None:
@@ -7485,7 +7831,11 @@ BIO_SUPPLY = {
 
 
 def patex_bio_limits(
-    n: pypsa.Network, potentials_fn: str, supply_fn: str, fallback: list[str]
+    n: pypsa.Network,
+    potentials_fn: str,
+    supply_fn: str,
+    fallback: list[str],
+    fixed_unsustainable: bool = False,
 ) -> dict[str, float | None]:
     """
     PatEx soft-link, ``patex.bioenergy: self_sufficient`` (audit #7): cap on the
@@ -7495,6 +7845,9 @@ def patex_bio_limits(
     Cap = min(PyPSA-Eur potential of the region, PatEx domestic production + imports
     of the PatEx countries + PyPSA-Eur potential of the countries without PatEx data).
     With no bio imports into the region, PatEx's imports have to be produced inside it.
+    ``fixed_unsustainable`` (``patex.unsustainable_bio_use: fixed``): the forced
+    "unsustainable" amount must fit under the cap, else the solve would be infeasible:
+    ValueError.
     """
     pot = pd.read_csv(potentials_fn, index_col=0) / 1e6  # MWh/a per node → TWh/a
     country = pot.index.to_series().map(n.buses.country)
@@ -7503,6 +7856,12 @@ def patex_bio_limits(
     countries = sorted(set(country))
     patex = [c for c in countries if c not in set(fallback)]
     caps = {}
+    by_unsus = {
+        fuel: pot.reindex(
+            columns=[c for c in cols if c.startswith("unsustainable ")], fill_value=0.0
+        ).sum().sum()
+        for fuel, (cols, _) in BIO_SUPPLY.items()
+    }
     for fuel, (pot_cols, patex_cols) in BIO_SUPPLY.items():
         by_ct = pot.reindex(columns=pot_cols, fill_value=0.0).sum(axis=1).groupby(country).sum()
         missing = [c for c in patex_cols if c not in supply]
@@ -7522,6 +7881,14 @@ def patex_bio_limits(
             + (f"capped at {cap:.1f}" if cap < pypsa_total else "PyPSA-Eur's potential kept")
         )
         caps[fuel] = cap if cap < pypsa_total else None
+        forced = float(by_unsus.get(fuel, 0.0))
+        if fixed_unsustainable and caps[fuel] is not None and forced > cap + 1e-6:
+            raise ValueError(
+                f"Bioenergy {fuel}: forced 'unsustainable' use {forced:.1f} TWh/a exceeds "
+                f"the PatEx cap {cap:.1f} TWh/a (infeasible); use "
+                "patex.unsustainable_bio_use: upper_bound or patex.bioenergy: "
+                "pypsa_potentials"
+            )
     return caps
 
 
@@ -7529,7 +7896,9 @@ def relax_unsustainable_biomass(n: pypsa.Network) -> None:
     """
     PyPSA-Eur forces the use of its "unsustainable" biomass (today's production × the
     retained share): ``e_sum_min = e_sum_max`` per generator and, with faux biomass
-    transport, a ``==`` global constraint on the total. Made upper bounds (audit #7).
+    transport, a ``==`` global constraint on the total. Made upper bounds (audit #7),
+    only with ``patex.unsustainable_bio_use: upper_bound``; the default ``fixed`` keeps
+    upstream's forced use (user, 2026-12-10).
     """
     unsus = n.generators.carrier.str.startswith("unsustainable ")
     n.generators.loc[unsus, "e_sum_min"] = 0.0
@@ -7873,6 +8242,13 @@ def main(
         clip_gas_storage=not patex["enable"],
         split_gas_production=params.import_limits["enable"],
     )
+    if params.import_limits["norway_gas_hub"]:
+        if not (options["gas_network"] and params.import_limits["enable"]):
+            raise ValueError(
+                "import_limits.norway_gas_hub needs sector.gas_network and "
+                "import_limits.enable"
+            )
+        add_norway_gas_hub(n, gas_input_nodes)
 
     # Hydrogen already implemented in add_h2_gas_infrastructure
     extendable_carriers = params.electricity["extendable_carriers"]
@@ -8110,6 +8486,11 @@ def main(
         )
 
     if options["imports"]["enable"]:
+        if params.import_limits["enable"] and inputs.get("import_prices"):
+            prices = import_prices_for(inputs.import_prices, investment_year)
+            logger.info(f"import_limits.import_prices ({investment_year}): {prices}")
+            options = {**options, "imports": {**options["imports"],
+                       "price": {**options["imports"]["price"], **prices}}}
         add_import_options(n, costs, options, spatial, gas_input_nodes)
 
     if params.import_limits["enable"]:
@@ -8131,23 +8512,59 @@ def main(
                 int(params.energy_totals_year),
                 patex["fallback_countries"],
                 inputs.get("population") or None,
+                inputs.get("production_projections") or None,
+                investment_year,
+                params.import_limits["patex_domestic"],
             ).items():
                 limits[kind].update(values)
         if patex["enable"] and patex["import_limits"] and (
-            patex["bioenergy"] == "self_sufficient"
+            patex["bioenergy"] in ("self_sufficient", "pypsa_potentials")
         ):
-            # audit #7: no bio imports into the modelled region; domestic supply
-            # <= min(PyPSA-Eur potential, PatEx domestic + imports); no forced use
-            for fuel, cap in patex_bio_limits(
-                n,
-                inputs.biomass_potentials,
-                inputs.patex_supply,
-                patex["fallback_countries"],
-            ).items():
+            # audit #7: no bio imports into the modelled region; "unsustainable"
+            # biomass forced (patex.unsustainable_bio_use: fixed, user 2026-12-10) or an
+            # upper bound (upper_bound, audit #7 until 2026-12-10).
+            # self_sufficient: domestic supply <= min(PyPSA-Eur potential, PatEx
+            # domestic + imports); pypsa_potentials (user, 2026-12-09): PyPSA-Eur's
+            # potentials only (no PatEx cap)
+            for fuel in BIO_SUPPLY:
                 limits["import"][fuel] = 0.0
-                if cap is not None:
-                    limits["domestic"][fuel] = cap
-            relax_unsustainable_biomass(n)
+            if patex["bioenergy"] == "self_sufficient":
+                for fuel, cap in patex_bio_limits(
+                    n,
+                    inputs.biomass_potentials,
+                    inputs.patex_supply,
+                    patex["fallback_countries"],
+                    fixed_unsustainable=patex["unsustainable_bio_use"] == "fixed",
+                ).items():
+                    if cap is not None:
+                        limits["domestic"][fuel] = cap
+            else:
+                logger.info(
+                    "Bioenergy (patex.bioenergy: pypsa_potentials): no imports, domestic "
+                    "supply = PyPSA-Eur's potentials (no PatEx cap)"
+                )
+            if patex["unsustainable_bio_use"] == "upper_bound":
+                relax_unsustainable_biomass(n)
+            else:
+                logger.info(
+                    "Unsustainable biomass (patex.unsustainable_bio_use: fixed): forced "
+                    "use of PyPSA-Eur's phased-out amounts kept"
+                )
+        # fuels without an import cap (e.g. fossil: the CO2 cap decides; user,
+        # 2026-12-03); their domestic caps stay
+        uncapped = params.import_limits["uncapped_imports"]
+        for fuel in uncapped:
+            limits["import"].pop(fuel, None)
+        if uncapped:
+            logger.info(f"import_limits.uncapped_imports: no import cap on {uncapped}")
+        if params.import_limits["patex_domestic"] == "eurostat":
+            capped = {"gas", "oil", "coal"} - set(uncapped)
+            if capped:
+                raise ValueError(
+                    "import_limits.patex_domestic: eurostat needs "
+                    f"{sorted(capped)} in uncapped_imports (PatEx's import caps assume "
+                    "PatEx's domestic production)"
+                )
         total = lambda v: sum(v.values()) if isinstance(v, dict) else v  # noqa: E731
         add_domestic_supply(
             n,
@@ -8166,6 +8583,42 @@ def main(
             add_boundary_tie_break(
                 n, outside, params.import_limits["transit_penalty"]
             )
+            discount = params.import_limits["outside_production_discount"]
+            if discount and discount <= params.import_limits["transit_penalty"]:
+                raise ValueError(
+                    "import_limits.outside_production_discount must exceed "
+                    "transit_penalty, else the EU still prefers its own imports"
+                )
+            add_outside_production_discount(n, outside, discount)
+            if inputs.get("export_shares"):
+                add_export_share_limits(n, inputs.export_shares, outside)
+            own = params.import_limits["domestic_production_discount"]
+            if own and own <= discount:
+                raise ValueError(
+                    "import_limits.domestic_production_discount must exceed "
+                    "outside_production_discount, else the PatEx countries' fields "
+                    "do not come first"
+                )
+            if params.import_limits.get("domestic_gas_capacity_fit"):
+                # before the discounts, so new fields get them too
+                gas_caps = limits["domestic"].get("gas")
+                fit_domestic_gas_capacity(
+                    n,
+                    gas_caps if isinstance(gas_caps, dict) else {},
+                    [c for c in params.countries if c not in outside],
+                    costs,
+                )
+            add_outside_production_discount(
+                n,
+                [c for c in params.countries if c not in outside],
+                own,
+                unlocated=True,
+            )
+            netback = params.import_limits.get("domestic_gas_netback", 0.0)
+            if netback:
+                add_domestic_gas_netback(
+                    n, [c for c in params.countries if c not in outside], netback
+                )
         add_supply_limits(n, limits, nyears)
 
     # carbon in plastics counted as in the inventory (audit #7): CO2 correction when
@@ -8286,6 +8739,33 @@ def main(
                 axis=1, min_count=1
             )
 
+        # patex.data_centers: today's out of the measured load and of PatEx's base
+        # load, the horizon's as a flat load of their own (EU27 countries)
+        data_centres = None
+        dc_cfg = patex.get("data_centers") or {}
+        if dc_cfg.get("enable"):
+            from scripts._patex_data_centres import (
+                add_data_centre_load,
+                data_centre_demand,
+                flat_load,
+                node_split,
+            )
+
+            data_centres = data_centre_demand(
+                pd.read_csv(inputs.patex_data_centres_tyndp),
+                pd.read_csv(inputs.patex_data_centres_today, index_col=0)["twh"],
+                {int(y): float(v) for y, v in dc_cfg["eu_total"].items()},
+                int(current_horizon),
+                dc_cfg["tyndp_scenario"],
+                int(dc_cfg["share_year"]),
+            )
+            logger.info(
+                f"patex.data_centers {current_horizon}: EU27 "
+                f"{data_centres['horizon'].sum():.1f} TWh (today "
+                f"{data_centres['today'].sum():.1f} TWh)"
+            )
+            data_centres = data_centres * nyears
+
         def cooling_load(ct, loads_i, energy, shapes):
             """MW per load of ``loads_i``: ``energy`` [TWh] per sector × its shape."""
             return sum(
@@ -8311,6 +8791,27 @@ def main(
                     n.loads_t.p_set[loads_i] -= cooling_load(
                         ct, loads_i, today, cooling_shapes
                     )
+            dc_split = None
+            if data_centres is not None and patex_country and ct in data_centres.index:
+                dc_split = node_split(n.loads_t.p_set[loads_i], weights)
+                dc_today, dc_horizon = data_centres.loc[ct, ["today", "horizon"]]
+                # out of the measured load (its shape); PatEx's base load holds no
+                # data centres (user, 2026-12-01) unless in_patex_base_load
+                n.loads_t.p_set[loads_i] -= flat_load(dc_today * 1e6, dc_split, weights)
+                in_patex = bool(dc_cfg.get("in_patex_base_load", False))
+                if in_patex:
+                    if dc_today >= total:
+                        raise ValueError(
+                            f"patex.data_centers {ct}: today's data centres "
+                            f"({dc_today:.2f} TWh) >= PatEx base load ({total:.2f} TWh)"
+                        )
+                    total = total - dc_today
+                logger.info(
+                    f"PatEx data centres {ct}: today {dc_today / nyears:.2f} TWh out of "
+                    "the measured load"
+                    + (" and of PatEx's base load" if in_patex else "")
+                    + f", {dc_horizon / nyears:.2f} TWh as flat load"
+                )
             # residual before rescaling: same in every horizon (audit #5)
             residual = n.loads_t.p_set[loads_i].sum(axis=1)
             monthly = residual.groupby(residual.index.month).mean()
@@ -8356,6 +8857,10 @@ def main(
                     loads_i,
                     cooling_load(ct, loads_i, patex_cooling, cooling_shapes_horizon),
                 )
+            if dc_split is not None:
+                add_data_centre_load(
+                    n, loads_i, flat_load(dc_horizon * 1e6, dc_split, weights)
+                )
 
     # PatEx soft-link: rail, aviation and shipping electricity and hydrogen rail
     # as own loads (shape of the rescaled base load, so after it)
@@ -8368,5 +8873,69 @@ def main(
         add_patex_cooking_loads(n, costs, patex_cooking_loads, spatial)
     if patex_dh_loss is not None:
         add_patex_district_heating_losses(n, patex_dh_loss)
+
+    # PatEx soft-link: decentral heat pump heat at most PatEx's per country, or at
+    # most the logistic market trend's share of the decentral heat demand
+    if (
+        patex["enable"]
+        and patex["heat_pump_cap"]
+        and patex["heat_pump_cap_source"] == "trend"
+    ):
+        from scripts._heat_pumps import add_heat_pump_limits, decentral_heat_demand
+
+        shares = pd.read_csv(inputs.heat_pump_trend, index_col=0)[str(current_horizon)]
+        demand = decentral_heat_demand(n)
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_pump_limits(
+            n,
+            (shares * demand).dropna(),
+            patex_countries,
+            nyears,
+            source=f"market trend {current_horizon}",
+        )
+    elif patex["enable"] and patex["heat_pump_cap"]:
+        from scripts._heat_pumps import add_heat_pump_limits
+
+        parameters = pd.read_csv(inputs.patex_parameters, index_col=0)
+        if "heat pump heat" not in parameters:
+            raise ValueError(
+                f"{inputs.patex_parameters}: no 'heat pump heat': re-export the bundle "
+                "(patex-pypsa export-coupling) or set patex.heat_pump_cap: false"
+            )
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_pump_limits(n, parameters["heat pump heat"], patex_countries, nyears)
+
+    # PatEx soft-link: decentral resistive heating electricity at most today's
+    if patex["enable"] and patex["resistive_heat_cap"]:
+        from scripts._heat_pumps import add_resistive_limits
+
+        resistive = pd.read_csv(inputs.resistive_heating_today, index_col=0).iloc[:, 0]
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_resistive_limits(n, resistive, patex_countries, nyears)
+
+    # PatEx soft-link: decentral heating electricity (heat pumps + resistive) at most
+    # PatEx's building space and water heating electricity per country
+    if patex["enable"] and patex["heat_electricity_cap"]:
+        from scripts._heat_pumps import HEATING_ELECTRICITY, add_heat_electricity_limits
+
+        totals = pd.read_csv(inputs.patex_energy_totals, index_col=0)
+        missing = [c for c in HEATING_ELECTRICITY if c not in totals]
+        if missing:
+            raise ValueError(
+                f"{inputs.patex_energy_totals}: no {missing}: set "
+                "patex.heat_electricity_cap: false"
+            )
+        patex_countries = [
+            c for c in params.countries if c not in patex["fallback_countries"]
+        ]
+        add_heat_electricity_limits(
+            n, totals[HEATING_ELECTRICITY].sum(axis=1), patex_countries, nyears
+        )
 
     logger.info("Completed sector components")

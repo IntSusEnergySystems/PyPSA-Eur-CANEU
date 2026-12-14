@@ -66,6 +66,34 @@ rule build_patex_demands:
         scripts("build_patex_demands.py")
 
 
+rule build_heat_pump_trend:
+    """Share of decentral building heat from heat pumps per country and year, logistic trend."""
+    input:
+        eurostat="data/heat_pumps/official/eurostat_nrg_bal_c_RA600_all_balances_GWH.tsv",
+        ehpa_stock="data/heat_pumps/ehpa/stock_19_countries_2012_2024.csv",
+        ehpa_countries="data/heat_pumps/ehpa/stock_sales_2024_by_country.csv",
+        energy_totals=resources("energy_totals.csv"),
+        heating_efficiencies=resources("heating_efficiencies.csv"),
+        district_heat_share=resources("district_heat_share.csv"),
+    output:
+        trend=resources("heat_pump_trend.csv"),
+        resistive=resources("resistive_heating_today.csv"),
+    params:
+        countries=config_provider("countries"),
+        energy_totals_year=config_provider("energy", "energy_totals_year"),
+        spf=config_provider("patex", "heat_pump_trend_spf"),
+        floor_countries=config_provider("patex", "heat_pump_trend_floor_countries"),
+        floor_quantile=config_provider("patex", "heat_pump_trend_floor_quantile"),
+        base_year=2024,
+    log:
+        logs("build_heat_pump_trend.log"),
+    threads: 1
+    resources:
+        mem_mb=1000,
+    script:
+        scripts("build_heat_pump_trend.py")
+
+
 def patex_temperature_shift(w):
     """Temperature shift [°C] of horizon ``w.horizon`` (``patex.temperature_shift``)."""
     patex = get_config(w)["patex"]

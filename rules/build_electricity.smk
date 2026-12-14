@@ -671,6 +671,13 @@ rule process_cost_data:
             horizon=cost_year(w)
         ),
         custom_costs=config_provider("costs", "custom_cost_fn"),
+        # PyPSA-Eur-CANEU patex.biogas_costs: dea_v0015
+        biogas_costs=lambda w: (
+            "data/biogas_costs_dea_v0015.csv"
+            if config_provider("patex", "enable")(w)
+            and config_provider("patex", "biogas_costs")(w) == "dea_v0015"
+            else []
+        ),
     output:
         resources("costs_{horizon}_processed.csv"),
     log:

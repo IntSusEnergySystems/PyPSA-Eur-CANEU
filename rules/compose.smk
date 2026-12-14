@@ -67,6 +67,12 @@ def get_compose_inputs(w):
             and cfg["interconnection_limits"]["ntc_file"]
             else []
         ),
+        interconnection_needs=(
+            cfg["interconnection_limits"]["needs_file"]
+            if cfg["interconnection_limits"]["enable"]
+            and cfg["interconnection_limits"]["needs_file"]
+            else []
+        ),
         offshore_wind_goals=(
             cfg["renewable_limits"]["offshore_goals_file"]
             if cfg["renewable_limits"]["enable"]
@@ -101,6 +107,13 @@ def get_compose_inputs(w):
             cfg["existing_only"]["renewable_capacities_file"]
             if cfg["existing_only"]["enable"]
             and cfg["existing_only"]["renewable_capacities_file"]
+            and foresight != "overnight"
+            and horizon == horizons[0]
+            else []
+        ),
+        existing_batteries=(
+            cfg["existing_batteries"]["file"]
+            if cfg["existing_batteries"]["enable"]
             and foresight != "overnight"
             and horizon == horizons[0]
             else []
@@ -144,6 +157,32 @@ def get_compose_inputs(w):
             and cfg["patex"]["enable"]
             and cfg["patex"]["import_limits"]
             and cfg["patex"]["fallback_import_caps"] == "eu_per_capita"
+            else []
+        ),
+        # official production projections of the non-PatEx countries (GB, NO)
+        production_projections=(
+            cfg["import_limits"]["production_projections"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["patex"]["import_limits"]
+            and cfg["import_limits"]["production_projections"]
+            else []
+        ),
+        # world-market import prices per horizon (sector.imports)
+        import_prices=(
+            cfg["import_limits"]["import_prices"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["import_limits"]["import_prices"]
+            else []
+        ),
+        # share of GB / NO oil production that may flow into the EU
+        export_shares=(
+            cfg["import_limits"]["export_shares"]
+            if cfg["import_limits"]["enable"]
+            and cfg["patex"]["enable"]
+            and cfg["patex"]["import_limits"]
+            and cfg["import_limits"]["export_shares"]
             else []
         ),
         co2=(
@@ -278,6 +317,20 @@ def get_compose_inputs(w):
                 sector_inputs["patex_cooling_today"] = resources(
                     "patex_cooling_today.csv"
                 )
+            if cfg["patex"]["data_centers"]["enable"]:
+                sector_inputs["patex_data_centres_tyndp"] = (
+                    "data/data_centres_tyndp2026.csv"
+                )
+                sector_inputs["patex_data_centres_today"] = "data/data_centres_today.csv"
+            if (
+                cfg["patex"]["heat_pump_cap"]
+                and cfg["patex"]["heat_pump_cap_source"] == "trend"
+            ):
+                sector_inputs["heat_pump_trend"] = resources("heat_pump_trend.csv")
+            if cfg["patex"]["resistive_heat_cap"]:
+                sector_inputs["resistive_heating_today"] = resources(
+                    "resistive_heating_today.csv"
+                )
             if cfg["patex"]["temperature_shift"].get(int(horizon), 0.0):
                 # horizon's climate: shifted heat demand and cooling profiles
                 sector_inputs["hourly_heat_demand_horizon"] = resources(
@@ -395,6 +448,8 @@ rule compose_network:
         ev_flexibility=config_provider("ev_flexibility"),
         nuclear_fleet=config_provider("nuclear_fleet"),
         existing_only=config_provider("existing_only"),
+        existing_lifetime=config_provider("existing_lifetime"),
+        existing_batteries=config_provider("existing_batteries"),
         heating_stock=config_provider("heating_stock"),
     script:
         scripts("compose_network.py")

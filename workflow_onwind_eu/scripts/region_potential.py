@@ -540,6 +540,40 @@ def ladder(L, cell_km2):
     return elig, out, family
 
 
+# Reason map (--save-reasons): each cell of the region gets the first rule that excludes it,
+# in the ladder's order (the same order as ladder_km2), or "eligible". Land cover is split
+# into forest not admitted, farmland outside the zoning corridors (Wallonia) and the rest.
+REASONS = {0: "outside the region", 1: "eligible", 2: "existing wind-farm site",
+           3: "built-up, water, wetland, rock", 4: "forest not admitted",
+           5: "farmland outside the zoning corridors", 6: "distance to settlements",
+           7: "distance to dwellings", 8: "distance to roads, railways, power lines",
+           9: "nature", 10: "landscape", 11: "flood risk",
+           12: "airports, radars, beacons, military", 13: "slope, altitude", 14: "low wind"}
+REASON_OF = {"habitat_setback": 6, "dwelling_setback": 7, "infrastructure_setback": 8,
+             "nature": 9, "landscape": 10, "risk": 11, "aviation": 12, "navaid": 12,
+             "military": 12, "radar": 12, "slope": 13, "altitude": 13, "low_wind": 14}
+
+
+def reasons(cfg, L, elig):
+    """uint8 code per cell (REASONS), first-excluding rule in ladder order."""
+    code = np.zeros(L["inside"].shape, dtype=np.uint8)
+    left = L["inside"].copy()
+    clc = L["_clc"]
+    lc_out = left & ~L["landcover_ok"]
+    code[lc_out] = 3
+    code[lc_out & np.isin(clc, FOREST_CODES["all"] + [29])] = 4
+    code[lc_out & np.isin(clc, cfg["corine"]["agriculture"])] = 5
+    left &= L["landcover_ok"]
+    for _, keys in LADDER[1:]:
+        for k in keys:
+            hit = left & L[k]
+            code[hit] = REASON_OF[k]
+            left &= ~hit
+    code[left] = 1
+    code[elig & ~left] = 2   # existing sites added back (S8_existing)
+    return code
+
+
 def place(cfg, grid, elig, villages, existing=None, overrides=None, horizon=True):
     """Turbine layout on the eligible cells. With ``existing`` (existing wind-farm
     sites), a first pass repowers those sites, exempt from the open-horizon rule (the
@@ -608,6 +642,9 @@ def main():
     ap.add_argument("--override", nargs="*", default=[])
     ap.add_argument("--out", required=True)
     ap.add_argument("--save-raster", action="store_true")
+    ap.add_argument("--save-reasons", action="store_true",
+                    help="write <region>_reasons.tif: one band per variant, the first rule "
+                         "that excludes each cell (codes in REASONS)")
     ap.add_argument("--no-placement", action="store_true")
     a = ap.parse_args()
 
@@ -630,6 +667,7 @@ def main():
               "area_km2": round(geom.area / 1e6, 1), "overrides": a.override, "variants": {}}
     p_nom = cfg["turbine"]["p_nom_mw"]
     L = build_layers(cfg, geom, grid, country=result["country"])
+    reason_bands = []
     for variant in a.variant:
         t0 = time.time()
         set_variant(cfg, L, variant, a.region)
@@ -641,6 +679,14 @@ def main():
         r = {"ladder_km2": {k: round(v, 1) for k, v in lad.items()},
              "family_km2": {k: round(v, 1) for k, v in fam.items()},
              "n_villages": int(len(L["villages"])), "rule": L["_rule"]}
+        if a.save_reasons:
+            code = reasons(cfg, L, elig)
+            # the map must add up to the ladder: eligible cells = S8_existing, and each
+            # step's exclusions = the drop of ladder_km2 at that step
+            n_ok = int(np.isin(code, (1, 2)).sum())
+            if abs(n_ok * cell_km2 - lad["S8_existing"]) > 0.05:
+                raise RuntimeError(f"reasons: {n_ok * cell_km2} km2 eligible vs ladder {lad['S8_existing']}")
+            reason_bands.append((variant, code))
         area = lad["S8_existing"]
         r["area_x_density_mw"] = {k: round(area * d, 0) for k, d in cfg["densities_mw_km2"].items()}
         if not a.no_placement:
@@ -662,6 +708,15 @@ def main():
         r["seconds"] = round(time.time() - t0)
         result["variants"][variant] = r
         logger.info("%s %s: %s", a.region, variant, json.dumps(r))
+    if reason_bands:
+        with rasterio.open(out / f"{a.region}_reasons.tif", "w", driver="GTiff",
+                           height=grid.shape[0], width=grid.shape[1], count=len(reason_bands),
+                           dtype="uint8", nodata=0, crs=grid.crs, transform=grid.transform,
+                           compress="deflate", predictor=2, tiled=True) as dst:
+            for i, (variant, code) in enumerate(reason_bands, 1):
+                dst.write(code, i)
+                dst.set_band_description(i, variant)
+            dst.update_tags(reasons=json.dumps(REASONS))
     (out / f"{a.region}.json").write_text(json.dumps(result, indent=1))
 
 

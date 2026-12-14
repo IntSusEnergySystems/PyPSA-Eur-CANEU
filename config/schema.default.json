@@ -2313,7 +2313,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M); replaces `sector.bev_dsm_availability`.",
+          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M; High Flex, extrapolated past 2036); replaces `sector.bev_dsm_availability`.",
           "type": "object"
         },
         "avail_max": {
@@ -2677,6 +2677,31 @@
         }
       }
     },
+    "ExistingBatteriesConfig": {
+      "description": "Battery fleet of end 2025 as a fixed vintage of the first horizon (myopic).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream adds no existing battery. With `enable`, `add_existing_baseyear` adds the fleet of `file` per country (split over the nodes by population) as non-extendable stores, chargers and dischargers of `battery` (utility-scale) and `home battery` (residential and commercial). See docs/energy.md, 'Existing batteries'.",
+          "type": "boolean"
+        },
+        "file": {
+          "default": "data/existing_batteries/existing_batteries_2025.csv",
+          "description": "CSV with columns country, carrier (`battery`, `home battery`), e_nom_mwh, p_nom_mw (AC side); built by scripts/build_existing_batteries.py.",
+          "type": "string"
+        },
+        "build_year": {
+          "default": 2025,
+          "description": "Build year of the whole fleet (most of it built 2022-2025).",
+          "type": "integer"
+        },
+        "lifetime": {
+          "default": 15.0,
+          "description": "Years, store and inverter alike (typical Li-ion warranty). technology-data has 25 years for the store and 10 for the inverter, which would leave stores without inverters from 2035.",
+          "type": "number"
+        }
+      }
+    },
     "ExistingCapacitiesConfig": {
       "description": "Configuration for `existing_capacities` settings.",
       "properties": {
@@ -2747,6 +2772,23 @@
             ]
           },
           "type": "array"
+        }
+      }
+    },
+    "ExistingLifetimeConfig": {
+      "description": "Age at which `add_existing_baseyear` retires a plant that has no `DateOut`.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream gives a plant of `powerplants.csv` without `DateOut` the closure year `DateIn` + the cost lifetime of its technology (CCGT, OCGT: 25 years, the technical lifetime of a new plant) and drops it once that year is past; 99.8 % of the gas units have no `DateOut`. With `enable`, the lifetimes below replace the cost lifetime for that estimate only (new plants keep the cost lifetime).",
+          "type": "boolean"
+        },
+        "lifetime": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Years by carrier (`CCGT`, `OCGT`, `coal`, `lignite`, `oil`, `nuclear`, `urban central solid biomass CHP`). Default: gas units 37 years, the observed global average age of retired gas-fired units (Tong et al. 2019, Nature 572, 373-377, Methods).",
+          "type": "object"
         }
       }
     },
@@ -2912,10 +2954,115 @@
           "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
         },
+        "uncapped_imports": {
+          "description": "Fuels whose import caps are dropped in every region (PatEx region and modelled non-PatEx countries), e.g. [gas, oil, coal]: fossil supply is then set by the CO2 cap and prices, not by an import volume. Their domestic caps stay (see `patex_domestic`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "patex_domestic": {
+          "default": "patex",
+          "description": "Domestic gas, oil and coal cap of the PatEx countries (with `patex.import_limits`). `patex`: min(PatEx production, Eurostat production), summed over the PatEx region. `eurostat`: Eurostat production (latest year <= energy_totals_year) x the official trajectory of `production_projections` where the file has rows for the country and fuel (flat otherwise); gas per country (fields per node), oil and coal summed (EU-wide bus). Needs gas, oil and coal in `uncapped_imports` (PatEx's import caps assume PatEx's production).",
+          "enum": [
+            "patex",
+            "eurostat"
+          ],
+          "type": "string"
+        },
+        "domestic_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
+          "type": "number"
+        },
+        "domestic_gas_capacity_fit": {
+          "default": false,
+          "description": "Raise the gas field capacity of each PatEx country to at least its domestic gas cap produced flat over the year (cap / 8760 h); add a field on the country's gas bus where PyPSA-Eur has none. PyPSA-Eur's capacities come from GEM, which lists only the large fields (e.g. Hungary 156 MW against an Eurostat production of about 15 TWh/year; Croatia none), so the caps could not bind. Never lowers a capacity.",
+          "type": "boolean"
+        },
+        "domestic_gas_netback": {
+          "default": 0.0,
+          "description": "Import costs avoided by the gas fields of the PatEx countries [EUR/MWh], subtracted from their fuel cost on top of `domestic_production_discount` (gas only). The fuel price is a delivered hub price (TTF-based), which includes what importers pay to bring gas into the EU grid (LNG regasification, entry tariffs); a domestic field avoids those costs, so its value to the system is the hub price minus them (netback). 0: off.",
+          "type": "number"
+        },
         "transit_penalty": {
           "default": 0.01,
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
           "type": "number"
+        },
+        "uncapped_pool_tie_break": {
+          "default": false,
+          "description": "Apply `transit_penalty` also to the pool flows (oil, coal) of the fuels in `uncapped_imports`. Without a cap the regions' world-market import copies on the EU-wide bus are identical and the solver picks one arbitrarily (e.g. all of Europe's oil through CH); with it each region imports for itself.",
+          "type": "boolean"
+        },
+        "outside_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the modelled non-PatEx countries (e.g. GB, NO), so that their own production is used before supply from outside the model (LNG, pipeline entries, world oil) at the same price. Must exceed `transit_penalty`. Not a cost estimate.",
+          "type": "number"
+        },
+        "production_projections": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (or list of CSVs, concatenated) of official production projections (country, fuel, year, value): the domestic gas / oil / coal cap of a modelled non-PatEx country = its Eurostat production \u00d7 projection(horizon) / projection(Eurostat year), linear between the listed years. Fuels without rows keep Eurostat's value."
+        },
+        "norway_gas_hub": {
+          "default": false,
+          "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
+          "type": "boolean"
+        },
+        "trade_outside_caps": {
+          "description": "Fuels whose exchanges between the PatEx region and a modelled non-PatEx country (pipelines, net pool flows) do not count in either side's import cap; imports from outside the model still do. For fuels made in the model (H2, methanol, NH3). The flows stay in the reports.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "import_prices": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (carrier, year, price [EUR/MWh in the currency year of the cost data], source): prices of the world-market imports of `sector.imports` per horizon (linear between the years given, flat outside), replacing `sector.imports.price` for the carriers listed (e.g. H2, NH3, methanol)."
+        },
+        "export_shares": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
+        },
+        "export_share_basis": {
+          "default": "production",
+          "description": "What `export_shares` multiplies. `production`: the country's oil production in the solution (then the share of its crude sold to the world market has no outlet in the model: the country produces only what it burns itself plus the share, so its exports follow its own oil use). `cap`: its domestic production cap of the horizon (`domestic limit oil <country>`): a fixed limit on the net flow, whatever it produces. `surplus`: its potential surplus, cap - its own fossil oil use (net flow <= share x (cap - own use), written as a limit on its production so that a net importer is not forced to draw from the pool), plus the `cap` limit; the share is then the part of the country's oil exports that goes to the EU.",
+          "enum": [
+            "production",
+            "cap",
+            "surplus"
+          ],
+          "type": "string"
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
@@ -3186,6 +3333,40 @@
             "type": "number"
           },
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
+          "type": "object"
+        },
+        "needs_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "data/interconnection_needs_tyndp2024.csv",
+          "description": "ENTSO-E TYNDP 2024 system needs per border (`scripts/update_interconnection_needs.py`): cross-border capacity increases additional to the 2030 grid, 2040 and 2050. Horizons after `needs_base_year` follow the needs rule instead of `factor` (empty: `factor` at every horizon)."
+        },
+        "needs_base_year": {
+          "default": 2030,
+          "description": "Grid the needs are counted from (ENTSO-E: the 2030 grid); the needs are linear from 0 in this year to their 2040 and 2050 values.",
+          "type": "integer"
+        },
+        "budget_multiplier": {
+          "default": 1.5,
+          "description": "New usable capacity over all modelled borders, above their `needs_base_year` cap, <= this \u00d7 the sum of ENTSO-E's needs on those borders.",
+          "type": "number"
+        },
+        "border_multiplier": {
+          "default": 2.5,
+          "description": "Per border: cap = max(planned grid of the horizon, cap of `needs_base_year` + this \u00d7 ENTSO-E's need on the border); borders without a need (zero or not on ENTSO-E's maps) take the mean need of the modelled borders.",
+          "type": "number"
+        },
+        "in_service_links": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "DC links in service that upstream adds at zero capacity (`transmission_projects.new_link_capacity: zero`) and the OSM grid lacks: name \u2192 rating [MW], given before the base is taken (Greenlink IE\u2013GB, 500 MW, in service 2025).",
           "type": "object"
         },
         "ntc_file": {
@@ -3657,6 +3838,53 @@
           "description": "Final-to-useful building heat conversion of the PatEx countries with PatEx's own efficiencies (bundle `total {sector} {use} efficiency` = PatEx useful heat / final heat, technology mix of the horizon; audit #4) instead of `heating_efficiencies.csv` (today's mix): heat demand = PatEx's useful heat. The bundle's district heat share is on this useful heat. Fallback countries keep PyPSA-Eur's efficiencies.",
           "type": "boolean"
         },
+        "heat_pump_cap": {
+          "default": false,
+          "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
+          "type": "boolean"
+        },
+        "heat_pump_cap_source": {
+          "default": "patex",
+          "description": "Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. 'trend': share of the decentral heat demand of the horizon on a logistic diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), times the decentral heat load of the network.",
+          "enum": [
+            "patex",
+            "trend"
+          ],
+          "type": "string"
+        },
+        "heat_pump_trend_spf": {
+          "default": 3.0,
+          "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
+          "type": "number"
+        },
+        "heat_pump_trend_floor_countries": {
+          "default": [],
+          "description": "Countries whose 2024 heat-pump share (Eurostat ambient heat) is judged under-reported: their starting share is at least `heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "heat_pump_trend_floor_quantile": {
+          "default": 0.25,
+          "description": "Quantile of the other countries' 2024 heat-pump shares used as the floor of `heat_pump_trend_floor_countries`.",
+          "type": "number"
+        },
+        "resistive_heat_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral resistive heaters (rural, urban decentral; existing and new) of each PatEx country at most today's: `energy_totals` electricity for building space and water heating of `energy_totals_year` minus the heat pumps' (Eurostat ambient heat / (SPF - 1)), rule `build_heat_pump_trend`; one `resistive_heat_limit` global constraint per country. Goes with `heat_pump_cap_source: trend` (method B).",
+          "type": "boolean"
+        },
+        "heat_electricity_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
+          "type": "boolean"
+        },
+        "heat_pump_profile": {
+          "default": false,
+          "description": "Decentral heat pumps follow the heat demand they serve: in each snapshot their heat output is at most p_nom \u00d7 (heat load of their bus / its peak), as a building heat pump sized on its building's demand; without it the aggregated node runs them as base load and boilers take the peaks. Applies to all countries.",
+          "type": "boolean"
+        },
         "base_load": {
           "default": true,
           "description": "Rescale the residual electricity load per country to the PatEx value.",
@@ -3666,6 +3894,43 @@
           "default": false,
           "description": "PatEx's electric space cooling (bundle `electricity {residential,services} space cooling`) as its own load per node, with the Hotmaps residential and tertiary cooling profiles applied to the weather year, instead of inside the rescaled base load; today's electric cooling (JRC-IDEES, weather year) is taken out of the measured load with the same profiles (audit #5b). Fallback countries keep cooling in their base load. Needs `base_load`.",
           "type": "boolean"
+        },
+        "data_centers": {
+          "description": "Data-centre electricity as its own flat load (docs/energy.md).",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Data centres as a flat load `<node> data centres` in the EU27 PatEx countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, `data/data_centres_today.csv`) taken out of the measured load (and of PatEx's base load with `in_patex_base_load`), the horizon's added: EU27 total from `eu_total`, then the relative growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split with the TYNDP shares of `share_year`, no country below today's level. Split over a country's nodes like its measured load. Needs `base_load`.",
+              "type": "boolean"
+            },
+            "eu_total": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "EU27 data-centre electricity [TWh/a] per year, linear between the years (Commission COM(2026) 500, from IEA 2025: 68 TWh in 2024, 114 TWh in 2030); after the last year, the relative growth of the TYNDP EU27 sum.",
+              "type": "object"
+            },
+            "tyndp_scenario": {
+              "default": "NT",
+              "description": "TYNDP 2026 scenario of the growth after `eu_total` and of the country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+              "enum": [
+                "NT",
+                "HEV",
+                "LEV"
+              ],
+              "type": "string"
+            },
+            "in_patex_base_load": {
+              "default": false,
+              "description": "Whether PatEx's `electricity base load` holds today's data centres. False (user, 2026-12-01: PatEx has no data-centre electricity): today's are taken out of the measured load only (its shape), demand = PatEx base load + horizon's data centres. True: also taken out of PatEx's base load.",
+              "type": "boolean"
+            },
+            "share_year": {
+              "default": 2040,
+              "description": "TYNDP year whose country shares split the EU27 total (2040: the 2030 values hold inconsistencies, e.g. IE below today's metered level).",
+              "type": "integer"
+            }
+          }
         },
         "gb_load_dukes": {
           "default": false,
@@ -3700,10 +3965,41 @@
         },
         "bioenergy": {
           "default": "patex_imports",
-          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use.",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) as set by `unsustainable_bio_use`. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
           "enum": [
             "patex_imports",
-            "self_sufficient"
+            "self_sufficient",
+            "pypsa_potentials"
+          ],
+          "type": "string"
+        },
+        "unsustainable_bio_use": {
+          "default": "fixed",
+          "description": "PyPSA-Eur's 'unsustainable' biomass (today's production x `biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream (`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to 2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
+          "enum": [
+            "fixed",
+            "upper_bound"
+          ],
+          "type": "string"
+        },
+        "bio_phaseout_base_year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base year of PyPSA-Eur's 'unsustainable' bioenergy (today's primary production of solid biofuels, biogas and liquid biofuels, phased out with `biomass.share_unsustainable_use_retained`): Eurostat `nrg_bal_c` PPRD of this year per country (latest earlier year where missing); GB (no Eurostat data after 2019): its 2019 Eurostat value x DUKES Table 1.1 bioenergy & waste production of this year / 2019 (`data/gb_bioenergy_production_dukes.csv`). None: upstream's year (2019 with GB modelled, else 2021)."
+        },
+        "biogas_costs": {
+          "default": "technology_data",
+          "description": "Biogas cost assumptions. `technology_data`: upstream's (fuel 'biogas' from 'JRC and Zappa', plant and upgrading from an earlier Danish Energy Agency edition). `dea_v0015` (user, 2026-12-09): feedstock = technology-data's 'biogas manure' fuel (JRC ENSPRESO) and the plant and upgrading investment, fixed and variable O&M of the Danish Energy Agency's catalogue 'Renewable fuels' version 0015 (sheets 81 and 91, small plants; `data/biogas_costs_dea_v0015.csv`).",
+          "enum": [
+            "technology_data",
+            "dea_v0015"
           ],
           "type": "string"
         },
@@ -3761,6 +4057,43 @@
               "type": "string"
             }
           }
+        }
+      }
+    },
+    "PatexDataCenters": {
+      "description": "Data-centre electricity as its own flat load (docs/energy.md).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Data centres as a flat load `<node> data centres` in the EU27 PatEx countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, `data/data_centres_today.csv`) taken out of the measured load (and of PatEx's base load with `in_patex_base_load`), the horizon's added: EU27 total from `eu_total`, then the relative growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split with the TYNDP shares of `share_year`, no country below today's level. Split over a country's nodes like its measured load. Needs `base_load`.",
+          "type": "boolean"
+        },
+        "eu_total": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "EU27 data-centre electricity [TWh/a] per year, linear between the years (Commission COM(2026) 500, from IEA 2025: 68 TWh in 2024, 114 TWh in 2030); after the last year, the relative growth of the TYNDP EU27 sum.",
+          "type": "object"
+        },
+        "tyndp_scenario": {
+          "default": "NT",
+          "description": "TYNDP 2026 scenario of the growth after `eu_total` and of the country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+          "enum": [
+            "NT",
+            "HEV",
+            "LEV"
+          ],
+          "type": "string"
+        },
+        "in_patex_base_load": {
+          "default": false,
+          "description": "Whether PatEx's `electricity base load` holds today's data centres. False (user, 2026-12-01: PatEx has no data-centre electricity): today's are taken out of the measured load only (its shape), demand = PatEx base load + horizon's data centres. True: also taken out of PatEx's base load.",
+          "type": "boolean"
+        },
+        "share_year": {
+          "default": 2040,
+          "description": "TYNDP year whose country shares split the EU27 total (2040: the 2030 values hold inconsistencies, e.g. IE below today's metered level).",
+          "type": "integer"
         }
       }
     },
@@ -17265,7 +17598,7 @@
           "additionalProperties": {
             "type": "number"
           },
-          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M); replaces `sector.bev_dsm_availability`.",
+          "description": "Share of the EV fleet and EV demand steered by the system (Elia V1M + V2M; High Flex, extrapolated past 2036); replaces `sector.bev_dsm_availability`.",
           "type": "object"
         },
         "avail_max": {
@@ -17313,6 +17646,48 @@
           "default": false,
           "description": "Vehicle-to-grid (Elia's V2M is not modelled).",
           "type": "boolean"
+        }
+      }
+    },
+    "existing_batteries": {
+      "description": "Battery fleet of end 2025 as a fixed vintage of the first horizon (myopic).",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream adds no existing battery. With `enable`, `add_existing_baseyear` adds the fleet of `file` per country (split over the nodes by population) as non-extendable stores, chargers and dischargers of `battery` (utility-scale) and `home battery` (residential and commercial). See docs/energy.md, 'Existing batteries'.",
+          "type": "boolean"
+        },
+        "file": {
+          "default": "data/existing_batteries/existing_batteries_2025.csv",
+          "description": "CSV with columns country, carrier (`battery`, `home battery`), e_nom_mwh, p_nom_mw (AC side); built by scripts/build_existing_batteries.py.",
+          "type": "string"
+        },
+        "build_year": {
+          "default": 2025,
+          "description": "Build year of the whole fleet (most of it built 2022-2025).",
+          "type": "integer"
+        },
+        "lifetime": {
+          "default": 15.0,
+          "description": "Years, store and inverter alike (typical Li-ion warranty). technology-data has 25 years for the store and 10 for the inverter, which would leave stores without inverters from 2035.",
+          "type": "number"
+        }
+      }
+    },
+    "existing_lifetime": {
+      "description": "Age at which `add_existing_baseyear` retires a plant that has no `DateOut`.",
+      "properties": {
+        "enable": {
+          "default": false,
+          "description": "Upstream gives a plant of `powerplants.csv` without `DateOut` the closure year `DateIn` + the cost lifetime of its technology (CCGT, OCGT: 25 years, the technical lifetime of a new plant) and drops it once that year is past; 99.8 % of the gas units have no `DateOut`. With `enable`, the lifetimes below replace the cost lifetime for that estimate only (new plants keep the cost lifetime).",
+          "type": "boolean"
+        },
+        "lifetime": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Years by carrier (`CCGT`, `OCGT`, `coal`, `lignite`, `oil`, `nuclear`, `urban central solid biomass CHP`). Default: gas units 37 years, the observed global average age of retired gas-fired units (Tong et al. 2019, Nature 572, 373-377, Methods).",
+          "type": "object"
         }
       }
     },
@@ -17468,10 +17843,115 @@
           "description": "Fuel \u2192 cap on domestic production [TWh/a], whole region (fuels: gas, oil, coal, solid biomass, biogas, bioliquids). Adds a domestic generator for oil and coal (PyPSA-Eur has none: without it all their supply counts as import); lignite counts as coal.",
           "type": "object"
         },
+        "uncapped_imports": {
+          "description": "Fuels whose import caps are dropped in every region (PatEx region and modelled non-PatEx countries), e.g. [gas, oil, coal]: fossil supply is then set by the CO2 cap and prices, not by an import volume. Their domestic caps stay (see `patex_domestic`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "patex_domestic": {
+          "default": "patex",
+          "description": "Domestic gas, oil and coal cap of the PatEx countries (with `patex.import_limits`). `patex`: min(PatEx production, Eurostat production), summed over the PatEx region. `eurostat`: Eurostat production (latest year <= energy_totals_year) x the official trajectory of `production_projections` where the file has rows for the country and fuel (flat otherwise); gas per country (fields per node), oil and coal summed (EU-wide bus). Needs gas, oil and coal in `uncapped_imports` (PatEx's import caps assume PatEx's production).",
+          "enum": [
+            "patex",
+            "eurostat"
+          ],
+          "type": "string"
+        },
+        "domestic_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
+          "type": "number"
+        },
+        "domestic_gas_capacity_fit": {
+          "default": false,
+          "description": "Raise the gas field capacity of each PatEx country to at least its domestic gas cap produced flat over the year (cap / 8760 h); add a field on the country's gas bus where PyPSA-Eur has none. PyPSA-Eur's capacities come from GEM, which lists only the large fields (e.g. Hungary 156 MW against an Eurostat production of about 15 TWh/year; Croatia none), so the caps could not bind. Never lowers a capacity.",
+          "type": "boolean"
+        },
+        "domestic_gas_netback": {
+          "default": 0.0,
+          "description": "Import costs avoided by the gas fields of the PatEx countries [EUR/MWh], subtracted from their fuel cost on top of `domestic_production_discount` (gas only). The fuel price is a delivered hub price (TTF-based), which includes what importers pay to bring gas into the EU grid (LNG regasification, entry tariffs); a domestic field avoids those costs, so its value to the system is the hub price minus them (netback). 0: off.",
+          "type": "number"
+        },
         "transit_penalty": {
           "default": 0.01,
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
           "type": "number"
+        },
+        "uncapped_pool_tie_break": {
+          "default": false,
+          "description": "Apply `transit_penalty` also to the pool flows (oil, coal) of the fuels in `uncapped_imports`. Without a cap the regions' world-market import copies on the EU-wide bus are identical and the solver picks one arbitrarily (e.g. all of Europe's oil through CH); with it each region imports for itself.",
+          "type": "boolean"
+        },
+        "outside_production_discount": {
+          "default": 0.0,
+          "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the modelled non-PatEx countries (e.g. GB, NO), so that their own production is used before supply from outside the model (LNG, pipeline entries, world oil) at the same price. Must exceed `transit_penalty`. Not a cost estimate.",
+          "type": "number"
+        },
+        "production_projections": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (or list of CSVs, concatenated) of official production projections (country, fuel, year, value): the domestic gas / oil / coal cap of a modelled non-PatEx country = its Eurostat production \u00d7 projection(horizon) / projection(Eurostat year), linear between the listed years. Fuels without rows keep Eurostat's value."
+        },
+        "norway_gas_hub": {
+          "default": false,
+          "description": "Norway's gas fields on one offshore bus (the Gassled system), with the Norwegian export pipelines to their landing points (SciGRID_gas entries from Norway: Emden, Dornum, Dunkirk, Zeebrugge, Easington, St Fergus) instead of pipeline entries from outside the model. Needs the gas network, `import_limits.enable` and Norway in the model.",
+          "type": "boolean"
+        },
+        "trade_outside_caps": {
+          "description": "Fuels whose exchanges between the PatEx region and a modelled non-PatEx country (pipelines, net pool flows) do not count in either side's import cap; imports from outside the model still do. For fuels made in the model (H2, methanol, NH3). The flows stay in the reports.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "import_prices": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (carrier, year, price [EUR/MWh in the currency year of the cost data], source): prices of the world-market imports of `sector.imports` per horizon (linear between the years given, flat outside), replacing `sector.imports.price` for the carriers listed (e.g. H2, NH3, methanol)."
+        },
+        "export_shares": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "CSV (country, fuel, share): a modelled non-PatEx country's net flow of fossil oil into the EU-wide oil pool (net flow minus its own green liquids) <= share x its oil production; the rest of its production goes to the world market. Only `oil` (gas exports stay within the modelled countries)."
+        },
+        "export_share_basis": {
+          "default": "production",
+          "description": "What `export_shares` multiplies. `production`: the country's oil production in the solution (then the share of its crude sold to the world market has no outlet in the model: the country produces only what it burns itself plus the share, so its exports follow its own oil use). `cap`: its domestic production cap of the horizon (`domestic limit oil <country>`): a fixed limit on the net flow, whatever it produces. `surplus`: its potential surplus, cap - its own fossil oil use (net flow <= share x (cap - own use), written as a limit on its production so that a net importer is not forced to draw from the pool), plus the `cap` limit; the share is then the part of the country's oil exports that goes to the EU.",
+          "enum": [
+            "production",
+            "cap",
+            "surplus"
+          ],
+          "type": "string"
         },
         "bio_imports": {
           "description": "Add carbon-neutral imports of `biogas` (into the gas buses) and/or `bioliquids` (into the oil bus), priced like PyPSA-Eur's domestic biogas and bioliquids (technology-data `biogas` and `biodiesel crops` fuel costs).",
@@ -17522,6 +18002,40 @@
             "type": "number"
           },
           "description": "Cap multiplier per planning horizon (a horizon without an entry takes the latest earlier one).",
+          "type": "object"
+        },
+        "needs_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "data/interconnection_needs_tyndp2024.csv",
+          "description": "ENTSO-E TYNDP 2024 system needs per border (`scripts/update_interconnection_needs.py`): cross-border capacity increases additional to the 2030 grid, 2040 and 2050. Horizons after `needs_base_year` follow the needs rule instead of `factor` (empty: `factor` at every horizon)."
+        },
+        "needs_base_year": {
+          "default": 2030,
+          "description": "Grid the needs are counted from (ENTSO-E: the 2030 grid); the needs are linear from 0 in this year to their 2040 and 2050 values.",
+          "type": "integer"
+        },
+        "budget_multiplier": {
+          "default": 1.5,
+          "description": "New usable capacity over all modelled borders, above their `needs_base_year` cap, <= this \u00d7 the sum of ENTSO-E's needs on those borders.",
+          "type": "number"
+        },
+        "border_multiplier": {
+          "default": 2.5,
+          "description": "Per border: cap = max(planned grid of the horizon, cap of `needs_base_year` + this \u00d7 ENTSO-E's need on the border); borders without a need (zero or not on ENTSO-E's maps) take the mean need of the modelled borders.",
+          "type": "number"
+        },
+        "in_service_links": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "DC links in service that upstream adds at zero capacity (`transmission_projects.new_link_capacity: zero`) and the OSM grid lacks: name \u2192 rating [MW], given before the base is taken (Greenlink IE\u2013GB, 500 MW, in service 2025).",
           "type": "object"
         },
         "ntc_file": {
@@ -17658,6 +18172,53 @@
           "description": "Final-to-useful building heat conversion of the PatEx countries with PatEx's own efficiencies (bundle `total {sector} {use} efficiency` = PatEx useful heat / final heat, technology mix of the horizon; audit #4) instead of `heating_efficiencies.csv` (today's mix): heat demand = PatEx's useful heat. The bundle's district heat share is on this useful heat. Fallback countries keep PyPSA-Eur's efficiencies.",
           "type": "boolean"
         },
+        "heat_pump_cap": {
+          "default": false,
+          "description": "Annual heat of the decentral heat pumps (rural, urban decentral) of each PatEx country at most PatEx's heat-pump useful heat of the horizon (bundle `heat pump heat`: electricity + ambient heat of the building heat pumps), one `heat_pump_limit` global constraint per country. District heating heat pumps are not capped; fallback countries neither.",
+          "type": "boolean"
+        },
+        "heat_pump_cap_source": {
+          "default": "patex",
+          "description": "Level of `heat_pump_cap`. 'patex': the bundle's `heat pump heat`. 'trend': share of the decentral heat demand of the horizon on a logistic diffusion trend (rule `build_heat_pump_trend`: 2024 share from Eurostat ambient heat, one EU rate from the EHPA stock 2012-2024, ceiling = all decentral heat), times the decentral heat load of the network.",
+          "enum": [
+            "patex",
+            "trend"
+          ],
+          "type": "string"
+        },
+        "heat_pump_trend_spf": {
+          "default": 3.0,
+          "description": "Seasonal performance factor turning Eurostat's ambient heat into heat-pump heat (heat = ambient / (1 - 1/SPF)), for `heat_pump_cap_source: trend`.",
+          "type": "number"
+        },
+        "heat_pump_trend_floor_countries": {
+          "default": [],
+          "description": "Countries whose 2024 heat-pump share (Eurostat ambient heat) is judged under-reported: their starting share is at least `heat_pump_trend_floor_quantile` of the other countries' starting shares.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "heat_pump_trend_floor_quantile": {
+          "default": 0.25,
+          "description": "Quantile of the other countries' 2024 heat-pump shares used as the floor of `heat_pump_trend_floor_countries`.",
+          "type": "number"
+        },
+        "resistive_heat_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral resistive heaters (rural, urban decentral; existing and new) of each PatEx country at most today's: `energy_totals` electricity for building space and water heating of `energy_totals_year` minus the heat pumps' (Eurostat ambient heat / (SPF - 1)), rule `build_heat_pump_trend`; one `resistive_heat_limit` global constraint per country. Goes with `heat_pump_cap_source: trend` (method B).",
+          "type": "boolean"
+        },
+        "heat_electricity_cap": {
+          "default": false,
+          "description": "Annual electricity of the decentral heat pumps and decentral resistive heaters (rural, urban decentral) of each PatEx country at most PatEx's electricity for building space and water heating of the horizon (bundle `electricity {residential,services} {space,water}`: heat-pump plus direct electric), one `heat_electricity_limit` global constraint per country. With `heat_pump_cap` it keeps the heat PatEx leaves on boilers from moving to resistive heaters. District heating and fallback countries are not capped.",
+          "type": "boolean"
+        },
+        "heat_pump_profile": {
+          "default": false,
+          "description": "Decentral heat pumps follow the heat demand they serve: in each snapshot their heat output is at most p_nom \u00d7 (heat load of their bus / its peak), as a building heat pump sized on its building's demand; without it the aggregated node runs them as base load and boilers take the peaks. Applies to all countries.",
+          "type": "boolean"
+        },
         "base_load": {
           "default": true,
           "description": "Rescale the residual electricity load per country to the PatEx value.",
@@ -17667,6 +18228,43 @@
           "default": false,
           "description": "PatEx's electric space cooling (bundle `electricity {residential,services} space cooling`) as its own load per node, with the Hotmaps residential and tertiary cooling profiles applied to the weather year, instead of inside the rescaled base load; today's electric cooling (JRC-IDEES, weather year) is taken out of the measured load with the same profiles (audit #5b). Fallback countries keep cooling in their base load. Needs `base_load`.",
           "type": "boolean"
+        },
+        "data_centers": {
+          "description": "Data-centre electricity as its own flat load (docs/energy.md).",
+          "properties": {
+            "enable": {
+              "default": false,
+              "description": "Data centres as a flat load `<node> data centres` in the EU27 PatEx countries: today's (2022, JRC EUR 31841 Figure 2; IE: CSO metered, `data/data_centres_today.csv`) taken out of the measured load (and of PatEx's base load with `in_patex_base_load`), the horizon's added: EU27 total from `eu_total`, then the relative growth of the TYNDP 2026 EU27 sum (`data/data_centres_tyndp2026.csv`), split with the TYNDP shares of `share_year`, no country below today's level. Split over a country's nodes like its measured load. Needs `base_load`.",
+              "type": "boolean"
+            },
+            "eu_total": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "description": "EU27 data-centre electricity [TWh/a] per year, linear between the years (Commission COM(2026) 500, from IEA 2025: 68 TWh in 2024, 114 TWh in 2030); after the last year, the relative growth of the TYNDP EU27 sum.",
+              "type": "object"
+            },
+            "tyndp_scenario": {
+              "default": "NT",
+              "description": "TYNDP 2026 scenario of the growth after `eu_total` and of the country shares (HEV / LEV have 2035 and 2040 only; other years from NT).",
+              "enum": [
+                "NT",
+                "HEV",
+                "LEV"
+              ],
+              "type": "string"
+            },
+            "in_patex_base_load": {
+              "default": false,
+              "description": "Whether PatEx's `electricity base load` holds today's data centres. False (user, 2026-12-01: PatEx has no data-centre electricity): today's are taken out of the measured load only (its shape), demand = PatEx base load + horizon's data centres. True: also taken out of PatEx's base load.",
+              "type": "boolean"
+            },
+            "share_year": {
+              "default": 2040,
+              "description": "TYNDP year whose country shares split the EU27 total (2040: the 2030 values hold inconsistencies, e.g. IE below today's metered level).",
+              "type": "integer"
+            }
+          }
         },
         "gb_load_dukes": {
           "default": false,
@@ -17701,10 +18299,41 @@
         },
         "bioenergy": {
           "default": "patex_imports",
-          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) becomes an upper bound instead of a forced use.",
+          "description": "Bioenergy supply (needs `import_limits`). `patex_imports`: imports of solid biomass, biogas and bioliquids capped at PatEx's, domestic supply = PyPSA-Eur's potentials. `self_sufficient` (audit #7, user 2026-11-17): no bio imports into the modelled region; domestic supply per carrier, summed over all modelled countries, <= min(PyPSA-Eur's potential, PatEx domestic production + imports of the PatEx countries + PyPSA-Eur's potential of the other countries); PyPSA-Eur's 'unsustainable' biomass (today's production, phased out by 2040) as set by `unsustainable_bio_use`. `pypsa_potentials` (user, 2026-12-09): as `self_sufficient` without the PatEx cap: domestic supply = PyPSA-Eur's potentials (ENSPRESO residues of `biomass.scenario`, no stemwood or energy crops) plus the phased-out 'unsustainable' part.",
           "enum": [
             "patex_imports",
-            "self_sufficient"
+            "self_sufficient",
+            "pypsa_potentials"
+          ],
+          "type": "string"
+        },
+        "unsustainable_bio_use": {
+          "default": "fixed",
+          "description": "PyPSA-Eur's 'unsustainable' biomass (today's production x `biomass.share_unsustainable_use_retained`) with `bioenergy: self_sufficient` or `pypsa_potentials`. `fixed` (user, 2026-12-10): used in full, as upstream (`e_sum_min = e_sum_max`, `==` global constraint), so 2030 keeps today's bioenergy whatever its price. `upper_bound` (audit #7, 2026-11-17 to 2026-12-10): `e_sum_min = 0`, global constraint `<=`.",
+          "enum": [
+            "fixed",
+            "upper_bound"
+          ],
+          "type": "string"
+        },
+        "bio_phaseout_base_year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base year of PyPSA-Eur's 'unsustainable' bioenergy (today's primary production of solid biofuels, biogas and liquid biofuels, phased out with `biomass.share_unsustainable_use_retained`): Eurostat `nrg_bal_c` PPRD of this year per country (latest earlier year where missing); GB (no Eurostat data after 2019): its 2019 Eurostat value x DUKES Table 1.1 bioenergy & waste production of this year / 2019 (`data/gb_bioenergy_production_dukes.csv`). None: upstream's year (2019 with GB modelled, else 2021)."
+        },
+        "biogas_costs": {
+          "default": "technology_data",
+          "description": "Biogas cost assumptions. `technology_data`: upstream's (fuel 'biogas' from 'JRC and Zappa', plant and upgrading from an earlier Danish Energy Agency edition). `dea_v0015` (user, 2026-12-09): feedstock = technology-data's 'biogas manure' fuel (JRC ENSPRESO) and the plant and upgrading investment, fixed and variable O&M of the Danish Energy Agency's catalogue 'Renewable fuels' version 0015 (sheets 81 and 91, small plants; `data/biogas_costs_dea_v0015.csv`).",
+          "enum": [
+            "technology_data",
+            "dea_v0015"
           ],
           "type": "string"
         },

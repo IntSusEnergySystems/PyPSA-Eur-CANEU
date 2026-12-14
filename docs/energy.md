@@ -142,6 +142,77 @@ and German measurements. (4) No cooling flexibility (building inertia, cold stor
 (5) The weather year 2013 has few hot days in north-western Europe; the 2023 cutout run
 will give another spread.
 
+### Data centres (`patex.data_centers`, user, 2026-12-01)
+
+Neither model has data centres as a demand. PyPSA-Eur's measured load holds today's;
+PatEx has no data-centre electricity (user, 2026-12-01: its services electricity is
+floor area × kWh/m² of offices, trade and other non-residential uses, without data
+centres) and no data-centre lever. With
+`patex.data_centers.enable` (EU27 PatEx countries; default off), the base-load block
+of `prepare_sector_network` (`scripts/_patex_data_centres.py`):
+
+1. takes today's data-centre electricity out of the measured load (flat, split over the
+   country's nodes like its measured load) before the rescaling: the base load keeps
+   PatEx's total with the hourly shape of the uses PatEx covers;
+2. adds the horizon's as a flat load `<node> data centres` (carrier `data centres`),
+   with the same split over nodes.
+
+The annual demand is PatEx base load + the horizon's data centres. With
+`in_patex_base_load: true` (if PatEx's base load turned out to hold today's data
+centres), today's are also taken out of PatEx's base load: PatEx base load − today +
+horizon.
+
+**Today's level: JRC 2022, Ireland CSO** (`data/data_centres_today.csv`). Kamiya &
+Bertoldi (2024), *Energy Consumption in Data Centres and Broadband Communication
+Networks in the EU*, JRC135926, EUR 31841 EN, doi:10.2760/706491 (CC BY 4.0), Figure 2:
+data-centre electricity per EU27 country in 2022, read from the figure's vector bars
+(the report has no table; `PATEX_PyPSA/scripts/data_centres_tables.py`, ±0.05 TWh). EU27
+55.0 TWh, middle of the report's 45–65 TWh; DE 14.5 and FR 9.6 TWh match its text
+("around 15", "around 10"). Ireland: CSO, *Data Centres Metered Electricity Consumption
+2024* (June 2025), Table 1, 2022 = 5.27 TWh (official metered statistic; JRC 5.38). Today's
+level shapes the measured load (taken out of it) and is the floor of each country's
+horizon value; 2022 is close to the weather year 2023 of the runs. One level for all 27 countries
+from one source; national statistics disagree with it for France (SDES 2024: 4.3 TWh for
+the sites above 1 GWh/a, 4.3–6 TWh in total).
+
+**Horizon: Commission / IEA total, TYNDP 2026 growth and country shares.**
+
+- EU27 total: 68 TWh in 2024 and 114 TWh in 2030 (European Commission, COM(2026) 500,
+  *Report on the energy efficiency of data centres in the EU*, 21 September 2026, from
+  IEA (2025) *Energy and AI*), linear between them (`eu_total`). After 2030: × the
+  relative growth of the EU27 sum of the TYNDP 2026 Scenarios (ENTSO-E / ENTSOG, draft,
+  June 2026, Energy Demand Dashboard, Energy Transition Model category "Datacenters &
+  ICT", electricity; CC BY 4.0; `data/data_centres_tyndp2026.csv`), linear between its
+  years 2030, 2035, 2040, 2050 (`tyndp_scenario`: NT; HEV / LEV only 2035 and 2040,
+  other years from NT). EU27: 114 TWh in 2030, 158 in 2035, 190 in 2040, 234 in 2050.
+- Split over the EU27 countries with their TYNDP shares of `share_year` (2040), no
+  country below today's level: those at the floor keep today's value, the rest of the
+  total goes to the others (`split_with_floor`). Countries outside the EU27 (CH, GB, NO,
+  Balkans) are not changed: the Commission total is EU27, and TYNDP has no GB or NO.
+
+**Why not TYNDP's levels as they are.** TYNDP 2026 NT (sum of the national submissions,
+largely connection pipelines) gives 220 TWh for the EU27 in 2030, about twice the
+Commission / IEA 114 TWh, and holds inconsistencies: IE 2030 = 2.0 TWh while 7.7 TWh were
+metered in 2025 (CSO), constant values for AT, HU, LV, CH (placeholders), round values for
+FR, DK equal in 2040 and 2050. The Commission's figure is the EU's official reference;
+TYNDP is the only consistent per-country set to 2050 and gives the geography and the
+later growth. 2040 shares rather than 2030 because of the 2030 inconsistencies.
+
+**Why flat.** EirGrid, *All-Island Resource Adequacy Assessment 2025–2034, Inputs &
+Assumptions for Ireland* (2025), Table 6: data-centre demand "flat throughout the day on
+the basis of analysis of consumption patterns", the same on weekdays and weekends. The
+cooling share is small (EU average PUE 1.36 in 2024, COM(2026) 500), so no temperature
+dependence.
+
+**Limits.** (1) The split over nodes follows the measured load; data centres cluster
+(Dublin, Frankfurt, Amsterdam, Paris). (2) Ireland stays at its 2022 level in 2030 (its TYNDP
+2040 share of 114 TWh is lower), 6.8 TWh in 2035, 8.2 in 2040: below its 2025 metered
+7.7 TWh until about 2037, and EirGrid expects 14.6 TWh in 2034 (press, not checked in
+the document).
+(3) No flexibility (load shifting, backup generators) and no waste heat to district
+heating. (4) TYNDP 2026 is a draft; the final edition may change the shares. (5) Today's
+level for France: JRC vs SDES (above).
+
 ## CO2 accounting rule
 
 **Process emissions come from PatEx; every other emission is computed by PyPSA-Eur from
@@ -154,7 +225,9 @@ the fuels it supplies, with PatEx's CO2 content of each fuel** (user's rule, 202
   (fossil / bio / synthetic), DAC, sequestration. PatEx's combustion emissions are not
   passed.
 - Where PyPSA-Eur cannot burn the fuel (no carrier), its CO2 is computed at export with
-  PatEx's factor and added to process emissions: industry solid waste.
+  PatEx's factor and passed as a fixed CO2 load: industry solid waste, on its own
+  `industry waste fuel emissions` bus since 2026-12-02 (before: added to process
+  emissions; [industry.md](industry.md)).
 - PatEx feedstock (gas for ammonia and olefins) is not burnt: no combustion CO2; the CO2 it
   releases is in PatEx's process emissions.
 
@@ -173,6 +246,31 @@ the PatEx run weighted the factors of an NWE run. `compose_network.py` writes th
 into the cost table, so every PyPSA-Eur link burning these carriers uses them. Bio and
 synthetic fuels are carbon-neutral in both models. Lignite (power only) keeps PyPSA-Eur's
 value: PatEx has no lignite carrier.
+
+**One intensity on every link** (`scripts/_carbon_coherence.py`, applied in
+`compose_network` after brownfield, 2026-12-01). Writing the intensities into the cost
+table reaches only the links built from it in the current horizon. Two kinds of link
+kept another value, so a fuel's carbon in did not equal its carbon out:
+- links brought over by brownfield keep the CO2 efficiencies of their build horizon,
+  while PatEx's intensities move from horizon to horizon (gas, coal and oil plants of
+  earlier vintages, a few 1e-4 tCO2/MWh off);
+- electrobiofuels and biomass-to-liquid take technology-data's oil carbon (0.2571
+  tCO2/MWh of oil) out of the atmosphere, while each MWh of oil burns at PatEx's higher
+  value: the bio-oil was not carbon-neutral and the model created CO2 (Mt-scale in the
+  EU28 runs). Biomass-to-methanol differed by 0.0002 t/MWh.
+
+Two rules on the composed network: a link burning a fuel (every other carbon port a CO2
+bus) gets CO2 ports that add up to the fuel's intensity, its capture split kept; a link
+making a fuel from a carrier whose carbon is not tracked (biomass, biogas, hydrogen) and
+drawing its carbon from one CO2 bus (atmosphere or stored CO2) draws exactly the carbon
+of its outputs (fuel × intensity + CO2 it captures or emits). Links whose carbon goes to
+products (naphtha) or comes from crude (`oil refining`) are left alone.
+
+Why: the model's carbon balance must close, otherwise the CO2 cap is met against
+invented emissions. Check on a solved EU28 network: per link, carbon in − carbon out = 0
+after the rules (before: electrobiofuels only, apart from the vintages); Fischer-Tropsch,
+methanation, methanolisation, biogas upgrading and imports were already coherent and are
+unchanged. Takes effect at the next solve.
 
 Why: PyPSA-Eur keeps its CO2 accounting and decides CCS, but with PatEx's numbers wherever
 they exist (user's decision, 2026-11-03). PyPSA-Eur's own values (gas 0.198, oil 0.2571,
@@ -409,6 +507,32 @@ captured that way; coke ovens should mostly go with the steel transition (Q23).
 Not included: NO's industrial processes (inventory 7.5 Mt in 2018, model 1.3–1.7 Mt:
 aluminium and ferroalloys missing from the fallback industry, TODO), a demand gap.
 
+## Carbon capture options (user, 2026-12-02)
+
+Which emitters may be fitted with capture (`config.patex.yaml`), on the axis that decides
+feasibility: the CO2 concentration of the stream and the size of the emitter, not
+"combustion vs process".
+
+| Capture unit | Setting | Allowed | Why |
+|---|---|---|---|
+| `process emissions CC` (cement, lime, other process CO2) | `industry.process_emissions_cc` (default) | yes | large point sources (kilns), concentrated flue gas, the only route for process CO2 |
+| `industry waste fuel CC` (solid waste in kilns and other industry) | follows `process_emissions_cc` | yes; non-kiln share to be capped (T41) | same stack as the calcination CO2 in kilns ([industry.md](industry.md)) |
+| `biogas to gas CC` | `sector.biogas_upgrading_cc: true` (2026-11-17) | yes | CO2 already separated by the upgrading, nearly pure |
+| `biomass to liquid CC`, `biomass-to-methanol CC` | `sector.biomass_to_liquid_cc`, `sector.methanol.biomass_to_methanol_cc: true` (off upstream) | **yes** | gasification separates the excess CO2 from the syngas anyway (acid gas removal); without capture it is vented. Large central plants. The base processes are already allowed; capture changes where the biogenic CO2 stored by PatEx's total comes from, not how much |
+| BioSNG (± CC) | `sector.biosng`, `biosng_cc: false` (upstream) | no | biomass-to-methane gasification is not commercial (GoBiGas, Gothenburg, 20 MW, stopped by Göteborg Energi on 27 March 2018) |
+| `SMR CC` | `sector.SMR_cc: true` (upstream) | yes | concentrated stream, large plants; little use expected, since electrolytic hydrogen feeds e-fuels that need the CO2 (user) |
+| `urban central gas CHP CC` | `sector.chp.fuel_cc: [solid biomass]` | **no** | dilute flue gas (~4 % CO2, highest capture cost per tonne; the model prices it with the biomass capture unit); PAC 2.0 is 100 % renewable power, and CAN Europe's CCS position states "CCS must not be used in the EU power sector" (caneurope.org/position-carbon-capture-storage, read through a search snippet on 2026-12-02, page not reachable) |
+| `urban central solid biomass CHP CC`, `waste CHP CC`, `renewable waste CHP CC`, `solid biomass / gas for industry CC` | upstream defaults, `industry.waste_to_energy_cc` | yes, size cap pending (T41) | combustion flue gas: realistic only at large plants (BECCS at Stockholm Exergi Värtaverket, 0.8 Mt/a, planned end 2028; Ørsted Asnæs + Avedøre, 0.43 Mt/a, from 2027; both company pages read 2026-12-02); PyPSA-Eur applies them to every node's whole CHP fleet or industrial fuel use, at large-plant cost. IEAGHG Technical Report 2024-03 (March 2024) calls "small-scale" industry sites up to 100,000 t CO2/a and power plants up to 100 MWe, and finds the capital share of the capture cost rising as the plant is downscaled |
+| DAC, coal CC, Allam, methanol CCGT CC, methanol reforming CC | off | no | DAC: scenario (2026-11-16); others not part of the scenario |
+
+Capture rates: 0.95 for the CHP, industry and process units (technology-data
+`biomass CHP capture`, `cement capture`), 0.9 (`sector.cc_fraction`) for SMR, waste CHP and
+renewable waste CHP CC, 0.9 for biogas, BtL and biomass-to-methanol (technology-data).
+Capture on existing plants (retrofit) is not modelled: power and CHP capture is new build
+(whole plant + capture), industrial capture an add-on to all existing demand.
+
+Open (Q16, CAN): combustion BECCS capped by plant size (default) or excluded.
+
 ## CO2 budget (open, T11)
 
 **No direct air capture** (`sector.dac: false` in `config.patex.yaml`, user 2026-11-16):
@@ -493,7 +617,8 @@ Eurostat imports). Imports are therefore counted per region: the PatEx countries
   sides from JRC ARDECO (`SNPTD`, country level, year `energy_totals_year`; the source
   PyPSA-Eur already uses for NUTS3 population, with UK, NO and CH). Domestic gas / oil /
   coal ≤ their Eurostat production (without a cap Norway could produce gas without
-  limit). Eurostat year: `energy_totals_year`, or the latest earlier year where the
+  limit), or its official projection with `production_projections` (below). Eurostat
+  year: `energy_totals_year`, or the latest earlier year where the
   country's balance has data (GB: 2019, Eurostat reports zeros after Brexit; logged).
   SIEC: gas G3000, oil O4000XBIO, coal C0000X0350-0370.
   Why: with their own Eurostat imports the caps of H2, methanol, NH3 and synthetic fuels
@@ -532,6 +657,456 @@ Eurostat imports). Imports are therefore counted per region: the PatEx countries
   imports from outside the model, flows with the other modelled regions, cap, cap use
   and dual, electricity imports / exports as parts of the hourly net exchange, and
   self-sufficiency = domestic primary production / (production + imports − exports)).
+
+### GB / NO supply: Norwegian pipelines, production projections, tie-break (T43)
+
+Options `import_limits.norway_gas_hub`, `production_projections`,
+`outside_production_discount` (all off by default; on in `config/config.patex.yaml`;
+user, 2026-12-03, from the report review "molecules from non-EU modelled countries").
+
+- **Norwegian export pipelines** (`norway_gas_hub`). Upstream keeps every SciGRID_gas
+  entry point from Norway (`build_gas_input_locations`, the `from_country == "NO"` clause)
+  even when Norway is modelled: Emden and Dornum (DE, 85.1 GW), Easington and St Fergus
+  (GB, 57.7 GW), Dunkirk (FR, 21.9 GW) and Zeebrugge (BE, 18.8 GW) were gas generators of
+  supply from *outside* the model, while the clustered network's NO → DE / BE / FR
+  pipelines have 0 capacity and the links between the NO zones 1.5-3 GW. Norway's fields
+  (~420 GW at NOS5, NOM1, NOS2) could therefore hardly export, and Norway's gas reached the
+  EU without touching Norway's production cap (2040, −90 % run: 4.6 TWh of NO production
+  used). With the option, the entries from Norway become `norway_export` and
+  `add_norway_gas_hub` builds the Gassled system: one bus `NO offshore gas` (location =
+  the NO zone with the largest field capacity) carries all NO field generators; links of
+  carrier `gas pipeline` go from it to each NO zone that had fields (capacity = its
+  fields', the processing plants landing Norway's own gas) and to each landing bus at
+  the entry's SciGRID capacity. They are fixed existing assets (infinite lifetime,
+  re-added at every horizon), not H2-retrofit candidates. Their flow into a PatEx country
+  is gross pipeline inflow, so it still counts in the EU's PatEx gas import cap (as in
+  PatEx, whose imports include Norway's gas; user, 2026-12-03). Side effect: upstream's
+  `import H2` generators and the biogas imports sit on the pipeline entries; the four
+  landing buses lose their H2 entry (H2 through these pipes would be Norwegian, made in
+  the model), they keep their LNG. The hub shares its zone's location, so the
+  interactive gas balance map (`plot_balance_map_interactive`) shades that zone by the
+  zone's own bus `<location> gas`, not by the hub (with `patex.enable`; before the fix,
+  2026-12-06, the shared location stopped the map with "cannot reindex on an axis with
+  duplicate labels").
+- **Production caps per horizon** (`production_projections`, CSV
+  `data/fossil_production_projections.csv`): the domestic cap of a non-PatEx country =
+  its Eurostat production (as before) × projection(horizon) / projection(Eurostat year
+  used: GB 2019, NO 2023); only the official trajectory is used, so its units (mtoe, Sm3
+  o.e.) do not matter. GB: NSTA "Projections of UK oil and gas production and
+  expenditure", October 2026 edition, central series to 2050 (oil = crude + NGLs, gas =
+  net natural gas). NO: Norwegian Offshore Directorate forecast (norskpetroleum.no, data
+  updated 2026-10-07): oil + condensate + NGL and gas (40 MJ) to 2030; 2035 = the 2030
+  values × the 2035/2030 ratio of the total (forecast by resource category, no oil / gas
+  split published); 2040-2050 = the 2035 values × the Base scenario's total (2040, 2045,
+  2050) / its 2035 total, from the Directorate's Resource report 2026 (Figure 2.3,
+  "Three scenarios up to 2050"; Base: ~240 Mscm o.e. in 2025, ~90 in 2050). The report
+  publishes the scenarios as charts only: the curve was digitised from the page (123.2 /
+  105.5 / 92.0 Mscm o.e. in 2040 / 2045 / 2050), within 2 % of the Directorate's own
+  forecast at 2030 and 2035; no oil / gas split, so both follow the total. Base is the
+  central scenario; High (~160 in 2050) and Low (~15) are the range for a sensitivity.
+  Coal has no projection: Eurostat value kept. Factors are logged (`production
+  projections <h>`). Downloaded files: `data/fossil_production/README.txt`.
+- **Tie-break for GB / NO production** (`outside_production_discount`, 0.1 EUR/MWh):
+  upstream prices LNG, pipeline entries, the fields of every country and world oil at
+  the same fuel cost, and the transit tie-break (0.01 EUR/MWh) makes the EU prefer its
+  own imports to GB / NO supply. The split by origin was degenerate (T43). The discount
+  is taken off the gas, oil and coal production generators located in GB / NO (also
+  their copies on the oil and coal pools), so that within the same caps their fields
+  come before LNG and the other outside supply. It is larger than the transit penalty
+  (checked at build), and not a cost estimate (no official pipeline-vs-LNG import price
+  spread was found: the Commission's Quarterly Report on European Gas Markets and ACER's
+  LNG monitoring report give hub and LNG spot prices only). H2, methanol, NH3 and
+  e-fuels made in GB / NO have real cost differences with imports, so they need no
+  tie-break.
+- **Green molecules traded with GB / NO / CH outside the caps** (`trade_outside_caps:
+  [H2, methanol, NH3]`, user 2026-12-03): their pipeline inflow and net pool flows
+  between the PatEx region and a non-PatEx country no longer count in either side's
+  import cap; imports from outside the model still do. Why: these fuels are made in the
+  model from the exporter's own resources (the S2-enhanced EU28 −90 % run of 2026-11-26 had H2 at
+  ~45-50 EUR/MWh in GB / NO in 2030 and 2050 against ~115 in the EU, with the EU H2
+  cap binding at 65-78 EUR/MWh: GB / NO hydrogen could not reach the EU). The flows
+  stay in the reports (pypsa2html "Imports and self-sufficiency"). Fossil gas, oil and
+  coal have no import cap any more (`uncapped_imports`, below). Mixed carriers (biomethane and
+  synthetic methane in gas pipelines, Fischer-Tropsch and bioliquids in the oil pool)
+  are still counted in full: open (TODO T43).
+
+### Fossil fuels without import caps (2026-12-03)
+
+Options `import_limits.uncapped_imports`, `patex_domestic`,
+`domestic_production_discount` (defaults: none, `patex`, 0; in `config/config.patex.yaml`:
+`[gas, oil, coal]`, `eurostat`, 0.2 EUR/MWh; user, 2026-12-03, from the report review
+"too many heat pumps in 2030").
+
+- **No fossil import caps** (`uncapped_imports: [gas, oil, coal]`, every horizon, every
+  region: EU, GB, NO, CH). Why: in the first EU28 runs the 2030 CO2 cap did not bind
+  (dual ≈ 0) but the PatEx gas, oil and coal caps did (S2-enhanced EU28 −98 %, 2030:
+  gas imports −54, gas production −55, oil −151, coal −46 EUR/MWh). Fossil fuel became
+  a scarcity good whose price carried no CO2 signal, and the model shared the capped gas
+  out by value (power plants and SMR before buildings, whose heat then went to heat
+  pumps). Now the CO2 cap decides how much fossil fuel is burned. The green-molecule
+  caps stay (H2, NH3, synthetic gas and oil, methanol, solid biomass, biogas,
+  bioliquids), with `trade_outside_caps` above.
+- **Domestic fossil production of the PatEx countries** (`patex_domestic: eurostat`):
+  without its cap EU gas production would be limited only by the field capacities of
+  `build_gas_input_locations` (Global Energy Monitor: reported production, else design
+  capacity, else 3 % of reserves a year; operating and in-development fields; no
+  decline), ~1430 TWh/a in the EU against 342 TWh produced in 2023 (Eurostat `PPRD`
+  G3000; NL 492 vs 98.5, RO 448 vs 89.0, IT 170 vs 25.8, DE 118 vs 37.3; HU, HR, CZ
+  have no field in the data). Cap = Eurostat production (latest year ≤
+  `energy_totals_year`) × the official trajectory: gas per country (its fields sit on
+  the nodes), oil and coal over the PatEx region (EU-wide bus). Trajectory: rows of the
+  pseudo-country `EU27` in `data/fossil_production_projections.csv`, used for every
+  PatEx country without rows of its own (`production_projection_factors(...,
+  default="EU27")`): ENTSO-E / ENTSOG TYNDP 2024 Scenarios Report (final version,
+  2025-01-28; data figures workbook 2024-05-22, fig. 31 "Domestic gas production,
+  EU27"), natural gas (unabated) 406 TWh in 2022, 184 in 2030 and 105 in 2040 (National
+  Trends+). 2050: the 2040 level held flat, because National Trends+ stops at 2040 and
+  the two 2050 scenarios (Distributed Energy, Global Ambition) set 0 from their
+  climate-neutrality assumption, not from resources; here the CO2 cap decides. What
+  TYNDP's figure is: the gas TSOs' expected national production under national policy
+  (National Trends+ "in line with national energy and climate policies", collected in
+  the first half of 2023; the scenarios' "natural gas/bio-methane potential" is a TSO
+  input, Methodology Report §2.1-2.2), not a reserves or depletion assessment.
+  **2030: national forecasts where they exist (hybrid, user 2026-12-03)**, because the
+  producers expect much more than TYNDP's 2030 level (new fields started or decided
+  after TYNDP's data collection: Neptun Deep RO, Tyra DK, Argo-Cassiopea IT): own
+  rows per country in the CSV (TWh, 2023-2024 = Eurostat; each source scaled to
+  Eurostat by its own latest actual), which override the EU27 rows:
+  NL 78.6 (TNO annual review 2024, mid scenario, chart), RO 135.6 (Transgaz network
+  development plan 2024-2033, producers' forecast incl. Neptun Deep), IT 31.8
+  (Snam / Terna scenario description 2024, table 34), DK 48.3 (Energistyrelsen
+  resource assessment and forecast 2025, table 7, 2029 value), HU 16.8 (FGSZ network
+  development plan 2025, mean of min / max, chart), IE 5.4 (Gas Networks Ireland
+  network development plan 2024, Corrib, chart). After 2030: the source's own
+  values where it gives them (NL 2035-2049 chart, IT table to 2040, then flat), else
+  the 2030 value × TYNDP's relative decline (2035 0.785, 2040 and 2050 0.571); DK 0 in
+  2050 (North Sea Agreement, December 2020: extraction ends by 2050). DE and PL: no
+  official forecast found (BVEG / LBEG give history and reserves only; Gaz-System's
+  plan and Poland's NECP could not be downloaded): EU27 trajectory. EU total of the
+  caps: 360 / 250 / 169 / 130 TWh in 2030 / 2035 / 2040 / 2050 (EU27 trajectory alone:
+  166 / 131 / 95 / 95). HU has no field in the GEM data, so its cap cannot be used.
+  Downloaded documents: `data/fossil_production/national_gas_forecasts/README.txt`.
+  The cap only sets where the EU's gas comes from (imports are uncapped): it moves the
+  self-sufficiency indicators, not the CO2 or the fossil volume. Oil and coal:
+  Eurostat value, flat (no projection; oil: optional national depletion paths, "Domestic
+  oil depletion" below). PatEx's domestic production is no longer used (PatEx books as
+  production the demand it does not import; see "Why the domestic caps" above).
+- **EU fields first** (`domestic_production_discount`, 0.2 EUR/MWh, larger than
+  `outside_production_discount`, checked at build): at the same fuel price the solver
+  is indifferent between EU fields, GB / NO fields and LNG; the discount on the PatEx
+  countries' gas, oil and coal production makes the order EU fields, GB / NO fields,
+  supply from outside the model. A tie-break, not a cost estimate.
+- **Domestic gas netback** (`domestic_gas_netback`, user 2026-12-14; default 0, 1.0
+  EUR/MWh in `config.patex.yaml`): subtracted from the fuel cost of the PatEx countries'
+  `gas production` on top of the tie-break (`add_domestic_gas_netback`). Why: with the
+  tie-break alone, domestic gas was only 0.2 EUR/MWh cheaper than imports, which are
+  uncapped at every node, while crossing a border costs more (pipeline compression
+  electricity, e.g. RO -> BG 0.004 MWh_el/MWh x ~83 EUR/MWh = 0.33 EUR/MWh): EU fields
+  produced only their own country's use (2030, run -ens-oil: 243 of 360 TWh of caps;
+  RO 57 of 136, DK 30 of 48). The fuel price (technology-data v0.15: World Bank "Natural
+  gas, Europe" and TYNDP 2024 commodity prices) is a delivered hub price: it includes
+  what importers pay to bring gas into the EU grid, which a domestic field avoids. So
+  domestic gas is valued at the hub price minus those costs (netback); adding the
+  tariffs to the imports instead would count them twice. Official figures (ACER;
+  `data/gas_import_tariffs/`, README there): LNG terminals, bundled unloading + storage
+  + regasification 0.50-2.90 EUR/MWh and entry into the national network 0-0.6 EUR/MWh
+  (*Analysis of the European LNG market developments*, 2024 Market Monitoring Report,
+  para 105, tariffs of 2023); cross-border transport (entry + exit, yearly products)
+  about 0.25-1.75 EUR/MWh in gas year 2024/25, up 40 % since 2020/21 (*Capacity use and
+  booking trends in European natural gas markets*, 2025, para 37 and Figure 12). No
+  official tariff found for the entry points from non-EU countries (Norway, Algeria,
+  TAP). 1 EUR/MWh lies in the lower-middle of both ranges (LNG is about half of the
+  EU's extra-EU gas imports in 2025): conservative, since tariffs recover fixed costs
+  and a field's real operating cost is well below the hub price. Only the PatEx
+  countries: Norway's and the UK's gas is an import for the EU (in the hub price); their
+  caps bind anyway. Expected effect: fields with spare cap (RO, DK) supply neighbours
+  while the netback exceeds the compression cost of the route. HU (156 MW of fields in
+  the network for a 16.8 TWh cap, GEM extraction tracker) and HR (no field) cannot
+  produce more: a separate capacity fix.
+- **Domestic gas field capacity** (`domestic_gas_capacity_fit`, user 2026-12-14; default
+  false, true in `config.patex.yaml`; `fit_domestic_gas_capacity`, called before the
+  discounts so new fields get the tie-break and the netback): the `gas production`
+  capacity of each PatEx country becomes at least its domestic gas cap / 8760 h. Why:
+  PyPSA-Eur takes field capacities from the Global Energy Monitor's gas field tracker,
+  which lists only the large fields; the caps come from measured production (Eurostat
+  `nrg_bal_c` PPRD G3000) on the official trajectory, so they are the reliable figure.
+  Without the fit, Hungary had 156 MW of fields (1.4 TWh/year at most, against
+  15.2 TWh produced in 2024) and Croatia, Czechia, Slovakia, Belgium, Bulgaria, Spain,
+  France, Greece and Slovenia none: their caps could never bind (2030 run -ens-oil:
+  HU 1.4 of 16.8 TWh, HR 0 of 3.5). Flat production over the year (load factor 1) is
+  the smallest capacity that reaches the cap: gas fields run baseload and storage
+  covers the seasonal swing. Existing fields are scaled up together; a country without
+  one gets a generator on its first gas bus at the gas fuel cost. A capacity is never
+  lowered, so production stays bounded by the cap only (2030: HU 156 -> 1 918 MW,
+  HR 395 MW new, CZ 86, SK 27, the others under 20 MW).
+- **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `import_limits.
+  uncapped_pool_tie_break`, default false, true in `config.patex.yaml`; `solve_network.
+  add_supply_limits_per_fuel`): the transit tie-break on the pool flows (x, y, above)
+  was only built with a cap on that fuel. With oil and coal uncapped, the world-market
+  import copies of the EU, CH, GB and NO (`split_pooled_supply`: identical generators
+  on the one EU-wide bus, same price) were interchangeable and the solver chose one
+  arbitrarily: S2-enhanced EU28 pkl1203-hec, all of the EU's world oil through the `EU`
+  copy in 2030 (4815 TWh) and through `CH` in 2035 (3519 TWh, passed on to the EU) and
+  2040 (1302 TWh). No cost effect, but the imports and self-sufficiency per region
+  were arbitrary. Now the pool flows of every fuel in `uncapped_imports` that is on a
+  pool (oil, coal) carry the same 0.01 EUR/MWh: each region imports for itself; NO's
+  production still flows to the EU (its 0.1 EUR/MWh discount is larger).
+  Why one copy rather than another: the copies differ only by PyPSA-Eur's cost noise
+  (~1e-4 EUR/MWh), well below the 0.01 EUR/MWh tie-break.
+- **Runs solved without it**: `PATEX_PyPSA/scripts/correct_pool_origin.py <pypsa-eur>
+  <run>` (2026-12-08, user) moves the copies' dispatch afterwards to where the tie-break
+  puts it: each outside country's copy supplies its own net annual draw from the pool
+  (hourly profile = its hourly net draw), the EU's original the rest; where the world
+  import is smaller than the outside draw (coal, supplied by domestic production) the
+  copies share it in proportion. The copies are on the same bus and extendable at zero
+  capital cost, so no balance changes (`p_nom_opt` follows the new peak); the objective
+  only by the cost noise. Originals kept as `solved_<h>_before_pool_correction.nc`;
+  `n.meta["pool_origin_correction"]` marks a corrected network. Checked on the -hpt-tb
+  run (solved with the tie-break): the script reproduces the solver's allocation
+  (< 0.001 TWh), and the corrected -hpt imports table equals -hpt-tb's. Applied to
+  `…-pkl1203-hpt`. Its `csvs/` (make_summary) still hold the uncorrected split.
+- Log lines: `import_limits.uncapped_imports:`, `PatEx countries' production
+  projections <h>`, `import_limits: transit tie-break on the <fuel> pool flows`;
+  constraints `domestic limit gas <ct>` per PatEx country, `domestic limit oil EU`,
+  `domestic limit coal EU`.
+
+- **Share of GB / NO oil going to the EU** (`export_shares`, CSV
+  `data/fossil_export_shares.csv`, user 2026-12-03): a non-PatEx country's net flow
+  into the EU-wide oil pool, minus its own green liquids (Fischer-Tropsch,
+  electrobiofuels, biomass to liquid, its bioliquid and synthetic-oil imports: not
+  limited), is at most share × its oil production; the rest of its crude is sold
+  outside the model (Norway and the UK export crude worldwide). Share = EU27 crude
+  imports from the country (Eurostat `nrg_ti_oil`) / its crude production (Eurostat
+  `nrg_cb_oil`; UK after 2019: NSTA), sum of 2023 and 2024: NO 0.735, GB 0.771, held
+  constant. The 2010-2021 share was 42-58 % (NO) and 46-56 % (UK); the step to ~75 %
+  came with the EU embargo on Russian crude (December 2022), while Norway's output was
+  rising, so it reflects the EU's current preference for these suppliers, not a share
+  that grows as their production falls. Net pool flows cannot tell Norway -> UK from
+  Norway -> EU trade, so the cap also covers Norway's crude to the UK (Eurostat has no
+  UK imports by partner after 2020). Gas: no share (nearly all exports go to modelled
+  countries; Hammerfest LNG is the exception). Constraint `GlobalConstraint-export share
+  oil <ct>` (dual in `mu`).
+- **Share on the production cap, shares by origin** (`export_share_basis: cap`, CSV
+  `data/fossil_export_shares_origin.csv`, user 2026-12-10, file deleted; replaced the same day by the
+  surplus basis below).
+  With the production basis (default, runs before 2026-12-10) the share of the country's
+  crude sold to the world market has no outlet in the model: the country produces only
+  its own oil use / (1 - share), so its exports follow its own oil use (-ens-oil 2030:
+  Norway produced 325 of its 951 TWh cap and sent 239 TWh to the EU). With `cap` the net
+  flow is limited by share × the horizon's domestic cap (`domestic limit oil <ct>`), a
+  constant: Norway sells up to that, at the discounted production price, whatever its own
+  use. **Share = EU27 imports of the country's crude oil and NGL by country of origin /
+  its crude oil and NGL production**, sum of 2023 and 2024: **NO 0.697, GB 0.717**. Why
+  by origin: the joint IEA / Eurostat oil questionnaire records crude oil and NGL by
+  country of origin and refined products by country of consignment (refining and
+  re-export hubs such as GB and CH); crude by origin is the one standard measure of "oil
+  produced in the country that reaches the EU". The same definition is used in the
+  report's statistics column and in its attribution of the model's flows (fork
+  `docs/reporting.md`). Data: Eurostat `nrg_bal_c` imports of `O4100_TOT` and `O4200`
+  (GWh NCV) of each EU27 country × the partner's share in `nrg_ti_oil` (tonnes, per
+  siec); production NO `nrg_bal_c` `PPRD`, GB DUKES 2026 table 1.1 primary oils × 0.95.
+  Built by PATEX_PyPSA `scripts/build_export_shares_origin.py`. (A net-trade variant,
+  `data/fossil_export_shares_net.csv`, deleted, mixed product consignment into the numerator and
+  was dropped the same day.) A run solved with the production basis can be moved to this
+  limit without a new solve (`scripts/correct_export_share.py`: the extra production
+  replaces the EU's world oil import on the same bus, at -0.1 EUR/MWh;
+  `n.meta["export_share_correction"]`).
+- **Share on the surplus, shares by destination** (`export_share_basis: surplus`, CSV
+  `data/fossil_export_shares_destination.csv`, user 2026-12-10; on in
+  `config.patex.yaml`). Security view: what a country sends to the EU is its surplus, not
+  the barrels it ships (a net importer shipping crude to the EU replaces it with its own
+  world imports). Net fossil flow <= f × (cap - D), D its own fossil oil use, **f = the
+  country's oil exports going to the EU27 / its total oil exports** (crude and products,
+  2023 + 2024): **NO 0.727** (its own `nrg_te_oil` declarations, tonnes), **GB 0.829**
+  (mirror: EU27 `nrg_bal_c` imports x GB's share in their `nrg_ti_oil` / DUKES 2026
+  table 1.1 exports of primary oils and petroleum products). Written on production,
+  f P - (1 - f) W + (1 - f) net <= f cap (P production, W its located world-market
+  copies), so that a net importer (D > cap: GB) is not forced to draw from the pool; the
+  `cap` limit (net <= f cap) stays and bounds re-exports of W. The report's statistics
+  apply the same rule (surplus × this share, 2024; `docs/reporting.md`). Built by
+  PATEX_PyPSA `scripts/build_export_shares_destination.py`; `correct_export_share.py`
+  moves a solved run to these limits. Why not by origin: crude by origin counts who sells
+  a barrel, not who frees it; the model's flows had to be relabelled to match it.
+
+### World-market import prices (2026-12-10)
+
+Option `import_limits.import_prices` (CSV `data/import_prices.csv`, on in
+`config.patex.yaml`; user, 2026-12-10): the prices of PyPSA-Eur's world-market imports
+(`sector.imports`) per horizon, linear between the years given, instead of upstream's flat
+`sector.imports.price` (H2 74, NH3 97, methanol 121 EUR/MWh, no source given). Values:
+Hampp, Düren, Brown (2023), *Import options for chemical energy carriers from renewable
+sources to Germany*, PLOS ONE 18(2) e0281380, S7 Table (levelised cost of energy delivered
+to Germany, EUR/MWh LHV), **10 % p.a. WACC**: the paper's reference case, after IRENA's
+10 % for non-OECD countries; 5 % is its optimistic sensitivity, and would finance an
+exporter's plant more cheaply than PyPSA-Eur's 7 % for plants in Europe. **H2 by pipeline
+from Morocco** (user); **NH3 and methanol by ship from the cheapest exporter** of the
+table (Argentina; Saudi Arabia for methanol in 2050). The paper's costs are EUR2015 (its
+cost inputs); technology-data v0.15.0 gives monetary values in EUR2025, so × 1.2876 (euro
+area HICP, Eurostat `prc_hicp_aind` CP00 EA20, 2025 / 2015 = 128.76 / 100.00).
+
+| EUR2025/MWh | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco) | 115.4 | 90.6 | 77.5 |
+| NH3 (ship) | 122.2 | 102.4 | 89.9 |
+| methanol (ship) | 168.5 | 140.7 | 120.8 |
+
+Other sources checked (copies in `data/import_prices/`, README there): Fraunhofer HYPAT
+final report 2024, hydrogen imports to Europe 3.5-6.5 EUR/kg in 2030, 2.5-3.5 (elsewhere in
+the report 2.5-4.5) EUR/kg in 2050 (a high case); European Hydrogen Backbone 2022, North
+Africa corridor production 2.1-3.8 EUR/kg in 2030, 1.4-2.8 in 2040; IRENA Innovation
+Outlooks: renewable ammonia USD 475-950/t in 2030, 310-610 in 2050 (production, shipping
++45-100 USD/t), e-methanol USD 410-750/t in 2030, 250-630 in 2050 (production, Table 24).
+Overlay `…-ens-oil-sur-imp`: H2 and NH3 imports without PatEx's cap
+(`uncapped_imports`).
+
+**Prices aligned with the model's costs** (CSV `data/import_prices_aligned.csv`, overlay
+`…-ens-oil-sur-imp-al`; user, 2026-12-11). Why: Hampp's chains use technology-data v0.4.0
+(electrolysis 450 / 300 / 250 EUR2015/kW in 2030 / 2040 / 2050), while the model's own
+electrolysers use v0.15.0 (1886 / 1509 / 1257 EUR2025/kW, after technology-data PR #129,
+"private communications; IEA"): imports then win partly because the same machine is
+assumed four to five times cheaper abroad. Method (PATEX_PyPSA
+`scripts/build_import_prices_aligned.py`): Hampp's optimal designs (installed capacities
+from hourly renewable profiles at the exporter's sites; Zenodo 7293102 `results.csv`, CC
+BY 4.0) are kept and every component is re-costed with v0.15.0 (investment, lifetime,
+FOM), at the model's cost of capital (7 %, PyPSA-Eur's default; 4 % for pipelines, as
+`network_costs`), and with the model's lower electrolyser efficiency (renewables,
+batteries and electrolysers scaled by 0.68 / 0.6217 in 2030, 0.715 / 0.6532 in 2040,
+0.75 / 0.6994 in 2050). For H2 by pipeline only the leg outside the EU is kept: Hampp's
+Morocco -> Germany route is 4,564 km, of which his Spain -> Germany length (2,193 km) lies
+inside the EU, where the model builds its own H2 network from the entry point; the price is
+per MWh at the EU border (no losses on the EU leg, 2.1 %/1000 km). Any design is a feasible
+plant, so the price of a horizon is the lowest over Hampp's designs (2030 / 2040 / 2050, WACC
+10 % and 5 %), an upper bound of the optimum with our costs. The lowest is the 2030 design for
+all three chains: with a cheap electrolyser Hampp's 2040 Morocco plant switches to solar with
+twice the electrolysers at a 34 % load factor, a poor design at our electrolyser cost. Check
+of the method: re-annualising Hampp's 10 % designs at 5 % gives his own re-optimised 5 % results
+within 0.1 % (median of 72 chains, at most 3.7 %).
+
+| EUR2025/MWh LHV, at the EU border | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco) | 141.7 | 115.0 | 96.3 |
+| NH3 (ship, Argentina) | 155.0 | 128.5 | 108.0 |
+| methanol (ship, Argentina) | 198.4 | 166.2 | 142.1 |
+
+Comparison: Genge & Müsgens (2025, arXiv; 7 % WACC, electrolysis ~800 EUR/kW) NH3 at the EU
+border 141 / 123 EUR2023/MWh in 2030 / 2040; H2Global's first award (Fertiglobe, Egypt, July
+2024, deliveries 2027-2033) 1,000 EUR/t NH3 delivered (~193 EUR/MWh); HYPAT (2024) H2 imports
+3.5-6.5 EUR/kg in 2030 (105-195 EUR/MWh); Egli et al. (2025, Nature Energy) African H2 to
+Rotterdam 4.3-5.0 EUR/kg (129-150 EUR/MWh, WACC 10.6 % and more). Copies in
+`data/import_prices/review_2026-12-11/` (README there).
+
+**Cost of capital per exporting country** (CSV `data/import_prices_country_coc.csv`,
+overlay `…-ens-oil-sur-imp-cc`, replaces `-imp-al` as the green-imports run; user,
+2026-12-14). Why: with 7 % everywhere an Argentine or Egyptian plant (both Caa1, country
+risk premium 9.71 % in Damodaran's January 2026 table) is financed like one in Europe, and
+the NH3 import price came from that small margin. Same method as above, but the assets in
+the exporting country (renewables, electrolysis, synthesis, storage, liquefaction, ship
+loading) at 7 % **plus the country's premium over Germany**: Hatton, Staffell, Jansen,
+Oluleye, Hawkes (2025), *Historical and future projected costs of capital for ten energy
+technologies across 176 countries*, Scientific Data 12, 1912 (Zenodo 17076925, CC BY 4.0),
+projected 2030 cost of capital, mean of solar and onshore wind. Both rates come from the same
+method and hard currency, so the gap is a country-risk spread with no inflation difference:
+it adds to the model's real 7 % (scaling instead, 7 x country / Germany, gives the same within
+0.1 point). Hydrogen plants carry a technology premium too, but so do the model's own
+electrolysers at 7 %: only the country spread is added. Ships and import-side assets 7 %,
+pipelines 4 % (the model's rate for its own H2 network; Morocco's 2040 H2 would be 138.2
+with its pipeline leg at the country rate). Resulting rates: Argentina 19.3 %, Egypt 15.1 %,
+Morocco 9.1 %, Saudi Arabia 8.3 %, Australia 7.0 % (same as Germany in Hatton).
+Egypt's pipeline is now also cut at the EU border: Hampp gives no route, so entry through
+Greece, GR -> DE measured as Hampp measures (country centres 39.07N 21.82E and 51.16N
+10.45E, great circle x 1.4 = 2,253 km; the same method gives 4,486 km for EG -> DE, Hampp
+4,413). At one rate for all, Egypt's H2 would have been the cheapest (100.6 EUR2025/MWh in
+2040, Morocco 115.0); with country rates Morocco is (Egypt 161.9). Cheapest non-EU exporter
+per carrier, by the mean over the horizons (all exporters:
+`data/import_prices/aligned_all_exporters.csv`, untracked):
+
+| EUR2025/MWh LHV, at the EU border | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco, 9.1 %) | 162.2 | 131.7 | 110.4 |
+| NH3 (ship, Australia, 7.0 %) | 184.4 | 153.3 | 129.7 |
+| methanol (ship, Australia, 7.0 %) | 239.1 | 199.9 | 171.6 |
+| *next cheapest NH3: Saudi Arabia (8.3 %)* | 211.7 | 172.8 | 143.8 |
+| *NH3 Argentina (19.3 %), Egypt (15.1 %)* | 310.1 / 299.7 | 257.6 / 243.8 | 217.0 / 202.7 |
+
+Other country rates, same comparison: IRENA (2023), *The cost of financing for renewable
+power*, appendix Fig. A1 (2021): Argentina 13.8 %, Egypt 8.8 %, Morocco 6.7 / 6.1 % (solar /
+onshore wind), Saudi Arabia 6.2 %, Australia 2.9 %, Germany 1.3 %: Australia again cheapest
+for NH3 (171.4 in 2040); for H2 Egypt (157.1) and Morocco (159.8) about level, both above
+Hatton's Morocco price. Egli et al. (2025, Nature Energy):
+Morocco 10.6 %, Egypt 13.6 % (commercial). The H2Global award for Egyptian ammonia (~193
+EUR/MWh, deliveries 2027-2033) lies between Egypt's 7 % and country-rate prices. Copies:
+`data/import_prices/wacc/` (README there).
+
+**Sensitivity of the import prices** (user, 2026-12-14): overlays `…-imp-cc-{m20,m10,p10,p20}`,
+the H2 and NH3 prices of `-imp-cc` × 0.8 / 0.9 / 1.1 / 1.2 in every horizon, methanol
+unchanged (`data/import_prices_country_coc_h2nh3_<case>.csv`, `build_import_prices_aligned.py
+--scale H2=<f> --scale NH3=<f>`). Imported H2 enters the H2 buses of its entry nodes and is
+ordinary hydrogen there (Haber-Bosch may use it); H2 and NH3 move together, so making NH3 from
+imported H2 stays dearer than importing NH3 in every case.
+
+### Domestic oil depletion (2026-12-09)
+
+Option: `import_limits.production_projections` as a list, with
+`data/oil_production_projections.csv` next to `data/fossil_production_projections.csv`
+(run overlay `…-pkl1203-hpt-tb-ens-oil.yaml`; user, 2026-12-09). Without it EU crude
+production stays at Eurostat 2023 (219 TWh, `PPRD` O4000XBIO) in every horizon, although
+the fields deplete. With it the cap of the PatEx region = Σ over countries of Eurostat
+2023 × value(h) / value(2023), by the hierarchy below (rows in TWh: 2023 and 2024 =
+Eurostat; projections scaled to Eurostat 2024 by each source's own 2024 or 2025 actual).
+
+1. **National field-by-field forecasts** where the agency publishes one:
+   - DK: Energistyrelsen, *Ressourceopgørelse og prognose 2025* (4 Sept 2025), expected
+     course ("forventede forløb": reserves + risk-weighted contingent resources; the
+     operators' cessation dates, licence expiry, North Sea Agreement end in 2050). Table 5
+     for 2025-2029, the 6.4 mio m³ peak in 2030 (text p. 15), 72.6 mio m³ in total to
+     2050 (table 8). Its yearly values after 2030 are only in a chart; the yearly shape
+     is taken from KEFM's *KF26 Forudsætningsnotater, tal bag figurer* (Sept 2026, fig.
+     2.2, built on ENS's forecast) scaled by 0.791 so that 2025-2050 = 72.6 (KF26 itself
+     sums to 83.9 = ENS's "possible course", with technological and exploration
+     resources). Ratio to 2024 production 3.7 mio m³: 1.73 (2030), 0.92 (2035), 0.61
+     (2040), 0 (2050).
+   - NL: NLOG / TNO, *Natural Resources and Geothermal Energy in the Netherlands, annual
+     report 2024* (2025), Annex E, expected supply from reserves (operators' profiles,
+     PRMS median; 7.2 mio Sm³ in total to 2040): 0.4-0.5 mio Sm³ a year to 2040, 0
+     after (the reserves are produced by 2040; NLOG's forecast stops there).
+     Contingent resources (development pending, 7.8 mio Sm³) are left out.
+2. **Decline from official 2P reserves** (proven + probable, i.e. the median estimate
+   of fields producing or decided) where no forecast is published: production falls
+   exponentially at rate P/R, so that cumulative production equals the reserves
+   (P(t) = P₀ e^{−(P₀/R)(t−t₀)}):
+   - IT: UNMIG databook 2026, reserves at 31.12.2025 P1 76,952 + P2 42,079 kt,
+     production 2025 3,886.5 kt (R/P 30.6 y). Check: Italy's PNIEC 2024 (table 90)
+     gives 0.89 / 0.71 of 2022 in 2030 / 2040, this method 0.85 / 0.61 of 2025.
+   - DE: BVEG, sichere + wahrscheinliche Reserven 21.1 Mt (31.12.2024), Förderung 2024
+     1.62 Mt (R/P 13.0 y).
+   - PL: PIG-PIB, resources at 31.12.2025: "zasoby przemysłowe" 8,191.8 kt (the part
+     of the economic resources recoverable under the deposits' development plans: the
+     analogue of PRMS reserves; the economic resources A+B+C are 18,781 kt), production
+     2025 770.3 kt (R/P 10.6 y).
+   - HU: SZTFH, *Magyarország ásványvagyona 2025*, table 1: conventional crude oil
+     recoverable 26,737.1 kt (1.1.2025), production 2024 1,056.2 kt (R/P 25.3 y).
+   - HR: Ministry of Economy, *Energija u Hrvatskoj 2024*, tables 3.1.1-3.1.2: 2P oil
+     3,877.3 + condensate 275.0 thousand m³ (2024), production 541.3 + 39.0 thousand m³
+     (R/P 7.2 y).
+3. **Other producers** (RO, AT, FR, CZ, GR, LT…; no official reserve figure found, or
+   not legible): the pooled P/R of group 2 (Σ production / Σ reserves, HR at 0.85 t/m³:
+   R/P 22.8 y) from 2024, as `EU27` oil rows (the default trajectory of countries
+   without own rows).
+
+EU total of the cap (TWh): 219 (2023), ~191 (2030), ~104 (2040), ~48 (2050).
+
+Why: oil had no depletion while gas had official projections; the EU Reference
+Scenario 2020 (PRIMES) starts ~30 % above today's production (EU27 2025 24.5 Mtoe vs
+Eurostat 2023 18.8; DK 6.9 vs 3.0, NL 1.7 vs 0.7) and its production is a policy-scenario
+input, not a depletion assessment. Reserves-based paths use the official reserve
+categories (2P = what DK and NL call reserves); contingent and prospective resources
+are left out (DK's expected course includes its own risk-weighted share). The cap sets
+where the EU's oil comes from (oil imports are uncapped): it moves the self-sufficiency
+indicators, not the CO2 or the oil volume. Downloaded documents:
+`data/fossil_production/oil_projections/README.txt`, `…/oil_reserves/README.txt`.
+
+Implementation: `prepare_sector_network.production_projection_factors` reads every file
+of the list (duplicate country / fuel / year rows are an error).
 
 Implementation: `patex_supply_limits` returns `{fuel: {region: TWh}}` (the PatEx region
 keyed "EU:c1,c2,..."); `split_pooled_supply` copies the pools' supply per outside
@@ -656,6 +1231,123 @@ Sizewell C is not under construction in PRIS. Uncertain end dates: Spain's Ascó
 Vandellòs II (no official date, default lifetime used), Belgium (2003 law repealed in May
 2025; legal end date 2035, 2037 or 2045 in a draft, 2035 kept), Romania's licences.
 
+## Existing fossil plants: closure age (`existing_lifetime`, user, 2026-12-02)
+
+A standalone option of this fork (works without PatEx; default off; on in
+`config.patex.yaml` and `config.existing2025.yaml`). Upstream's `add_existing_baseyear`
+dates the closure of a plant of `powerplants.csv` without `DateOut` at `DateIn` + the
+cost lifetime of its technology, and drops it once that year is past. For gas that
+lifetime is 25 years (CCGT and OCGT in technology-data, from the Danish Energy Agency
+catalogue): the technical lifetime of a *new* plant, not the age at which plants close.
+Only 11 of the 7 027 gas units of powerplantmatching (7 GW) have a `DateOut`, so for gas
+the rule alone decides the fleet. With the option, `existing_lifetime.lifetime` replaces
+the cost lifetime for that estimate only (new plants keep the cost lifetime; reported
+`DateOut` kept): CCGT and OCGT 37 years.
+
+**Why 37 years.** Tong et al. (2019), "Committed emissions from existing energy
+infrastructure jeopardize 1.5 °C climate target", *Nature* 572, 373-377, Methods: the
+global average age of retired gas-fired units is 37.1 years (coal 35.9, oil 33.9),
+from unit-level data. Other observed values are higher (US EIA, Today in Energy,
+13 Dec 2011: retired gas units 48 years on average). The European fleet confirms that
+gas plants run well past 25 years: Ember counts 231-243 GW of gas capacity every year
+from 2015 to 2025 (EU27 + GB NO CH), while powerplantmatching has 20 GW commissioned in
+the 1970s still listed.
+
+Gas fleet of the 28 modelled countries from powerplantmatching (GW, CCGT + OCGT, units
+in service in the year):
+
+| closure age | 2025 | 2030 | 2035 | 2040 |
+|---|---|---|---|---|
+| 25 years (upstream) | 151 | 108 | 57 | – |
+| **37 years** | **189** | **185** | **154** | **123** |
+| 40 years | 192 | 187 | 170 | 145 |
+| none (no retirement) | 225 | 224 | 219 | – |
+| Ember 2025 (statistics) | 243 | | | |
+
+Even without any retirement the database misses ~18 GW of gas units against Ember (small
+units, gas CHP). Coal and lignite are hardly affected (71 % of the units have a reported
+`DateOut`, national phase-outs). Biomass and oil plants keep the cost lifetime: their gap
+to statistics comes from units missing in the database (biomass 25 GW listed vs 38 GW in
+Ember), not from the closure rule. Code: `estimate_date_out` in
+`scripts/add_existing_baseyear.py`, `scripts/_existing_lifetime_config.py`; the log line
+`existing_lifetime: closure age without DateOut ...` gives the units and GW concerned.
+
+## Existing batteries (`existing_batteries`, user, 2026-12-02)
+
+A standalone option of this fork (works without PatEx; default off; on in
+`config.patex.yaml`). Upstream adds no existing battery: `add_existing_baseyear` drops
+powerplantmatching's `Battery` rows, so in a myopic run every battery of 2030 was built
+new. With the option, the stationary fleet of end 2025
+(`data/existing_batteries/existing_batteries_2025.csv`, built by
+`scripts/build_existing_batteries.py`, sources in `data/existing_batteries/README.txt`)
+enters the first horizon as a fixed vintage, like the other technologies.
+
+**Model.** Per country and carrier, `battery` (utility-scale, AC bus) and `home battery`
+(residential and commercial, low-voltage bus), split over the nodes by population
+(`pop_layout.csv`). For each node the extendable store, charger and discharger of the
+base year are copied into a non-extendable `-2025` vintage: store `e_nom` = energy,
+charger `p_nom` = power, discharger `p_nom` = power / efficiency (the power on the AC
+side, the ratio that `add_battery_constraints` imposes on new batteries). Build year 2025,
+lifetime 15 years for store and inverter alike (`existing_batteries.lifetime`, a typical
+Li-ion warranty; technology-data has 25 years for the store and 10 for the inverter,
+which would leave the stores without inverters from 2035). The fleet is there in 2030
+and 2035 and gone in 2040. Code: `scripts/_existing_batteries.py`,
+`scripts/_existing_batteries_config.py`; log line `existing_batteries: <carrier> ... GWh /
+... GW`.
+
+**Energy.**
+- EU total and top markets: SolarPower Europe (SPE), *EU Battery Storage Market Review
+  2025* (28 January 2026): EU fleet end 2025, all segments, 77.3 GWh (Fig. 6); DE 33 %,
+  IT 24 %, BG, NL, ES 4 % each (Fig. 10); UK "nearing 16 GWh" (Box 1, used for GB). The
+  same figures as the 2025 column of the reports ([reporting.md](reporting.md)).
+- National statistics for the rest of the EU (31 % = 24.0 GWh) where they exist: PL
+  (Agencja Rynku Energii, end 2025), LU (ILR statistical report 2025), SE (Statistics
+  Sweden TAB6631, grid-connected batteries 2025, updated 2026-10-08), AT (FH Technikum
+  Wien for BMWET, PV storage *end 2024*: no 2025 edition yet, a lower bound), FR (RTE,
+  *Annual electricity review 2025*, p. 50: 1.6 GW at 31 December 2025, 140 MW of it
+  diffuse), FI (Fingrid, 24 February 2026: ~980 MW of systems ≥ 1 MW + ~70 MW smaller),
+  IE (Government of Ireland, late 2025: "over 800 MW of grid-scale battery storage").
+- The remainder of the 24.0 GWh is split over the other modelled EU countries (BE CZ DK EE
+  GR HR HU LT LV PT RO SI SK) by grid-connected PV capacity end 2025 (IRENA 2026,
+  `data/renewable_capacities_2025.csv`): about 60 % of the European fleet is
+  residential and commercial storage installed with PV. Cyprus and Malta, in SPE's EU but
+  not modelled, are neglected.
+- Outside the EU: GB from SPE (16 GWh), CH from Swissolar, *Batteriemonitor 2026* (home
+  storage 2,461 MWh; ≥ 135 MWh in front of the meter), NO 0 (no public register).
+
+**Segment** (share in `battery`): DE 16 % (Marktstammdatenregister: home storage about
+80 % of the energy at end 2025, commercial 4 % in mid-2025); IT 38.6 % (Terna Gaudì,
+stand-alone 6,901 of 17,857 MWh at 31 December 2025); GB 11 of 16 GWh grid-scale (Modo
+Energy, Q4 2025); national figures as published (SE: class < 1 MWh as `home battery`);
+others 41 %, SPE's European utility-scale share of 2025 (*European Battery Market Outlook
+2026-2030*, June 2026, Fig. 9).
+
+**Power** (energy / duration where only one is published):
+- `home battery` 2.0 h: Marktstammdatenregister, additions 2025 (≤ 30 kW: 5.8 GWh /
+  2.9 GW; 30 kW-1 MW: 0.243 GWh / 0.124 GW) and Italy's PV-coupled fleet end 2025
+  (10,956 MWh / 5,497 MW).
+- `battery`: DE 1.87 h (additions 2025 > 1 MW, 1.244 GWh / 0.667 GW); IT 3.85 h
+  (stand-alone fleet, 6,901 MWh / 1,792 MW); GB 1.62 h (Modo, 11 GWh / 6.8 GW); SE as
+  published (899 MWh / 898 MW above 1 MWh); FR and FI 1.0 h, the Swedish ratio, for
+  fleets serving system services (RTE: "still limited to the provision of system
+  services"); IE 1.1 h (EirGrid, February 2026: > 1 GW, about 1,100 MWh); 2.0 h
+  elsewhere.
+
+| | GWh | GW |
+|---|---|---|
+| `battery` (28 countries) | 36.7 | 20.1 |
+| `home battery` | 59.2 | 29.6 |
+| total (EU 77.3 + GB 16.0 + CH 2.6) | 95.9 | 49.7 |
+
+**Checks and limits.** DE (25.5 GWh by SPE) matches the Marktstammdatenregister stock
+(25.5 GWh usable, ~16 GW, end 2025); IT (18.6 GWh) is 4 % above Gaudì (17.9 GWh). The
+PV split is a proxy: it gives CZ 1.1 GWh against ~2.3 GWh estimated by Aurora Energy
+Research (November 2025), PT 1.7 GWh against ~20 MW of batteries reported by APREN for end
+2025 (trade press, unverified), RO 1.6 GWh / 0.8 GW against ~0.6 GW / 1.1 GWh
+(Transelectrica via trade press, date uncertain). AT has no utility-scale batteries in the
+data (only an unverified ministry figure of ~1.1 GW). Most of these are small against the
+model's battery build-out; replace them as official 2025 statistics appear.
+
 ## Wind and solar capacity limits (`renewable_limits`, T31)
 
 A standalone option of this fork (default off; on in `config.patex.yaml`). Three rules,
@@ -745,10 +1437,12 @@ Why (user's decisions, 2026-11-09):
 - solar: PyPSA-Eur's per-node potentials, with the national ground-PV and rooftop caps
   below;
 - onshore wind after 2030: since 2026-11-27 (user, "for now") the national-law variant
-  v12 of the pypsa-wal method on European data per country
-  (`data/onshore_wind_potential_national_v12.csv`, from
+  of the pypsa-wal method on European data per country, version v13 = ladder step D
+  (`data/onshore_wind_potential_national_v13.csv`, config
+  `renewable_limits: onshore_potential_file`; v12 the same day before it, file kept), from
   `workflow_onwind_eu/scripts/summarize_results.py` and
-  `scripts/update_onshore_wind_potential.py --onwind-eu`; CY, MT: ENSPRESO; method and
+  `scripts/update_onshore_wind_potential.py --onwind-eu` (commands in
+  `workflow_onwind_eu/README.md`, "Reproduce v13"); CY, MT: ENSPRESO; method and
   results in "Cross-check with the pypsa-wal method" below); before (audit #15, user
   2026-11-19): JRC ENSPRESO "Reference – Large turbines" per country
   (`data/onshore_wind_potential.csv`, below). Until then
@@ -1012,26 +1706,61 @@ A standalone option of this fork (default off; on in `config.patex.yaml`). Every
 stated in **usable physical capacity**: AC lines × `s_max_pu` (0.7, PyPSA-Eur's N-1 proxy)
 + DC links, existing and new together:
 
-    cap(border, h) = factor[h] × ( base(border) + Σ ΔTYNDP(border, projects up to h) )
+    2030:        cap(border) = factor × planned(border, 2030)          (factor 1.0)
+    after 2030:  cap(border, h) = max( planned(border, h),
+                                       planned(border, 2030) + 2.5 × need(border, h) )
+                 Σ_borders usable(h) ≤ Σ planned(border, 2030) + 1.5 × Σ need(border, h)
+
+    planned(border, h) = base(border) + Σ ΔTYNDP(border, projects up to h)
 
 | Term | Source | Content |
 |---|---|---|
-| `base` | PyPSA-Eur's grid | lines and DC links crossing the border: OSM grid (v0.7, Feb 2026) plus the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing (`transmission_projects`); their original `s_nom` / `p_nom`, the same at every horizon |
-| ΔTYNDP | TYNDP 2024 transmission projects (`data/interconnection_projects_tyndp2024.csv`, `scripts/update_interconnection_projects.py`) | transfer-capacity increase per border of each cross-border project, larger of its two directions (`direction`), counted from its commissioning year |
-| `factor` | config, per horizon | 1.0 in 2030, 1.5 from 2035 (user's choice) |
+| `base` | PyPSA-Eur's grid | lines and DC links crossing the border: OSM grid (v0.7, Feb 2026) plus the TYNDP 2020 / NEP projects PyPSA-Eur adds as existing (`transmission_projects`); their original `s_nom` / `p_nom`, the same at every horizon; plus `in_service_links` (Greenlink, below) |
+| ΔTYNDP | TYNDP 2024 transmission projects (`data/interconnection_projects_tyndp2024.csv`, `scripts/update_interconnection_projects.py`) | transfer-capacity increase per border of each project that crosses it (internal projects excluded, below), larger of its two directions (`direction`), counted from its commissioning year |
+| `factor` | config, per horizon | 1.0 in 2030; used up to `needs_base_year` only when `needs_file` is set (otherwise at every horizon, the rule before 2026-12-02: 1.5 from 2035) |
+| `need` | ENTSO-E TYNDP 2024 system needs (`data/interconnection_needs_tyndp2024.csv`, `scripts/update_interconnection_needs.py`) | cross-border capacity increase that minimises system cost, additional to the 2030 grid, in MW one for one; linear from 0 in 2030 to the 2040 and 2050 values (2035 = half of 2040); a border without need takes the mean need of the modelled borders |
+| multipliers | config (`border_multiplier`, `budget_multiplier`) | 2.5 per border, 1.5 over all borders (user's choice, 2026-12-02) |
 
 Projects counted: status in planning, in permitting or under construction
 (`project_statuses: [2, 3, 4]`; "under consideration" left out); commissioned after
 `in_grid_until` (2025: earlier ones are taken as already in the OSM grid) and up to the
-horizon; not already among PyPSA-Eur's TYNDP 2020 AC lines (same project ID, 16 project
-rows). Commissioning year: the last year written by the promoter ("2030/2032" → 2032).
-Market zones → countries by their first two letters (UK → GB, Polish import / export
-zones → PL); a project booked by TYNDP on several borders counts on each (e.g. the
-Luxembourg line Bofferdange–Bertrange raises DE–LU and BE–LU, as LU's German-connected
-zone). Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 MW rating);
+horizon; not already among PyPSA-Eur's TYNDP 2020 AC lines (same project ID, 15 project
+rows); not internal. Commissioning year: the last year written by the promoter
+("2030/2032" → 2032). Market zones → countries by their first two letters (UK → GB,
+Polish import / export zones → PL, UKNI → IE, below); a project whose two legs meet in an
+offshore hub that is no country (`OBZ`, `BolEnergy`) becomes one row between the two
+onshore countries with its smaller leg (Estonia–Latvia hybrid: EE–LV +1 000 MW in 2035).
+Example, BE–NL (MW usable): base 4 755 (two clustered AC lines, 6 792 MW rating);
 +1 000 in 2030 (ZuidWest380, 2030, in permitting; BRABO III, 2026, already in PyPSA-Eur);
-cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 482 from
-2040 (+300 Bofferdange–Bertrange, 2035).
+cap 5 755 in 2030, 1.5 × 5 755 = 8 632 in 2040 and 2050. BE–LU: 688 in 2030, 1 032 from
+2035.
+
+**Internal projects are not counted** (`internal`, 2026-12-02). TYNDP books a project's
+transfer-capacity increase on every border it relieves, not on the border it crosses:
+the German HVDC corridors (SuedLink, A-North, Ultranet, SuedOstLink, Rhine-Main-Link,
+the Northern–Western corridor) appear as DE–NL, DE–DK, DE–FR, BE–DE, DE–PL and DE–CZ
+increases, lines inside Luxembourg, Austria, Switzerland and Greece on their neighbours'
+borders (21 projects, 27 rows, flagged by hand with a reason in
+`scripts/update_interconnection_projects.py`, `INTERNAL`). Such a project makes the
+existing border lines usable up to their rating by relieving the grid behind them. The
+base already counts those lines as fully usable (rating × 0.7, one node per zone, no
+internal congestion), so adding the increase would count the same capacity twice, and
+the model, which has no internal line to build, would turn it into new interconnectors.
+Before this fix they added 19 GW (before the factor) to the caps, all of DE–NL's 8.4 GW
+increase (2040 cap 26.9 → 14.3 GW), DE–LU 2.4, DE–DK 1.8, DE–FR 1.65, CH–DE 1.4 GW.
+
+**Northern Ireland is on the Irish side of the GB–IE border** (`AREA_COUNTRY`,
+2026-12-02). PyPSA-Eur gives Northern Ireland the country code GB, so the GB–IE border
+held the North–South AC lines (inside the all-island market and the Irish synchronous
+area) and Moyle (Scotland–Northern Ireland) was an uncapped GB-internal link. For the
+border keys only, a GB bus AC-connected to Irish buses counts as IE: GB–IE = Moyle +
+EWIC + Greenlink (1.5 GW, base 4.2 GW before), North–South internal. TYNDP and NTC rows
+with zone UKNI are mapped to IE the same way. Loads, generators and accounting keep GB.
+
+**Greenlink** (IE–GB, 500 MW, in service since 2025) is in upstream's manual project list
+(`TYNDP2022_286`) but added at zero capacity (`new_link_capacity: zero`) and missing from
+the OSM grid; `in_service_links` gives it its rating in `compose_network` before the base
+is taken.
 
 The base is taken before the brownfield step (audit #20, 2026-11-19): with a transmission
 limit other than `opt` (e.g. `v1.1`), brownfield raises `s_nom` / `p_nom` to the
@@ -1054,17 +1783,76 @@ Why (user, 2026-11-09):
   the model or a TYNDP project ID;
 - NTCs are not used as caps: they are market exchange capacities, after the TSOs have
   deducted loop flows, internal bottlenecks and outage margins. PyPSA-Eur computes
-  those effects itself with its power flow and the 70 % margin, so an NTC cap would count
-  them twice (BE–NL: NTC 2 400 / 3 400 MW against 4 755 MW usable in PyPSA-Eur's existing
-  lines). For DC links NTC ≈ rating, so both conventions agree there. NTCs stay as a
-  comparison in the log;
+  part of those effects itself with its power flow and the 70 % margin, so an NTC cap
+  would count them twice (BE–NL: NTC 2 400 / 3 400 MW against 4 755 MW usable in
+  PyPSA-Eur's existing lines). For DC links NTC ≈ rating, so both conventions agree
+  there. NTCs stay as a comparison in the log. Caveat: with one node per bidding zone,
+  the power flow sees loop flows between zones but no bottleneck inside a zone, so AC
+  borders are optimistic: usable capacity is 2–9 × the NTC on AT–CZ, CH–DE, ES–PT,
+  HU–SK, and these caps do not bind;
 - cross-border capacity is cheap flexibility; nearly free expansion (`vopt`, up to
   20 GW per line) understates storage, demand response and backup needs, the flexibility
-  CAN asks about. 2030 follows the planned grid, later horizons may go to 1.5 × the
-  grid planned for that horizon;
+  CAN asks about. 2030 follows the planned grid; after 2030 the growth is tied to
+  ENTSO-E's own estimate of the cost-optimal grid (needs rule, below);
 - PyPSA-Wal lessons (`set_NTCs.py`): compare transfer values with usable capacity, cap
   rather than pin (pinned borders: 96–99 % loading, 12.3 bn EUR/a congestion rent in
   2050), count every element of a border.
+
+**Growth of the planned grid, for the `factor`** (2026-12-02,
+`scripts/interconnection_ntc_growth.py`, ENTSO-E data in `data/interconnection_ntc/`).
+NTC sum over the 58 modelled borders that TYNDP covers, larger direction per border:
+TYNDP 2026 reference grid 104.6 GW in 2025, 118.2 in 2030, 137.6 in 2035, 144.5 in 2040,
+169.6 in 2050: +2.5 %/a 2025–2030 (on 11 borders only, 81 % of them unchanged),
++2.0 %/a 2030–2040, +1.6 %/a 2040–2050; 2040 = 1.22 × 2030, 2050 = 1.43 × 2030. The 2025
+NTCs are 93 % of what TYNDP 2020 planned for 2025 (Biscay Gulf, NorthConnect, Balkan
+lines late or dropped). In the model's physical terms the TYNDP 2024 projects counted
+here raise the planned grid by 9.8 % from today's to 2030 (215.8 → 236.9 GW usable, about
+2 %/a) and by 4 % more to 2040: after 2030 the `factor` carries almost all of the growth
+(1.5 × 1.04 = 1.57 × 2030 in 2040, 4.6 %/a), more than twice ENTSO-E's reference-grid pace.
+No ENTSO-E file reached gives 2020 NTCs (TYNDP 2020 starts in 2025, the TYNDP 2018 site
+is offline). The reference grid holds advanced projects only; ENTSO-E's system-needs
+studies give the capacity needed beyond it.
+
+**Needs rule after 2030** (user, 2026-12-02). The flat factor 1.5 had no source, and
+after 2030 it carried almost all the growth (above). There is no EU interconnection
+target after 2030 (15 % of the generation capacity importable per country by 2030,
+Regulation (EU) 2018/1999), so the reference is ENTSO-E's TYNDP 2024 system needs study
+(Infrastructure Gaps Report, version for ACER opinion, April 2025, p. 9, 17, 28): starting
+from the 2030 grid (161 GW = 126 GW in 2025 + 35 GW of projects under construction or
+advanced), +88 GW of cross-border capacity would minimise system cost in 2030, +108 GW in
+2040 and +224 GW in 2050 (including 20 GW of offshore hybrid corridors in 2040). The
+starting grid matches this model's 2030 cap (today's grid + the TYNDP projects up to 2030),
+so the needs are added to it; ENTSO-E's 2030 need is not used (2030 follows the plan).
+
+- *Per border.* ENTSO-E publishes the increases per border only as classes on the maps of
+  its System Needs Study Explorer; their segment data (`systemneeds-map-<year>.js`,
+  `data/interconnection_needs/`, README) give each link's class (larger direction), taken
+  at its middle; the links of the open class ">5000 MW" share what is left of the total
+  (2040: FI–SE and FR–GB, about 13 GW each; 2050: six links, about 10.3 GW each). Map nodes
+  → countries (offshore nodes count for their country, NI → IE, links inside a country
+  dropped). The sum reproduces the report's totals (88 / 107 / 220 GW over cross-border
+  pairs, against 88 / 108 / 224 GW with the links inside countries). On the 58 modelled
+  borders: 90 GW in 2040, 186 GW in 2050.
+- *MW one for one.* ENTSO-E's needs are transfer capacities, the model's capacities are
+  physical (AC × 0.7). On the 2030 grid the model has 1.88 × ENTSO-E's capacity (237 GW
+  against 126 GW of NTC on the modelled borders): the gap comes from loop flows and from
+  congestion inside zones, which apply to the existing grid. A MW added in the model is a
+  MW of transfer (reactances are not updated, `skip_iterations`), and most needs are new
+  HVDC and hybrid links, where both units agree; a relative conversion would turn FI–SE's
+  13 GW into 35 GW. So the needs are added in MW as they are.
+- *Budget.* New usable capacity over all modelled borders ≤ 1.5 × ENTSO-E's need on them:
+  +68 GW in 2035, +135 GW in 2040, +279 GW in 2050 above the 2030 caps (237 GW).
+- *Per border.* Cap = the 2030 cap + 2.5 × the border's need, so that the budget is spread
+  over several borders instead of the cheapest few; never below the grid planned for the
+  horizon (TYNDP projects after 2030 stay buildable). Borders without need (zero or not on
+  the maps: AT–DE, CZ–DE, GB–NO, NL–NO, LT–PL, EE–LV ... 18 in 2040) take the mean need of
+  the modelled borders with one (2.2 GW in 2040, 3.3 GW in 2050), so +5.5 GW in 2040. Sum of
+  the border caps: 399 / 562 / 726 GW in 2035 / 2040 / 2050, so both layers can bind.
+
+Caveats: the per-border needs are estimates within ENTSO-E's classes (the open class most
+uncertain); ENTSO-E's needs come from its own scenarios (National Trends, ENTSO-E area),
+not from a 100 % renewable 2040; the mean on borders without need is generous for small
+borders (FR–LU: 0.35 GW + 5.5 GW).
 
 Limits: TYNDP publishes no line ratings or coordinates per project, only the transfer-
 capacity increase: exact for DC projects (converter rating), below the physical rating
@@ -1580,7 +2368,8 @@ Why:
   forestry residues, sawdust, landscape care; biogas = manure and sewage sludge; energy
   crops and stemwood not included; no liquid commodity. Share available: 33 % in 2030,
   100 % from 2040 (`share_sustainable_potential_available`);
-- *"unsustainable"*: Eurostat primary production today (2019 when GB is modelled) of
+- *"unsustainable"*: Eurostat primary production today (2019 when GB is modelled;
+  option `patex.bio_phaseout_base_year`, below) of
   solid biofuels, biogases and liquid biofuels, × 66 % in 2030, 0 from 2040
   (`share_unsustainable_use_retained`). With the sustainable share it is a linear move
   from today's production (2020–2025) to the sustainable potential (2040); the shares
@@ -1613,8 +2402,13 @@ inventory. Imports stay capped at PatEx's (`import_limits`).
   generators `solid biomass` + `unsustainable solid biomass`, `biogas` + `unsustainable
   biogas`, `unsustainable bioliquids` (bundle columns `<carrier> production` and
   `<carrier>`); logged by `prepare_sector_network.patex_bio_limits`;
-- the "unsustainable" amounts become upper bounds (`e_sum_min = 0`, global constraint
-  `<=`), PyPSA-Eur decides how much of today's production it keeps.
+- the "unsustainable" amounts (today's production × the retained share) are used in full,
+  as upstream (`e_sum_min = e_sum_max`, global constraint `==`):
+  `patex.unsustainable_bio_use: fixed` (default, user 2026-12-10). With
+  `upper_bound` (audit #7, runs from 2026-11-17 to 2026-12-10) they are upper bounds
+  (`e_sum_min = 0`, global constraint `<=`) and PyPSA-Eur decides how much it keeps.
+  With `self_sufficient` and `fixed`, a PatEx cap below the forced amount stops
+  `prepare_sector_network` with an error (the solve would be infeasible).
 
 Why:
 
@@ -1631,8 +2425,11 @@ Why:
   (residues only, no energy crops, no stemwood); PatEx's total binds where it is lower,
   so PatEx's scenario is never exceeded. Summed over the region because trade between
   modelled countries is allowed;
-- upper bound: PatEx sets what is served, PyPSA-Eur how; forcing today's production
-  into the 2030 system would impose uses PatEx may not have.
+- forced use (2026-12-10): as an upper bound (audit #7 rationale: PatEx sets what is
+  served, PyPSA-Eur how), the "unsustainable" part was not used in 2030 even after its
+  price was lowered, so 2030 dropped most of today's bioenergy at once, inconsistent with
+  the phase-out path (× 0.66 of today in 2030) and with the scenario's other figures
+  (user). Fixed use keeps upstream's trajectory; its cost no longer changes the amount.
 - not modelled: RED Art. 26 (food and feed crop fuels ≤ 7 % of transport energy, high
   ILUC to 0 % by 2030), ReFuelEU Aviation Art. 4(5) and FuelEU Maritime (crop fuels
   excluded or counted as fossil): crop-based liquids exist only as PyPSA-Eur's
@@ -1640,6 +2437,75 @@ Why:
   energy from saw logs, veneer logs, industrial roundwood, stumps and roots, nor for new
   electricity-only forest biomass plants without CCS) is met by PyPSA-Eur's classes and
   its CHP-only biomass power.
+
+### Bioenergy potentials without the PatEx cap (`pypsa_potentials`, 2026-12-09)
+
+`patex.bioenergy: pypsa_potentials` (user, 2026-12-09; run overlay
+`…-pkl1203-hpt-tb-ens-oil.yaml`): as `self_sufficient` (no bio imports, "unsustainable"
+amounts per `patex.unsustainable_bio_use`) without the PatEx cap. Domestic supply = PyPSA-Eur's potentials:
+ENSPRESO `ENS_Med`, every residue class (agricultural waste, fuelwood residues,
+secondary forestry residues, sawdust, landscape care; manure and sewage sludge for
+biogas; municipal waste), no stemwood (`FuelwoodRW`, `C&P_RW`) and no energy crops.
+EU27 ENSPRESO 2040 (TWh): solid residues Low 496 / Med 956 / High 2,405; biogas
+157 / 308 / 458; excluded crops 747 / 903 / 1,264 and stemwood 572 / 632 / 740.
+
+Why:
+
+- the PatEx cap was PatEx's domestic production + its "imports" (its balancing item);
+  PatEx's solid-biomass production is far below Eurostat's today and its import term
+  falls to 0, so the cap shrank every horizon and bound with a rising marginal value:
+  PatEx does not model biomass resources, so its total is no potential;
+- ENS_Med is JRC's reference case. Forest residues in it (499 TWh in 2040) exceed the
+  Commission's 2040 impact assessment (SWD(2024) 63, Annex 6: forest residues 20 Mtoe,
+  233 TWh; stemwood 30 Mtoe); kept uncut (user): the Commission's figures are a scenario
+  of use, and its total domestic bio and waste feedstock (210-230 Mtoe, about
+  2,400-2,700 TWh in 2040, with stemwood and energy plantations) is above PyPSA-Eur's;
+- stemwood and energy crops left out (user): stemwood lowers the forest carbon sink
+  (the Commission limits it; RED Art. 3(3c) excludes saw and veneer logs from support),
+  crops compete with food and land (RED Art. 26 caps crop fuels);
+- no bio imports (CAN self-sufficiency, as `self_sufficient`).
+
+### Base year of today's bioenergy (`patex.bio_phaseout_base_year`, 2026-12-09)
+
+PyPSA-Eur moves from today's bioenergy ("unsustainable": × 0.66 in 2030, × 0.33 in
+2035, 0 from 2040) to the sustainable potential (× 0.33, 0.66, 1). Upstream takes
+today's production from Eurostat 2019 whenever GB is modelled (Eurostat has no UK data
+after 2019; else 2021). With `bio_phaseout_base_year: 2023` (user, 2026-12-09): Eurostat
+`nrg_bal_c` PPRD 2023 per country (the fork's `energy_totals_year`; a country without
+2023 data: its latest earlier year), GB = Eurostat 2019 × DUKES 2026 Table 1.1
+"Bioenergy & waste" production 2023 / 2019 = 1.190 (`data/gb_bioenergy_production_
+dukes.csv`; DUKES gives no split by fuel, so one ratio for solid, gaseous and liquid).
+EU27 2023: solid biofuels 1,088 TWh (2019: 1,105), biogases 184, liquid biofuels 188.
+Code: `build_biomass_potentials.eurostat_bio_production`.
+
+### Biogas costs (`patex.biogas_costs`, 2026-12-09)
+
+Upstream (technology-data v0.15.0) charges biomethane ~113 EUR/MWh: biogas "fuel" 78.8
+EUR/MWh ("JRC and Zappa, from old pypsa cost assumptions", input 59 EUR/MWh, origin not
+found) + the digester and upgrading investment on the `biogas to gas` link (1,201 +
+214 EUR/kW in 2030, an earlier Danish Energy Agency edition; ~30 EUR/MWh at full load) +
+4.6 EUR/MWh VOM. The DEA digester cost excludes feedstock ("all costs are without costs
+for biomass and transport", sheet 81, note L), so the 78.8 looks like a full biogas cost
+counted on top of the plant. Published biomethane production costs: ACER 2025 market
+data average 61 EUR/MWh (40-86, capex + opex + feedstock, no subsidy); Ifri (June 2026,
+quoting EBA) 75-80 on average, anaerobic digestion plants 54-91, large plants with the
+best feedstock 45-60, small plants 90-130.
+
+`biogas_costs: dea_v0015` (user, 2026-12-09; `process_cost_data.apply_biogas_costs`,
+`data/biogas_costs_dea_v0015.csv`): feedstock = technology-data's "biogas manure" fuel
+(25.2 EUR/MWh, JRC ENSPRESO cost of `MINBIOGAS1`; the potential is manure and sewage
+sludge); digester ("biogas", "biogas CC") and upgrading investment, fixed O&M, VOM and
+lifetime from the DEA *Technology Data – Renewable fuels* data sheets v0015 (sheets
+"81 Biogas, Basic Plant, small" and "91 Upgrading Biogas, small", central values, linear between the DEA years; published
+in EUR2020, converted to EUR2025, the currency year of technology-data v0.15.0, with the
+euro-area HICP: × 1.2257, Eurostat `prc_hicp_aind` CP00 EA20, 128.76 / 105.05; user,
+2026-12-10; runs before -ens-oil-sur-imp used the EUR2020 values): digester 1,265 / 1,101
+/ 1,063 EUR/kW (2025 / 2030 / 2040; EUR2020 1,032 / 898 / 867), FOM 7.78 %/a; upgrading
+237 / 184 / 157 EUR/kW, FOM 17.0 %/a, VOM 5.1 / 4.0 / 3.5 EUR/MWh. The manure feedstock
+(technology-data "biogas manure", 25.2 EUR/MWh) is already EUR2025. Result ~56 EUR/MWh
+of biomethane in 2030 (7 %, 20 y, full load; ~51 with the EUR2020 values), within
+ACER's range. Not changed: the CO2 credit of the captured or vented
+biogenic CO2, the biogas potential.
 
 ## Countries outside PatEx (2026-11-12)
 

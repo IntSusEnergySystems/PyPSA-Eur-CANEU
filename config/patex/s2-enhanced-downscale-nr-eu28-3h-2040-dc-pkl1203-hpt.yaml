@@ -1,0 +1,20 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203.yaml with the heat-pump cap
+# from the market trend (patex.heat_pump_cap_source: trend, method B, 2026-12-07: logistic
+# diffusion of the heat-pump share of decentral heat, 2024 share from Eurostat, one EU
+# rate from the EHPA stock; docs/buildings.md) instead of PatEx's heat-pump heat. The
+# heating electricity cap is tied to PatEx's mix, so it is off; resistive heaters are
+# held at today's electricity instead (resistive_heat_cap). Needs data/heat_pumps/
+# (Eurostat + EHPA, untracked). Add after s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203.yaml
+# (and before the cluster sizing overlay, e.g. lm4-eu28-3h-solve-32c.yaml).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt
+
+patex:
+  heat_pump_cap_source: trend
+  heat_electricity_cap: false
+  # resistive heaters held at today's electricity (user, 2026-12-07, option A)
+  resistive_heat_cap: true
+  # Eurostat ambient heat 2024 of LV, HR, LU, HU gives shares of 1-3 %: under-reported
+  # (user, 2026-12-07); start them at the lower quartile of the other countries
+  heat_pump_trend_floor_countries: [LV, HR, LU, HU]

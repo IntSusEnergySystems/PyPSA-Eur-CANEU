@@ -1,0 +1,12 @@
+# Same run as s2-enhanced-downscale-nr-eu28-3h-2040-dc-pkl1203-hpt-tb-ens-oil-sur-imp.yaml
+# with the import prices aligned with the model's cost assumptions (user, 2026-12-11):
+# data/import_prices_aligned.csv, Hampp et al. (2023) chain designs re-costed with
+# technology-data v0.15.0, 7 % cost of capital (pipelines 4 %), our electrolyser
+# efficiency, H2 pipeline leg outside the EU only (docs/energy.md, "World-market import
+# prices"). Add after ...-ens-oil-sur-imp.yaml (before the cluster sizing overlay).
+
+run:
+  name: patex-s2enhdsnr-eu28-bz-2040-3h-2023-shift-bio-dc-pkl1203-hpt-tb-ens-oil-sur-imp-al
+
+import_limits:
+  import_prices: data/import_prices_aligned.csv

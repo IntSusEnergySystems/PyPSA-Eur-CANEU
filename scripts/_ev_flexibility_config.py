@@ -3,9 +3,11 @@
 `ev_flexibility:` config section (T16); the rules are in ``scripts/_ev_flexibility.py``.
 
 Registered in ``scripts/lib/validation/config_updates.py`` like ``patex:``. The
-defaults are Elia's AdeqFlex 2025 "Current commitments" case, as derived for
-PyPSA-Wal (``TIMES2PYPSA/pypsa-wal``, ``build_ev_charging_weights.py``); horizons
-past Elia's last year (2036) hold it.
+``market_share`` and ``charging_weights`` defaults are the output of
+``scripts/build_ev_charging_weights.py --scenario "Current commitments - High Flex"
+--extrapolate`` (PyPSA-Wal's ``scen_evflex``; user, 2026-12-01): Elia AdeqFlex 2025's
+High Flex case to 2036, then extrapolated to 2050 (``docs/transport.md``). Never
+edit them by hand: ``test/test_ev_flexibility.py`` checks them against the script.
 """
 
 from pydantic import BaseModel, Field
@@ -30,11 +32,12 @@ class EVFlexibilityConfig(BaseModel):
     )
     market_share: dict[int, float] = Field(
         default_factory=lambda: {
-            2020: 0.005, 2025: 0.01, 2030: 0.07, 2035: 0.172,
-            2040: 0.18, 2045: 0.18, 2050: 0.18,
+            2020: 0.005, 2025: 0.03, 2030: 0.131, 2035: 0.27,
+            2040: 0.355, 2045: 0.433, 2050: 0.493,
         },
         description="Share of the EV fleet and EV demand steered by the system "
-        "(Elia V1M + V2M); replaces `sector.bev_dsm_availability`.",
+        "(Elia V1M + V2M; High Flex, extrapolated past 2036); replaces "
+        "`sector.bev_dsm_availability`.",
     )
     avail_max: dict[int, float] = Field(
         default_factory=lambda: {
@@ -57,12 +60,12 @@ class EVFlexibilityConfig(BaseModel):
     charging_weights: dict[int, dict[str, float]] = Field(
         default_factory=lambda: {
             2020: _weights(0.7388, 0.0429, 0.0896),
-            2025: _weights(0.6969, 0.0498, 0.1039),
-            2030: _weights(0.5054, 0.0909, 0.131),
-            2035: _weights(0.3416, 0.1331, 0.126),
-            2040: _weights(0.3292, 0.1381, 0.1184),
-            2045: _weights(0.3292, 0.1381, 0.1184),
-            2050: _weights(0.3292, 0.1381, 0.1184),
+            2025: _weights(0.6908, 0.0508, 0.106),
+            2030: _weights(0.4652, 0.0983, 0.1416),
+            2035: _weights(0.2601, 0.1496, 0.1415),
+            2040: _weights(0.237, 0.1571, 0.1346),
+            2045: _weights(0.2651, 0.1513, 0.1297),
+            2050: _weights(0.2957, 0.145, 0.1243),
         },
         description="Weights of Elia's daily charging curves for the inflexible EV load "
         "(natural V0 vs local V1H/V2H home and work), renormalised over the non-market "

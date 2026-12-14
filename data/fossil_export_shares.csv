@@ -1,0 +1,6 @@
+# Share of a modelled non-PatEx country's oil production that may flow into the EU (import_limits.export_shares).
+# EU27 crude imports from the partner (Eurostat nrg_ti_oil, O4100_TOT, THS_T) / its crude production (NO: Eurostat nrg_cb_oil IPRD; UK: NSTA October 2026 workbook, crude oil Mt; Eurostat UK stops in 2019), sum of 2023 and 2024.
+# Held constant to 2050 (user, 2026-12-03). Downloaded files: data/fossil_production/README.txt; method: docs/energy.md, "GB / NO supply".
+country,fuel,share,years,source
+NO,oil,0.7354,2023-2024,Eurostat nrg_ti_oil / nrg_cb_oil (last update 2026-10-09)
+GB,oil,0.7706,2023-2024,Eurostat nrg_ti_oil (last update 2026-10-09) / NSTA October 2026 projections workbook

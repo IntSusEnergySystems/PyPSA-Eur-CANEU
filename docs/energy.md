@@ -952,6 +952,48 @@ border 141 / 123 EUR2023/MWh in 2030 / 2040; H2Global's first award (Fertiglobe,
 Rotterdam 4.3-5.0 EUR/kg (129-150 EUR/MWh, WACC 10.6 % and more). Copies in
 `data/import_prices/review_2026-12-11/` (README there).
 
+**Cost of capital per exporting country** (CSV `data/import_prices_country_coc.csv`,
+overlay `…-ens-oil-sur-imp-cc`, replaces `-imp-al` as the green-imports run; user,
+2026-12-14). Why: with 7 % everywhere an Argentine or Egyptian plant (both Caa1, country
+risk premium 9.71 % in Damodaran's January 2026 table) is financed like one in Europe, and
+the NH3 import price came from that small margin. Same method as above, but the assets in
+the exporting country (renewables, electrolysis, synthesis, storage, liquefaction, ship
+loading) at 7 % **plus the country's premium over Germany**: Hatton, Staffell, Jansen,
+Oluleye, Hawkes (2025), *Historical and future projected costs of capital for ten energy
+technologies across 176 countries*, Scientific Data 12, 1912 (Zenodo 17076925, CC BY 4.0),
+projected 2030 cost of capital, mean of solar and onshore wind. Both rates come from the same
+method and hard currency, so the gap is a country-risk spread with no inflation difference:
+it adds to the model's real 7 % (scaling instead, 7 x country / Germany, gives the same within
+0.1 point). Hydrogen plants carry a technology premium too, but so do the model's own
+electrolysers at 7 %: only the country spread is added. Ships and import-side assets 7 %,
+pipelines 4 % (the model's rate for its own H2 network; Morocco's 2040 H2 would be 138.2
+with its pipeline leg at the country rate). Resulting rates: Argentina 19.3 %, Egypt 15.1 %,
+Morocco 9.1 %, Saudi Arabia 8.3 %, Australia 7.0 % (same as Germany in Hatton).
+Egypt's pipeline is now also cut at the EU border: Hampp gives no route, so entry through
+Greece, GR -> DE measured as Hampp measures (country centres 39.07N 21.82E and 51.16N
+10.45E, great circle x 1.4 = 2,253 km; the same method gives 4,486 km for EG -> DE, Hampp
+4,413). At one rate for all, Egypt's H2 would have been the cheapest (100.6 EUR2025/MWh in
+2040, Morocco 115.0); with country rates Morocco is (Egypt 161.9). Cheapest non-EU exporter
+per carrier, by the mean over the horizons (all exporters:
+`data/import_prices/aligned_all_exporters.csv`, untracked):
+
+| EUR2025/MWh LHV, at the EU border | 2030 | 2040 | 2050 |
+|---|---|---|---|
+| H2 (pipeline, Morocco, 9.1 %) | 162.2 | 131.7 | 110.4 |
+| NH3 (ship, Australia, 7.0 %) | 184.4 | 153.3 | 129.7 |
+| methanol (ship, Australia, 7.0 %) | 239.1 | 199.9 | 171.6 |
+| *next cheapest NH3: Saudi Arabia (8.3 %)* | 211.7 | 172.8 | 143.8 |
+| *NH3 Argentina (19.3 %), Egypt (15.1 %)* | 310.1 / 299.7 | 257.6 / 243.8 | 217.0 / 202.7 |
+
+Other country rates, same comparison: IRENA (2023), *The cost of financing for renewable
+power*, appendix Fig. A1 (2021): Argentina 13.8 %, Egypt 8.8 %, Morocco 6.7 / 6.1 % (solar /
+onshore wind), Saudi Arabia 6.2 %, Australia 2.9 %, Germany 1.3 %: Australia again cheapest
+for NH3 (171.4 in 2040); for H2 Egypt (157.1) and Morocco (159.8) about level, both above
+Hatton's Morocco price. Egli et al. (2025, Nature Energy):
+Morocco 10.6 %, Egypt 13.6 % (commercial). The H2Global award for Egyptian ammonia (~193
+EUR/MWh, deliveries 2027-2033) lies between Egypt's 7 % and country-rate prices. Copies:
+`data/import_prices/wacc/` (README there).
+
 ### Domestic oil depletion (2026-12-09)
 
 Option: `import_limits.production_projections` as a list, with

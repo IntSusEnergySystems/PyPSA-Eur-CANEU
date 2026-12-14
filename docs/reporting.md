@@ -243,8 +243,9 @@ of view.
   stack above demand by the exports to Ukraine, Switzerland, Moldova, Gibraltar
   bunkers...). Held at the 2025 level in every horizon, except Norway and the UK
   (production forecast relative to 2025, `trajectory <group>|<year>` rows, linear in
-  between) and domestic production (the run's `domestic_limit` caps of the EU countries
-  or of `EU`, i.e. the national and EU forecasts the run was built with).
+  between) and domestic production: **what the run produces** in the region (user,
+  2026-12-14; a first version drew the run's `domestic_limit` caps, i.e. the official
+  forecasts, which the model does not fully use).
 - **Security view** (oil, third chart; the market rule of the `supply.region` oil rows,
   `_market_rule`): Norway and the UK supply only their surplus (net exports, 2024
   balance) x the share of their exports going to the region (2024): Norway 734 TWh, the
@@ -268,13 +269,14 @@ of view.
   O4000XBIO`, 209 TWh), as the `supply.region` rows and the basis of the caps: NGL count
   as oil in Eurostat and in the NSTA / Sodir / ENS forecasts. The monthly `nrg_cb_oilm`
   has crude only (185 TWh in 2025), which made a first version rise to the 2030 cap.
-- **Domestic band = cap, not the model's production**: domestic gas is only 0.2 EUR/MWh
-  (tie-break) cheaper than imports, which are uncapped at every node, and moving it
-  across a border costs more (pipeline compression electricity, e.g. RO -> BG 0.004
-  MWh_el/MWh x ~83 EUR/MWh = 0.33 EUR/MWh): the model produces each country's own use
-  only (2030: 243 of 360 TWh; RO 57 of 136, DK 30 of 48). HU (156 MW of production
-  capacity for a 16.8 TWh cap) and HR (no production generator, cap 3.5 TWh) look like
-  data gaps.
+- **Why the model's production stays below the caps** (2030, run -ens-oil: gas 243 of
+  360 TWh): domestic gas was only 0.2 EUR/MWh (tie-break) cheaper than imports, which
+  are uncapped at every node, and crossing a border costs more (pipeline compression
+  electricity, e.g. RO -> BG 0.004 MWh_el/MWh x ~83 EUR/MWh = 0.33 EUR/MWh): fields
+  produced their own country's use only (RO 57 of 136, DK 30 of 48). Since fork
+  `1a64f059` the EU fields get a 1 EUR/MWh netback (`docs/energy.md` "Domestic gas
+  netback"). HU (156 MW of fields for a 16.8 TWh cap) and HR (no field) cannot produce
+  more: data gaps.
 - **Limits**: the monthly oil trade is stored for the EU27 only (the full dataset is
   above the API's size limit), used for the 25-country region (CY and MT under 1 % of EU
   oil imports). Origins are Eurostat's partner (country of origin for crude, of

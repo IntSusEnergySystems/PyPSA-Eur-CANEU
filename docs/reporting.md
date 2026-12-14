@@ -32,7 +32,7 @@ licence of each file).
 | Final energy by sector and carrier (`indicator.fec_matrix`) | Eurostat `nrg_bal_c`; GB DUKES 2026 table 1.1; CH BFE Gesamtenergiestatistik 2025 table T17 | 2024 |
 | Renewable share, key figures (`indicator.res_share`) | Eurostat `nrg_ind_ren` (SHARES): `REN` (row `overall`, share in gross final energy consumption) and `REN_ELC` (row `electricity`, RES-E), provisional; EU-27 value on the EU group, not averaged; GB and CH not in SHARES | 2025 |
 | EU imports and self-sufficiency (`supply.region`, nodes EU and Europe; primary energy also NO) | GB DUKES 2026 tables 1.1 and 6.1, CH BFE Gesamtenergiestatistik (node Europe, split by partner with mirror statistics); electricity: Eurostat monthly `nrg_cb_pem` (net generation) and `nrg_cb_em` (imports, exports); natural gas: Eurostat monthly `nrg_cb_gasm` (indigenous production), `nrg_ti_gasm` / `nrg_te_gasm` (by partner); oil, coal, solid biomass, bioliquids, biogas: Eurostat `nrg_bal_c` (primary production, imports, exports), split by partner with `nrg_ti_*` / `nrg_te_*`; primary energy: `nrg_bal_c` TOTAL (EU countries, NO) | electricity and gas 2025; the others 2024 (no 2025 balance yet) |
-| Phase-out of imported gas and oil (`supply.phaseout`, node EU) | gas: Eurostat monthly `nrg_ti_gasm` / `nrg_te_gasm` (net imports per partner) and `nrg_cb_gasm` (production); oil: Eurostat monthly `nrg_ti_oilm` / `nrg_te_oilm` (EU27 aggregate, all oil `O4000`, thousand tonnes) and `nrg_cb_oilm` (crude production), in TWh at the 2024 energy content of EU oil imports (`nrg_bal_c` / `nrg_ti_oil`, 42.5 GJ/t); Norway / UK forecasts: `data/fossil_production_projections.csv` | 2025 |
+| Phase-out of imported gas and oil (`supply.phaseout`, node EU) | gas: Eurostat monthly `nrg_ti_gasm` / `nrg_te_gasm` (net imports per supplier group) and `nrg_cb_gasm` (production); oil: Eurostat monthly `nrg_ti_oilm` / `nrg_te_oilm` (EU27 aggregate, all oil `O4000`, thousand tonnes) and `nrg_bal_c` 2024 (production, crude + NGL; security view: NO / GB surplus and export shares), in TWh at the 2024 energy content of EU oil imports (`nrg_bal_c` / `nrg_ti_oil`, 42.5 GJ/t); Norway / UK forecasts: `data/fossil_production_projections.csv` | 2025 |
 | CO2 by sector (`indicator.ghg_sector`) | Eurostat `env_air_gge` (EEA inventories); GB the UK inventory (2026 submission) | 2024 |
 
 Groups (EU, all countries) are sums of their countries, only where every member has the
@@ -230,41 +230,63 @@ molecules self-sufficiency about 24 %.
 ## Phasing out imported gas and oil (`supply.phaseout`)
 
 User request 2026-12-14: first section of the Supply page ("Imports and
-self-sufficiency"), pypsa2html `charts/phaseout.py`; one stacked-area chart per fuel
-(fossil gas; oil = crude and products) for the EU supply region.
+self-sufficiency"), pypsa2html `charts/phaseout.py`; three stacked-area charts for the
+EU supply region: fossil gas, oil (crude and products), and oil from the security point
+of view.
 
-- **Areas**: 2025 net imports per supplier group (imports from a partner minus exports
-  to it, negative ones set to 0), stacked top to bottom Russia, United States, Middle
-  East, North Africa, Caspian, other countries, Norway, United Kingdom, then domestic
-  production. Held at the 2025 level in every horizon, except Norway and the UK
+- **Areas**: 2025 **net imports per supplier group** (imports from the group's countries
+  minus the region's exports to them; a group with net exports in total is set to 0),
+  stacked top to bottom Russia, United States, Middle East, North Africa, Caspian (gas
+  only; oil: in "other"), other countries, Norway, United Kingdom, then domestic
+  production. Netting per group makes the 2025 stack equal the 2025 demand (user,
+  2026-12-14; a first version netted per partner and dropped the net-export partners:
+  stack above demand by the exports to Ukraine, Switzerland, Moldova, Gibraltar
+  bunkers...). Held at the 2025 level in every horizon, except Norway and the UK
   (production forecast relative to 2025, `trajectory <group>|<year>` rows, linear in
   between) and domestic production (the run's `domestic_limit` caps of the EU countries
   or of `EU`, i.e. the national and EU forecasts the run was built with).
+- **Security view** (oil, third chart; the market rule of the `supply.region` oil rows,
+  `_market_rule`): Norway and the UK supply only their surplus (net exports, 2024
+  balance) x the share of their exports going to the region (2024): Norway 734 TWh, the
+  UK 0 (net importer); the rest of the net imports is split over the other groups in
+  their 2025 proportions. Horizons: share x max(0, production(year) - own use 2024),
+  production on the official forecast (`oil security|<group>|<year>` rows).
 - **Groups** (`build_statistics_2025.PHASEOUT_GROUPS`): Russia RU, BY; Middle East = Gulf
   states, IQ, IR and the Levant (incl. Eurostat's `ASI_NME_OTH`); North Africa DZ, LY, EG,
-  TN, MA; Caspian AZ, KZ, TM, GE. Gas only, transit partners booked to the origin: TR and
-  RS to Russia (TurkStream into BG / HU), AL to the Caspian (TAP); TN is Algerian gas
-  (TransMed). Everything else, incl. not specified (`NSP`, mainly LNG of unreported
-  origin), is "other countries".
-- **Black line**: 2025 = production + imports - exports (every partner outside the
-  region; stock changes left out); horizons = the run's fossil supply of the region
-  (`gas` / `oil` groups of `SupplyBalance.self_sufficiency`: domestic + imports -
-  exports, green fuels not counted).
-- **Why net per partner**: gross imports would put the 2025 stack well above
-  consumption for oil (the EU re-exports products), suggesting suppliers are not needed
-  today; netting per partner keeps 2025 stack and line close (gas: exports to UA, CH, MD
-  are the gap).
+  TN, MA; Caspian AZ, KZ, TM, GE. Gas only, transit partners booked to the origin: RS to
+  Russia (Hungary reports its TurkStream gas from Serbia), TR as reported by Bulgaria to
+  Russia (TurkStream), TR as reported by Greece to the Caspian (Kipoi: TANAP, Azerbaijani
+  gas, 115 TWh in 2025), AL to the Caspian (TAP; Greece's exports to Albania net it out);
+  TN is Algerian gas (TransMed). Everything else is "other countries", incl. not
+  specified (`NSP`, 189 TWh of gas: France publishes no origin, so its Russian and US LNG
+  are there). Aggregate partner codes (`EU27_2020`, ...) are excluded.
+- **Black line**: 2025 = production + net imports (stock changes left out); horizons =
+  the run's fossil supply of the region (`gas` / `oil` groups of
+  `SupplyBalance.self_sufficiency`: domestic + imports - exports, green fuels not
+  counted).
+- **Domestic oil 2025** = Eurostat 2024 primary production of crude + NGL (`PPRD
+  O4000XBIO`, 209 TWh), as the `supply.region` rows and the basis of the caps: NGL count
+  as oil in Eurostat and in the NSTA / Sodir / ENS forecasts. The monthly `nrg_cb_oilm`
+  has crude only (185 TWh in 2025), which made a first version rise to the 2030 cap.
+- **Domestic band = cap, not the model's production**: domestic gas is only 0.2 EUR/MWh
+  (tie-break) cheaper than imports, which are uncapped at every node, and moving it
+  across a border costs more (pipeline compression electricity, e.g. RO -> BG 0.004
+  MWh_el/MWh x ~83 EUR/MWh = 0.33 EUR/MWh): the model produces each country's own use
+  only (2030: 243 of 360 TWh; RO 57 of 136, DK 30 of 48). HU (156 MW of production
+  capacity for a 16.8 TWh cap) and HR (no production generator, cap 3.5 TWh) look like
+  data gaps.
 - **Limits**: the monthly oil trade is stored for the EU27 only (the full dataset is
   above the API's size limit), used for the 25-country region (CY and MT under 1 % of EU
   oil imports). Origins are Eurostat's partner (country of origin for crude, of
   consignment for some products and LNG cargoes). Re-run:
   `build_statistics_2025.py ... --phaseout-only`.
 
-First values (25 countries, 2025): gas: domestic 301 TWh; net imports Norway 893, North
-Africa 539, United States 512, other 433, Russia 401, Middle East 115, UK 111, Caspian 8
-TWh; demand 3174 TWh. Oil: domestic 185 TWh; net imports other 1276, Middle East 997,
-Caspian 936, United States 771, Norway 766, North Africa 740, UK 248, Russia 138 TWh;
-demand 5512 TWh.
+First values (25 countries, 2025, TWh): gas: domestic 301; net imports Norway 893, North
+Africa 529, United States 512, other 322, Russia 269, Caspian 122, Middle East 115, UK
+111; demand 3174. Oil: domestic 209; net imports other 1791, Middle East 968, United
+States 771, Norway 766, North Africa 677, UK 248, Russia 138; demand 5568. Security view:
+Norway 734, UK 0, other 1907, Middle East 1030, United States 821, North Africa 721,
+Russia 147.
 
 ## Mappings
 

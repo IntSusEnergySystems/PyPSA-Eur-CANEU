@@ -823,6 +823,22 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   while the netback exceeds the compression cost of the route. HU (156 MW of fields in
   the network for a 16.8 TWh cap, GEM extraction tracker) and HR (no field) cannot
   produce more: a separate capacity fix.
+- **Domestic gas field capacity** (`domestic_gas_capacity_fit`, user 2026-12-14; default
+  false, true in `config.patex.yaml`; `fit_domestic_gas_capacity`, called before the
+  discounts so new fields get the tie-break and the netback): the `gas production`
+  capacity of each PatEx country becomes at least its domestic gas cap / 8760 h. Why:
+  PyPSA-Eur takes field capacities from the Global Energy Monitor's gas field tracker,
+  which lists only the large fields; the caps come from measured production (Eurostat
+  `nrg_bal_c` PPRD G3000) on the official trajectory, so they are the reliable figure.
+  Without the fit, Hungary had 156 MW of fields (1.4 TWh/year at most, against
+  15.2 TWh produced in 2024) and Croatia, Czechia, Slovakia, Belgium, Bulgaria, Spain,
+  France, Greece and Slovenia none: their caps could never bind (2030 run -ens-oil:
+  HU 1.4 of 16.8 TWh, HR 0 of 3.5). Flat production over the year (load factor 1) is
+  the smallest capacity that reaches the cap: gas fields run baseload and storage
+  covers the seasonal swing. Existing fields are scaled up together; a country without
+  one gets a generator on its first gas bus at the gas fuel cost. A capacity is never
+  lowered, so production stays bounded by the cap only (2030: HU 156 -> 1 918 MW,
+  HR 395 MW new, CZ 86, SK 27, the others under 20 MW).
 - **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `import_limits.
   uncapped_pool_tie_break`, default false, true in `config.patex.yaml`; `solve_network.
   add_supply_limits_per_fuel`): the transit tie-break on the pool flows (x, y, above)

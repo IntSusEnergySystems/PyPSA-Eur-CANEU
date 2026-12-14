@@ -137,6 +137,15 @@ class ImportLimitsConfig(BaseModel):
         "the same price. Must exceed `outside_production_discount`. Not a cost "
         "estimate.",
     )
+    domestic_gas_capacity_fit: bool = Field(
+        False,
+        description="Raise the gas field capacity of each PatEx country to at least its "
+        "domestic gas cap produced flat over the year (cap / 8760 h); add a field on "
+        "the country's gas bus where PyPSA-Eur has none. PyPSA-Eur's capacities come "
+        "from GEM, which lists only the large fields (e.g. Hungary 156 MW against an "
+        "Eurostat production of about 15 TWh/year; Croatia none), so the caps could not "
+        "bind. Never lowers a capacity.",
+    )
     domestic_gas_netback: float = Field(
         0.0,
         description="Import costs avoided by the gas fields of the PatEx countries "

@@ -2975,6 +2975,11 @@
           "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
           "type": "number"
         },
+        "domestic_gas_capacity_fit": {
+          "default": false,
+          "description": "Raise the gas field capacity of each PatEx country to at least its domestic gas cap produced flat over the year (cap / 8760 h); add a field on the country's gas bus where PyPSA-Eur has none. PyPSA-Eur's capacities come from GEM, which lists only the large fields (e.g. Hungary 156 MW against an Eurostat production of about 15 TWh/year; Croatia none), so the caps could not bind. Never lowers a capacity.",
+          "type": "boolean"
+        },
         "domestic_gas_netback": {
           "default": 0.0,
           "description": "Import costs avoided by the gas fields of the PatEx countries [EUR/MWh], subtracted from their fuel cost on top of `domestic_production_discount` (gas only). The fuel price is a delivered hub price (TTF-based), which includes what importers pay to bring gas into the EU grid (LNG regasification, entry tariffs); a domestic field avoids those costs, so its value to the system is the hub price minus them (netback). 0: off.",
@@ -17858,6 +17863,11 @@
           "default": 0.0,
           "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
           "type": "number"
+        },
+        "domestic_gas_capacity_fit": {
+          "default": false,
+          "description": "Raise the gas field capacity of each PatEx country to at least its domestic gas cap produced flat over the year (cap / 8760 h); add a field on the country's gas bus where PyPSA-Eur has none. PyPSA-Eur's capacities come from GEM, which lists only the large fields (e.g. Hungary 156 MW against an Eurostat production of about 15 TWh/year; Croatia none), so the caps could not bind. Never lowers a capacity.",
+          "type": "boolean"
         },
         "domestic_gas_netback": {
           "default": 0.0,

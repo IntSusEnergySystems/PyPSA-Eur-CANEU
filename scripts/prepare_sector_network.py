@@ -7479,6 +7479,59 @@ def add_export_share_limits(n: pypsa.Network, fn: str, outside: list[str]) -> No
         logger.info(f"export share {row.fuel} {row.country}: {row.share:.3f} of production")
 
 
+def fit_domestic_gas_capacity(
+    n: pypsa.Network, caps: dict, countries: list[str], costs: pd.DataFrame
+) -> None:
+    """Give each country of ``countries`` with a domestic gas cap (``caps``: {country:
+    TWh/year}) the field capacity to produce it (``import_limits.domestic_gas_capacity_fit``,
+    user 2026-12-14). PyPSA-Eur's field capacities come from GEM, which lists the large
+    fields only: Hungary's onshore fields add up to 156 MW (1.4 TWh/year at most, a tenth
+    of its Eurostat production) and Croatia, Czechia, Slovakia, ... have none, so their
+    caps (Eurostat production on the official trajectory) could never bind. Capacity
+    becomes at least cap / hours, i.e. the cap produced flat over the year (gas fields
+    run baseload; storage does the seasonal swing). Existing generators are scaled up;
+    a country without one gets a generator on its first gas bus at the gas fuel cost.
+    Never lowers a capacity, so production stays bounded by the cap only."""
+    gens = n.generators[n.generators.carrier == "gas production"]
+    where = component_countries(n, "Generator", ["gas production"])
+    hours_per_year = 8760.0  # caps are per year, whatever the modelled period
+    gas_buses = n.buses.index[n.buses.carrier == "gas"]
+    bus_country = bus_countries(n, pd.Series(gas_buses, index=gas_buses))
+    for country in countries:
+        cap = caps.get(country)
+        if cap is None or not np.isfinite(cap) or cap <= 0:
+            continue
+        needed = cap * 1e6 / hours_per_year  # MW
+        sel = where.index[where == country]
+        have = float(gens.loc[sel, "p_nom"].sum()) if len(sel) else 0.0
+        if have >= needed:
+            continue
+        if have > 0:
+            n.generators.loc[sel, "p_nom"] *= needed / have
+            logger.info(
+                f"domestic gas capacity {country}: {have:.0f} -> {needed:.0f} MW "
+                f"(cap {cap:.2f} TWh/year)"
+            )
+            continue
+        buses = sorted(bus_country.index[bus_country == country])
+        if not buses:
+            logger.warning(f"domestic gas capacity {country}: no gas bus, cap {cap:.2f} TWh unused")
+            continue
+        n.add(
+            "Generator",
+            buses[0],
+            suffix=" production",
+            bus=buses[0],
+            carrier="gas production",
+            p_nom=needed,
+            marginal_cost=costs.at["gas", "fuel"],
+        )
+        logger.info(
+            f"domestic gas capacity {country}: new {buses[0]} production, "
+            f"{needed:.0f} MW (cap {cap:.2f} TWh/year)"
+        )
+
+
 def add_domestic_gas_netback(n: pypsa.Network, countries: list[str], netback: float) -> None:
     """``netback`` [EUR/MWh] off the ``gas production`` generators of ``countries`` (the
     PatEx countries; ``import_limits.domestic_gas_netback``, user 2026-12-14): the gas
@@ -8545,6 +8598,15 @@ def main(
                     "import_limits.domestic_production_discount must exceed "
                     "outside_production_discount, else the PatEx countries' fields "
                     "do not come first"
+                )
+            if params.import_limits.get("domestic_gas_capacity_fit"):
+                # before the discounts, so new fields get them too
+                gas_caps = limits["domestic"].get("gas")
+                fit_domestic_gas_capacity(
+                    n,
+                    gas_caps if isinstance(gas_caps, dict) else {},
+                    [c for c in params.countries if c not in outside],
+                    costs,
                 )
             add_outside_production_discount(
                 n,

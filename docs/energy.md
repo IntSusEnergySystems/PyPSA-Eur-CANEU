@@ -1021,6 +1021,13 @@ Morocco 10.6 %, Egypt 13.6 % (commercial). The H2Global award for Egyptian ammon
 EUR/MWh, deliveries 2027-2033) lies between Egypt's 7 % and country-rate prices. Copies:
 `data/import_prices/wacc/` (README there).
 
+**Sensitivity of the import prices** (user, 2026-12-14): overlays `…-imp-cc-{m20,m10,p10,p20}`,
+the H2 and NH3 prices of `-imp-cc` × 0.8 / 0.9 / 1.1 / 1.2 in every horizon, methanol
+unchanged (`data/import_prices_country_coc_h2nh3_<case>.csv`, `build_import_prices_aligned.py
+--scale H2=<f> --scale NH3=<f>`). Imported H2 enters the H2 buses of its entry nodes and is
+ordinary hydrogen there (Haber-Bosch may use it); H2 and NH3 move together, so making NH3 from
+imported H2 stays dearer than importing NH3 in every case.
+
 ### Domestic oil depletion (2026-12-09)
 
 Option: `import_limits.production_projections` as a list, with

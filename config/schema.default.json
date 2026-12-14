@@ -2975,6 +2975,11 @@
           "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
           "type": "number"
         },
+        "domestic_gas_netback": {
+          "default": 0.0,
+          "description": "Import costs avoided by the gas fields of the PatEx countries [EUR/MWh], subtracted from their fuel cost on top of `domestic_production_discount` (gas only). The fuel price is a delivered hub price (TTF-based), which includes what importers pay to bring gas into the EU grid (LNG regasification, entry tariffs); a domestic field avoids those costs, so its value to the system is the hub price minus them (netback). 0: off.",
+          "type": "number"
+        },
         "transit_penalty": {
           "default": 0.01,
           "description": "Tie-break [EUR/MWh] on fuel flows between the PatEx region and a modelled non-PatEx country (net flows into or out of the EU-wide pools; gas and H2 pipelines crossing that boundary). Trade costs the same as importing from abroad; without it the solver is indifferent and may route one side's imports through the other. Not a cost estimate.",
@@ -17852,6 +17857,11 @@
         "domestic_production_discount": {
           "default": 0.0,
           "description": "Tie-break [EUR/MWh] subtracted from the fuel cost of the gas, oil and coal production of the PatEx countries, so that their fields produce before the non-PatEx countries' and before supply from outside the model at the same price. Must exceed `outside_production_discount`. Not a cost estimate.",
+          "type": "number"
+        },
+        "domestic_gas_netback": {
+          "default": 0.0,
+          "description": "Import costs avoided by the gas fields of the PatEx countries [EUR/MWh], subtracted from their fuel cost on top of `domestic_production_discount` (gas only). The fuel price is a delivered hub price (TTF-based), which includes what importers pay to bring gas into the EU grid (LNG regasification, entry tariffs); a domestic field avoids those costs, so its value to the system is the hub price minus them (netback). 0: off.",
           "type": "number"
         },
         "transit_penalty": {

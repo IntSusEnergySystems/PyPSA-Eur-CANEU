@@ -137,6 +137,15 @@ class ImportLimitsConfig(BaseModel):
         "the same price. Must exceed `outside_production_discount`. Not a cost "
         "estimate.",
     )
+    domestic_gas_netback: float = Field(
+        0.0,
+        description="Import costs avoided by the gas fields of the PatEx countries "
+        "[EUR/MWh], subtracted from their fuel cost on top of "
+        "`domestic_production_discount` (gas only). The fuel price is a delivered hub "
+        "price (TTF-based), which includes what importers pay to bring gas into the EU "
+        "grid (LNG regasification, entry tariffs); a domestic field avoids those costs, "
+        "so its value to the system is the hub price minus them (netback). 0: off.",
+    )
     transit_penalty: float = Field(
         0.01,
         description="Tie-break [EUR/MWh] on fuel flows between the PatEx region and a "

@@ -7479,6 +7479,20 @@ def add_export_share_limits(n: pypsa.Network, fn: str, outside: list[str]) -> No
         logger.info(f"export share {row.fuel} {row.country}: {row.share:.3f} of production")
 
 
+def add_domestic_gas_netback(n: pypsa.Network, countries: list[str], netback: float) -> None:
+    """``netback`` [EUR/MWh] off the ``gas production`` generators of ``countries`` (the
+    PatEx countries; ``import_limits.domestic_gas_netback``, user 2026-12-14): the gas
+    fuel price is a delivered hub price, which includes the import costs (LNG
+    regasification, entry tariffs) that a domestic field avoids."""
+    where = component_countries(n, "Generator", ["gas production"])
+    sel = where.index[where.isin(countries)]
+    n.generators.loc[sel, "marginal_cost"] -= netback
+    logger.info(
+        f"domestic gas netback {netback} EUR/MWh on {len(sel)} gas production "
+        "generators: " + ", ".join(sel)
+    )
+
+
 def add_outside_production_discount(
     n: pypsa.Network, outside: list[str], discount: float, unlocated: bool = False
 ) -> None:
@@ -8538,6 +8552,11 @@ def main(
                 own,
                 unlocated=True,
             )
+            netback = params.import_limits.get("domestic_gas_netback", 0.0)
+            if netback:
+                add_domestic_gas_netback(
+                    n, [c for c in params.countries if c not in outside], netback
+                )
         add_supply_limits(n, limits, nyears)
 
     # carbon in plastics counted as in the inventory (audit #7): CO2 correction when

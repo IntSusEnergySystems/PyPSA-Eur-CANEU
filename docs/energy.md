@@ -796,6 +796,33 @@ Options `import_limits.uncapped_imports`, `patex_domestic`,
   is indifferent between EU fields, GB / NO fields and LNG; the discount on the PatEx
   countries' gas, oil and coal production makes the order EU fields, GB / NO fields,
   supply from outside the model. A tie-break, not a cost estimate.
+- **Domestic gas netback** (`domestic_gas_netback`, user 2026-12-14; default 0, 1.0
+  EUR/MWh in `config.patex.yaml`): subtracted from the fuel cost of the PatEx countries'
+  `gas production` on top of the tie-break (`add_domestic_gas_netback`). Why: with the
+  tie-break alone, domestic gas was only 0.2 EUR/MWh cheaper than imports, which are
+  uncapped at every node, while crossing a border costs more (pipeline compression
+  electricity, e.g. RO -> BG 0.004 MWh_el/MWh x ~83 EUR/MWh = 0.33 EUR/MWh): EU fields
+  produced only their own country's use (2030, run -ens-oil: 243 of 360 TWh of caps;
+  RO 57 of 136, DK 30 of 48). The fuel price (technology-data v0.15: World Bank "Natural
+  gas, Europe" and TYNDP 2024 commodity prices) is a delivered hub price: it includes
+  what importers pay to bring gas into the EU grid, which a domestic field avoids. So
+  domestic gas is valued at the hub price minus those costs (netback); adding the
+  tariffs to the imports instead would count them twice. Official figures (ACER;
+  `data/gas_import_tariffs/`, README there): LNG terminals, bundled unloading + storage
+  + regasification 0.50-2.90 EUR/MWh and entry into the national network 0-0.6 EUR/MWh
+  (*Analysis of the European LNG market developments*, 2024 Market Monitoring Report,
+  para 105, tariffs of 2023); cross-border transport (entry + exit, yearly products)
+  about 0.25-1.75 EUR/MWh in gas year 2024/25, up 40 % since 2020/21 (*Capacity use and
+  booking trends in European natural gas markets*, 2025, para 37 and Figure 12). No
+  official tariff found for the entry points from non-EU countries (Norway, Algeria,
+  TAP). 1 EUR/MWh lies in the lower-middle of both ranges (LNG is about half of the
+  EU's extra-EU gas imports in 2025): conservative, since tariffs recover fixed costs
+  and a field's real operating cost is well below the hub price. Only the PatEx
+  countries: Norway's and the UK's gas is an import for the EU (in the hub price); their
+  caps bind anyway. Expected effect: fields with spare cap (RO, DK) supply neighbours
+  while the netback exceeds the compression cost of the route. HU (156 MW of fields in
+  the network for a 16.8 TWh cap, GEM extraction tracker) and HR (no field) cannot
+  produce more: a separate capacity fix.
 - **Tie-break kept on uncapped pool fuels** (user, 2026-12-07; `import_limits.
   uncapped_pool_tie_break`, default false, true in `config.patex.yaml`; `solve_network.
   add_supply_limits_per_fuel`): the transit tie-break on the pool flows (x, y, above)

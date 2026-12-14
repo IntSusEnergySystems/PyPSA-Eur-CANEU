@@ -187,6 +187,12 @@ import_limits:
   uncapped_imports: [gas, oil, coal]
   patex_domestic: eurostat
   domestic_production_discount: 0.2
+  # EU gas fields avoid the import costs that the hub (TTF-based) fuel price includes
+  # (netback, user 2026-12-14): ACER, LNG bundled unloading + storage + regasification
+  # 0.50-2.90 EUR/MWh + network entry 0-0.6 (2023), cross-border entry + exit about
+  # 0.25-1.75 (2024/25); 1 EUR/MWh = lower-middle of both (docs/energy.md "Domestic gas
+  # netback"). Larger than the cost of crossing a border (compression, ~0.3 EUR/MWh).
+  domestic_gas_netback: 1.0
   # GB / NO supply (T43, user 2026-12-03; docs/energy.md "Imports and domestic
   # supply"): Norway's fields feed its export pipelines (no free entries from outside),
   # GB / NO production caps follow the NSTA / Norwegian Offshore Directorate
